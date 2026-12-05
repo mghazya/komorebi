@@ -564,7 +564,19 @@ test('markKnown reports levelUnlocked, rejects already-Guru+, and removes/clamps
   assert.match(rmLast.notice, /No lessons left/i);
 });
 
-test('Review start batches by reviewBatchSize, caps active pool at 10, and refills from unstarted as items complete', async () => {
+function makeDueProgress(stage, offsetMs, nowVal) {
+  return {
+    stage,
+    availableAt: nowVal - offsetMs,
+    startedAt: nowVal - 100_000,
+    lastReviewedAt: null,
+    correctReviews: stage,
+    incorrectReviews: 0,
+    passedAt: stage >= 5 ? nowVal - 50_000 : null,
+  };
+}
+
+test('Review start batches by reviewBatchSize, caps active pool at 10, and refills from unstarted as subjects complete', async () => {
   const nowVal = 1_700_000_000_000;
   // Create 21 due radicals (r-0 .. r-20) + 1 future radical (r-future)
   const items = Array.from({ length: 21 }, (_, i) => ({
@@ -587,29 +599,13 @@ test('Review start batches by reviewBatchSize, caps active pool at 10, and refil
   const profile = newProfile('Learner', 'prof-1');
   profile.settings = { ...profile.settings, reviewBatchSize: 20 };
   for (let i = 0; i < 21; i++) {
-    profile.progress[`r-${i}`] = {
-      stage: 1,
-      availableAt: nowVal - (21 - i) * 1000,
-      startedAt: nowVal - 100_000,
-      lastReviewedAt: null,
-      correctReviews: 0,
-      incorrectReviews: 0,
-      passedAt: null,
-    };
+    profile.progress[`r-${i}`] = makeDueProgress(1, (21 - i) * 1000, nowVal);
   }
-  profile.progress['r-future'] = {
-    stage: 1,
-    availableAt: nowVal + 60_000,
-    startedAt: nowVal - 100_000,
-    lastReviewedAt: null,
-    correctReviews: 0,
-    incorrectReviews: 0,
-    passedAt: null,
-  };
+  profile.progress['r-future'] = makeDueProgress(1, -60_000, nowVal);
 
   const h = makeHarness({ items, profile, nowValue: nowVal });
 
-  // Starting with 0 due items returns ok: false with caught-up notice
+  // Starting with 0 due subjects returns ok: false with caught-up notice
   const noDueProfile = newProfile('Empty', 'prof-empty');
   const hEmpty = makeHarness({ items, profile: noDueProfile, nowValue: nowVal });
   const emptyReview = hEmpty.controller.start({ mode: 'review' });
@@ -632,7 +628,7 @@ test('Review start batches by reviewBatchSize, caps active pool at 10, and refil
   assert.equal(started.view.progress.remaining, 10);
   assert.equal(started.view.wrapUp.available, true);
 
-  // Complete all 20 items one by one; as each finishes, unstarted refills the active pool
+  // Complete all 20 subjects one by one; as each finishes, unstarted refills the active pool
   let seenIds = new Set();
   for (let step = 0; step < 20; step++) {
     const cur = h.controller.view();
@@ -643,7 +639,7 @@ test('Review start batches by reviewBatchSize, caps active pool at 10, and refil
     const cont = await h.controller.continueAnswer();
     assert.equal(cont.ok, true);
     if (step < 10) {
-      // While unstarted has items, remaining stays 10
+      // While unstarted has subjects, remaining stays 10
       assert.equal(cont.view.progress.remaining, 10);
       assert.equal(cont.view.progress.finishedCount, step + 1);
       assert.equal(cont.view.wrapUp.available, step < 9);
@@ -665,15 +661,7 @@ test('Review saves atomically per Subject on final correct part, ignores Retry, 
     { id: 'rad-2', type: 'radical', level: 2, character: '二', meaning: 'Two', meanings: ['Two'] },
   ];
   const profile = newProfile('Learner', 'prof-1');
-  profile.progress['kan-1'] = {
-    stage: 4,
-    availableAt: nowVal - 1000,
-    startedAt: nowVal - 100_000,
-    lastReviewedAt: null,
-    correctReviews: 3,
-    incorrectReviews: 0,
-    passedAt: null,
-  };
+  profile.progress['kan-1'] = makeDueProgress(4, 1000, nowVal);
 
   let saveMode = 'ok';
   const saveCalls = [];
@@ -756,15 +744,7 @@ test('Review discards stale async save completions on profile switch or forced e
   const nowVal = 1_700_000_000_000;
   const items = [SAMPLE_ITEMS[0]]; // rad-1
   const profile1 = newProfile('Learner 1', 'prof-1');
-  profile1.progress['rad-1'] = {
-    stage: 1,
-    availableAt: nowVal - 1000,
-    startedAt: nowVal - 100_000,
-    lastReviewedAt: null,
-    correctReviews: 0,
-    incorrectReviews: 0,
-    passedAt: null,
-  };
+  profile1.progress['rad-1'] = makeDueProgress(1, 1000, nowVal);
 
   let resolveSave;
   const h = makeHarness({
@@ -793,15 +773,7 @@ test('Review discards stale async save completions on profile switch or forced e
 
   // 2. Forced leave mid-save + new session started before save resolves (even if save fails)
   const profile3 = newProfile('Learner 3', 'prof-3');
-  profile3.progress['rad-1'] = {
-    stage: 1,
-    availableAt: nowVal - 1000,
-    startedAt: nowVal - 100_000,
-    lastReviewedAt: null,
-    correctReviews: 0,
-    incorrectReviews: 0,
-    passedAt: null,
-  };
+  profile3.progress['rad-1'] = makeDueProgress(1, 1000, nowVal);
   h.setProfile(profile3);
   h.controller.start({ mode: 'review' });
   const pending2 = h.controller.submitAnswer({ answer: 'Ground' });
@@ -830,24 +802,14 @@ test('Review detects milestones (stages 5, 7, 8, 9 up or down) on view() and Out
     { id: 'r-down', type: 'radical', level: 1, character: '五', meaning: 'Five', meanings: ['Five'] },
     { id: 'r-non', type: 'radical', level: 1, character: '六', meaning: 'Six', meanings: ['Six'] },
   ];
-  const makeProg = (stage, offset) => ({
-    stage,
-    availableAt: nowVal - offset,
-    startedAt: nowVal - 100_000,
-    lastReviewedAt: null,
-    correctReviews: stage,
-    incorrectReviews: 0,
-    passedAt: stage >= 5 ? nowVal - 50_000 : null,
-  });
-
   const profile = newProfile('Learner', 'prof-1');
   profile.progress = {
-    'r-guru': makeProg(4, 6000),     // 4 -> 5 (Guru I, up)
-    'r-master': makeProg(6, 5000),   // 6 -> 7 (Master, up)
-    'r-enlight': makeProg(7, 4000),  // 7 -> 8 (Enlightened, up)
-    'r-burn': makeProg(8, 3000),     // 8 -> 9 (Burned, up)
-    'r-down': makeProg(5, 2000),     // miss -> 3 (Apprentice III, down from Guru I)
-    'r-non': makeProg(1, 1000),      // 1 -> 2 (no milestone)
+    'r-guru': makeDueProgress(4, 6000, nowVal),     // 4 -> 5 (Guru I, up)
+    'r-master': makeDueProgress(6, 5000, nowVal),   // 6 -> 7 (Master, up)
+    'r-enlight': makeDueProgress(7, 4000, nowVal),  // 7 -> 8 (Enlightened, up)
+    'r-burn': makeDueProgress(8, 3000, nowVal),     // 8 -> 9 (Burned, up)
+    'r-down': makeDueProgress(5, 2000, nowVal),     // miss -> 3 (Apprentice III, down from Guru I)
+    'r-non': makeDueProgress(1, 1000, nowVal),      // 1 -> 2 (no milestone)
   };
 
   const h = makeHarness({ items, profile, nowValue: nowVal });
@@ -860,7 +822,7 @@ test('Review detects milestones (stages 5, 7, 8, 9 up or down) on view() and Out
     'r-burn': { stageBefore: 8, stageAfter: 9, stageName: 'Burned', stageBeforeName: 'Enlightened' },
   };
 
-  // Process all 6 items in queue order
+  // Process all 6 subjects in queue order
   let missedDownOnce = false;
   while (h.controller.view().phase === 'quiz') {
     const cur = h.controller.view().item;
@@ -910,9 +872,9 @@ test('Review detects milestones (stages 5, 7, 8, 9 up or down) on view() and Out
   // Verify r-down was demoted from 5 to 3 and we can also test down milestone explicitly
   assert.equal(h.getProfile().progress['r-down'].stage, 3);
 
-  // Explicit single-item test for down milestone (stage 5 -> 3)
+  // Explicit single-subject test for down milestone (stage 5 -> 3)
   const pDown = newProfile('Down', 'prof-down');
-  pDown.progress['r-down'] = makeProg(5, 1000);
+  pDown.progress['r-down'] = makeDueProgress(5, 1000, nowVal);
   const hDown = makeHarness({ items: [items[4]], profile: pDown, nowValue: nowVal });
   hDown.controller.start({ mode: 'review' });
   await hDown.controller.submitAnswer({ unknown: true });

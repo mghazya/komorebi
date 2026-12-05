@@ -88,6 +88,16 @@ function clearMilestoneTimer() {
     milestoneTimer = null;
   }
 }
+function teardownStudySession() {
+  clearMilestoneTimer();
+  studySession.leave({ force: true });
+  session = null;
+}
+function notifyLevelUnlocked(level) {
+  if (level) {
+    setTimeout(() => toast(`Level ${level} is unlocked. New lessons are ready to grow.`), 0);
+  }
+}
 function renderKanjiReadings(item) {
   if (item.type !== 'kanji') return '';
   const data = KANJI_READINGS[item.character];
@@ -862,7 +872,7 @@ function historyCall(method,data,url){try{history[method](data,'',url);}catch{}}
 function setView(next){if(view==='library'&&next!=='library'){search='';libraryPage=0;}view=next;if(view==='dashboard'&&filter==='all')filter='radical';}
 function go(next){
  if(!leaveSession())return false;
- const fromSession=Boolean(history.state?.session);clearMilestoneTimer();studySession.leave({force:true});session=null;
+ const fromSession=Boolean(history.state?.session);teardownStudySession();
  if(fromSession)historyCall('replaceState',{view:next},urlForView(next));
  else if(next!==view)historyCall('pushState',{view:next},urlForView(next));
  setView(next);render();window.scrollTo(0,0);return true;
@@ -874,7 +884,7 @@ window.addEventListener('popstate',e=>{
  const hasActive=Boolean((sv&&sv.phase!=='done')||(session&&session.phase!=='done'));
  // Stay put while a save is running, or when the learner cancels leaving an active session.
  if(busy||sv?.busy||(hasActive&&!window.confirm(LEAVE_MESSAGE))){historyCall('pushState',(sv||session)?{view,session:true}:{view},urlForView(view));return;}
- clearMilestoneTimer();studySession.leave({force:true});session=null;if($('#modal').open)$('#modal').close();setView(target);render();window.scrollTo(0,0);
+ teardownStudySession();if($('#modal').open)$('#modal').close();setView(target);render();window.scrollTo(0,0);
 });
 function startStudySession(startOptions) {
  if (busy || activeStudyView()?.busy || (sync.state.profile && sync.state.error)) {
@@ -923,7 +933,7 @@ async function submitStudyAnswer(unknown = false) {
   if (outcome.notice) toast(outcome.notice);
   return;
  }
- if (outcome.levelUnlocked) setTimeout(() => toast(`Level ${outcome.levelUnlocked} is unlocked. New lessons are ready to grow.`), 0);
+ notifyLevelUnlocked(outcome.levelUnlocked);
  render();
  if (outcome.milestone || outcome.view.milestone) {
   milestoneTimer = setTimeout(() => {
@@ -1406,7 +1416,7 @@ function bind(){
   if(action==='previous-lesson'){if(sv&&studySession.stepLesson('prev').ok){render();window.scrollTo(0,0);}return;}
   if(action==='toggle-info'){if(sv){if(studySession.toggleInfo().ok)render();return;}if(session){session.infoOpen=!session.infoOpen;render();}}
   if(action==='dismiss-levelup')dismissLevelUp();
-  if(action==='continue-answer'){if(sv){clearMilestoneTimer();const out=await studySession.continueAnswer();if(out.levelUnlocked)setTimeout(()=>toast(`Level ${out.levelUnlocked} is unlocked. New lessons are ready to grow.`),0);if(out.ok)render();else if(out.notice)toast(out.notice);return;}continueAnswer();}
+  if(action==='continue-answer'){if(sv){clearMilestoneTimer();const out=await studySession.continueAnswer();notifyLevelUnlocked(out.levelUnlocked);if(out.ok)render();else if(out.notice)toast(out.notice);return;}continueAnswer();}
   if(action==='dont-know'){if(sv){await submitStudyAnswer(true);return;}submitAnswer(true);}
   if(action==='prev-dashboard-level'){
    const userLvl=currentLevel(profile());
@@ -1422,7 +1432,7 @@ function bind(){
    if(cur<userLvl){dashboardLevel=cur+1;render();}
    return;
   }
-  if(action==='finish'||action==='exit-session'){if(action==='exit-session'&&!leaveSession())return;clearMilestoneTimer();studySession.leave({force:true});session=null;go('dashboard');}
+  if(action==='finish'||action==='exit-session'){if(action==='exit-session'&&!leaveSession())return;teardownStudySession();go('dashboard');}
  });
  if($('#dashboard-level-select'))$('#dashboard-level-select').onchange=e=>{
   const val=Number(e.target.value);

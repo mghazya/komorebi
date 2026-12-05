@@ -47,10 +47,10 @@ const defaultReviewStore = () => {
 
 const MILESTONE_STAGES = new Set([5, 7, 8, 9]);
 
-function detectMilestone(item, stageBefore, stageAfter) {
+function detectMilestone(subject, stageBefore, stageAfter) {
   if (stageAfter > stageBefore && MILESTONE_STAGES.has(stageAfter)) {
     return {
-      item,
+      item: subject,
       stageBefore,
       stageAfter,
       direction: 'up',
@@ -60,7 +60,7 @@ function detectMilestone(item, stageBefore, stageAfter) {
   }
   if (stageAfter < stageBefore && MILESTONE_STAGES.has(stageBefore)) {
     return {
-      item,
+      item: subject,
       stageBefore,
       stageAfter,
       direction: 'down',
@@ -407,14 +407,13 @@ export function createStudySession(adapters = {}) {
     let activeIds = [];
     let queue = [];
     if (phase === 'quiz') {
+      let queueSubjects = selected;
       if (mode === 'review') {
-        const initial = selected.slice(0, ACTIVE_REVIEW_POOL_SIZE);
+        queueSubjects = selected.slice(0, ACTIVE_REVIEW_POOL_SIZE);
         unstarted = selected.slice(ACTIVE_REVIEW_POOL_SIZE);
-        activeIds = initial.map((i) => i.id);
-        queue = shuffleWithRandom(initial.flatMap((subject) => questionsForItem(subject)), random);
-      } else {
-        queue = shuffleWithRandom(selected.flatMap((subject) => questionsForItem(subject)), random);
+        activeIds = queueSubjects.map((subject) => subject.id);
       }
+      queue = shuffleWithRandom(queueSubjects.flatMap((subject) => questionsForItem(subject)), random);
     }
     session = createSessionState({ mode, phase, selected, unstarted, activeIds, queue });
 
@@ -559,9 +558,9 @@ export function createStudySession(adapters = {}) {
     if (session.mode === 'review' && session.finished.includes(q.id) && !session.queue.some((x) => x.id === q.id)) {
       session.activeIds = (session.activeIds || []).filter((id) => id !== q.id);
       if (!session.wrappingUp && session.unstarted?.length) {
-        const nextItem = session.unstarted.shift();
-        session.activeIds.push(nextItem.id);
-        const newQuestions = shuffleWithRandom(questionsForItem(nextItem), random);
+        const nextSubject = session.unstarted.shift();
+        session.activeIds.push(nextSubject.id);
+        const newQuestions = shuffleWithRandom(questionsForItem(nextSubject), random);
         for (const nq of newQuestions) {
           const insertIdx = session.queue.length > 1 ? 1 + Math.floor(random() * session.queue.length) : session.queue.length;
           session.queue.splice(insertIdx, 0, nq);
