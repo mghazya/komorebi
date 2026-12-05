@@ -8,7 +8,7 @@ import { loadCurriculum, sanitizeSvg, svgDataUrl, isSafeImagePath } from './curr
 import { createStudySession } from './study-session.mjs?v=20261205-study-session';
 import { createCloudSync } from './sync.mjs?v=20261028-reading-prompts';
 import { KANJI_READINGS } from './kanji-readings.mjs?v=20261105-reading-categories';
-import { CONTEXT_PACK_META, createContextPractice } from './context.mjs?v=20261205-context-practice';
+import { createContextPractice } from './context.mjs?v=20261205-context-practice';
 
 import { createCloudClient, AUTH_STORAGE_KEY, validateNewPassword, validatePasswordChange, MIN_PASSWORD_LENGTH } from './cloud.mjs?v=20261028-reading-prompts';
 import { CLOUD_CONFIG } from './config.js?v=20261028-reading-prompts';
@@ -78,7 +78,7 @@ const studySession = createStudySession({
 });
 const contextPractice = createContextPractice({
   getProfile: () => profile(),
-  saveProfile: (next) => updateProfile(next),
+  saveProfile: (next) => saveProfileRaw(next),
   getItem: (id) => getItem(id),
   onChange: () => { if (state) render(); },
   onBusy: (value, message) => setBusy(value, message),
@@ -555,12 +555,17 @@ async function graduatePlacementLevel() {
   if (out.notice) toast(out.notice);
 }
 
-async function beginContextPractice(packId = CONTEXT_PACK_META.id) {
-  if (busy || activeStudyView()?.busy || activeContextView()?.busy) return;
+function canStartSession() {
+  if (busy || activeStudyView()?.busy || activeContextView()?.busy) return false;
   if (sync.state.profile && sync.state.error) {
     toast('Resolve cloud sync first so your progress can be saved safely.');
-    return;
+    return false;
   }
+  return true;
+}
+
+async function beginContextPractice(packId) {
+  if (!canStartSession()) return;
   const sv = activeStudyView();
   const cv = activeContextView();
   if (((sv && sv.phase !== 'done') || (cv && cv.phase !== 'done')) && !leaveSession()) return;
@@ -705,11 +710,7 @@ window.addEventListener('popstate',e=>{
  teardownAllSessions();if($('#modal').open)$('#modal').close();setView(target);render();window.scrollTo(0,0);
 });
 function startStudySession(startOptions) {
- if (busy || activeStudyView()?.busy || activeContextView()?.busy) return;
- if (sync.state.profile && sync.state.error) {
-  toast('Resolve cloud sync first so your progress can be saved safely.');
-  return;
- }
+ if (!canStartSession()) return;
  clearMilestoneTimer();
  contextPractice.leave({ force: true });
  const outcome = studySession.start(startOptions);
@@ -805,10 +806,10 @@ function renderLevelUpTooltip(ev) {
 function renderStudySession(sv) {
  if (sv.phase === 'done') {
   const c = sv.completion;
-  const nextContextPack = sv.mode === 'review' && typeof contextPractice !== 'undefined' && typeof profile === 'function'
+  const nextGrammarPack = sv.mode === 'review' && typeof contextPractice !== 'undefined' && typeof profile === 'function'
     ? contextPractice.catalog(profile()).nextPack
     : null;
-  return `<section class="session-done"><div class="done-icon">${icon('check')}</div><span class="eyebrow">A LITTLE MORE THAN YESTERDAY</span><h1>${sv.mode==='lesson'?'A new beginning.':sv.mode==='practice'?'Practice makes progress.':sv.mode==='placement'?(c.placementScore?.passed?'Placement cleared.':'Keep studying—almost there.'):'Nicely remembered.'}</h1><p>${sv.mode==='lesson'?`${sv.selected.length} subjects planted in your memory. Your first reviews arrive in ${hoursText(Math.min(...sv.selected.map(i=>intervalFor(1,i.level))))}.`:sv.mode==='practice'?'A little extra practice, with your review schedule unchanged.':sv.mode==='placement'?`${c.placementScore?Math.round(c.placementScore.ratio*100):0}% correct${c.placementScore?.passed?` · ${c.placementGranted?.length||0} subject${(c.placementGranted?.length||0)===1?'':'s'} marked Guru I.`:'. Score ≥90% or an 8-answer streak to place.'}${c.placementScore?.passed&&c.graduateCandidates?.length?` <button class="button secondary" data-action="graduate-level" type="button">Also mark ${c.graduateCandidates.length} unlocked on Level ${esc(c.graduateLevel)}</button>`:''}${c.extraGraduated?` (+${c.extraGraduated} more)`:''}`:`${c.finishedCount} subjects reviewed. Your next review times are saved.`}</p><div class="result-cards"><div><strong>${sv.mode==='lesson'?sv.selected.length:c.finishedCount}</strong><span>subjects ${sv.mode==='lesson'?'learned':'completed'}</span></div><div><strong>${c.accuracy}%</strong><span>answer accuracy</span></div></div><div class="session-done-actions"><button class="button primary" data-action="finish">Back to your dashboard ${icon('arrow')}</button>${sv.mode==='review'?`<button class="button secondary" type="button" data-action="context-practice"${nextContextPack?` data-pack="${esc(nextContextPack.id)}"`:''}>${nextContextPack?`Practice in context · ${esc(nextContextPack.title)} · ${esc(nextContextPack.label)}`:'Practice in context · 3 patterns · 6 questions'}</button>`:''}</div></section>`;
+  return `<section class="session-done"><div class="done-icon">${icon('check')}</div><span class="eyebrow">A LITTLE MORE THAN YESTERDAY</span><h1>${sv.mode==='lesson'?'A new beginning.':sv.mode==='practice'?'Practice makes progress.':sv.mode==='placement'?(c.placementScore?.passed?'Placement cleared.':'Keep studying—almost there.'):'Nicely remembered.'}</h1><p>${sv.mode==='lesson'?`${sv.selected.length} subjects planted in your memory. Your first reviews arrive in ${hoursText(Math.min(...sv.selected.map(i=>intervalFor(1,i.level))))}.`:sv.mode==='practice'?'A little extra practice, with your review schedule unchanged.':sv.mode==='placement'?`${c.placementScore?Math.round(c.placementScore.ratio*100):0}% correct${c.placementScore?.passed?` · ${c.placementGranted?.length||0} subject${(c.placementGranted?.length||0)===1?'':'s'} marked Guru I.`:'. Score ≥90% or an 8-answer streak to place.'}${c.placementScore?.passed&&c.graduateCandidates?.length?` <button class="button secondary" data-action="graduate-level" type="button">Also mark ${c.graduateCandidates.length} unlocked on Level ${esc(c.graduateLevel)}</button>`:''}${c.extraGraduated?` (+${c.extraGraduated} more)`:''}`:`${c.finishedCount} subjects reviewed. Your next review times are saved.`}</p><div class="result-cards"><div><strong>${sv.mode==='lesson'?sv.selected.length:c.finishedCount}</strong><span>subjects ${sv.mode==='lesson'?'learned':'completed'}</span></div><div><strong>${c.accuracy}%</strong><span>answer accuracy</span></div></div><div class="session-done-actions"><button class="button primary" data-action="finish">Back to your dashboard ${icon('arrow')}</button>${sv.mode==='review'?`<button class="button secondary" type="button" data-action="context-practice"${nextGrammarPack?` data-pack="${esc(nextGrammarPack.id)}"`:''}>${nextGrammarPack?`Practice in context · ${esc(nextGrammarPack.title)} · ${esc(nextGrammarPack.label)}`:'Practice in context · 3 patterns · 6 questions'}</button>`:''}</div></section>`;
  }
  if (sv.phase === 'saving') {
   return `<section class="session-done session-saving" aria-busy="true"><div class="done-icon">${icon('clock')}</div><span class="eyebrow">${sv.savingReason==='lesson'?'NEW LESSONS':'PLACEMENT CHECK'}</span><h1>Saving your results…</h1><p role="status">Please keep this page open. Your results appear as soon as they are saved.</p></section>`;
@@ -902,7 +903,7 @@ function bind(){
  document.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{
   const action=b.dataset.action;
   const sv=activeStudyView();
-  if(busy||sv?.busy)return;
+  if(busy||sv?.busy||activeContextView()?.busy)return;
   if(action==='toggle-wrapup'){
    if(sv?.mode==='review'){
     const out=studySession.toggleWrapUp();
