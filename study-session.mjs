@@ -5,6 +5,7 @@
  */
 import {
   answerInputLabel,
+  availableLessons,
   checkAnswer,
   hasPassed,
   learnerLevel,
@@ -15,9 +16,11 @@ import {
   readingPrompt,
   readingSubtext,
   recordLevelUnlock,
+  startLearning,
   subjectKindLabel,
   toHiragana,
 } from './engine.mjs?v=20261105-reading-categories';
+import { batchSizeOf } from './profile.mjs?v=20261109-packs-8-10-dialogue';
 import {
   feedbackSummary,
   hintBanners,
@@ -214,6 +217,7 @@ export function createStudySession(adapters = {}) {
 
   async function runGuardedSave({
     buildNextProfile,
+    snapshot: providedSnapshot = undefined,
     savingPhase = false,
     savingReason = null,
     onSuccess = null,
@@ -231,7 +235,9 @@ export function createStudySession(adapters = {}) {
     const ownerId = currentProfile.id ?? null;
     const capturedEpoch = epoch;
     const capturedToken = sessionToken;
-    const snapshot = session ? structuredClone(session) : null;
+    const snapshot = providedSnapshot !== undefined
+      ? providedSnapshot
+      : (session ? structuredClone(session) : null);
 
     const items = getItems();
     const levelOpts = getLevelOptions();
@@ -299,11 +305,52 @@ export function createStudySession(adapters = {}) {
     }
 
     const mode = options.mode;
-    if (mode !== 'practice') {
+    if (mode !== 'practice' && mode !== 'lesson') {
       return makeOutcome({ ok: false, notice: `Mode "${mode}" is not migrated yet.` });
     }
 
     const sourceItems = Array.isArray(options.items) ? options.items : getItems();
+    if (mode === 'lesson') {
+      const currentProfile = getProfile();
+      if (!currentProfile) {
+        return makeOutcome({ ok: false, notice: 'No subjects are available for this session.' });
+      }
+      const maxLevel = learnerLevel(sourceItems, currentProfile, getLevelOptions());
+      const limit = Number.isInteger(options.batchSize) ? options.batchSize : batchSizeOf(currentProfile);
+      const selected = Array.isArray(options.pool)
+        ? options.pool
+        : availableLessons(sourceItems, currentProfile, { maxLevel }).slice(0, limit);
+
+      if (!selected.length) {
+        return makeOutcome({ ok: false, notice: 'No subjects are available for this session.' });
+      }
+
+      sessionToken += 1;
+      session = {
+        mode: 'lesson',
+        phase: 'learn',
+        savingReason: null,
+        selected: [...selected],
+        unstarted: [],
+        pausedReviewItems: [],
+        activeIds: [],
+        wrappingUp: false,
+        position: 0,
+        queue: [],
+        totalQuestions: 0,
+        mistakes: {},
+        finished: [],
+        feedback: null,
+        infoOpen: false,
+        milestone: null,
+        answers: 0,
+        correct: 0,
+        startedAt: now(),
+      };
+
+      return makeOutcome({ ok: true });
+    }
+
     const selected = Array.isArray(options.pool)
       ? options.pool
       : practicePool(sourceItems, options.filter ?? 'all', options.query ?? '', options.limit ?? 10);
@@ -343,8 +390,34 @@ export function createStudySession(adapters = {}) {
     return makeOutcome({ ok: true });
   }
 
-  function stepLesson() {
+  function stepLesson(target) {
     if (busy) return makeOutcome({ ok: false, blocked: true });
+    if (!session || session.mode !== 'lesson' || session.phase !== 'learn') {
+      return makeOutcome({ ok: false });
+    }
+    if (target === 'next') {
+      if (session.position < session.selected.length - 1) {
+        session.position += 1;
+        return makeOutcome({ ok: true });
+      }
+      const queue = shuffleWithRandom(
+        session.selected.flatMap((item) => questionsForItem(item)),
+        random,
+      );
+      session.phase = 'quiz';
+      session.queue = queue;
+      session.totalQuestions = queue.length;
+      return makeOutcome({ ok: true });
+    }
+    if (target === 'prev') {
+      if (session.position <= 0) return makeOutcome({ ok: false });
+      session.position -= 1;
+      return makeOutcome({ ok: true });
+    }
+    if (typeof target === 'number' && Number.isInteger(target) && target >= 0 && target < session.selected.length) {
+      session.position = target;
+      return makeOutcome({ ok: true });
+    }
     return makeOutcome({ ok: false });
   }
 
@@ -412,6 +485,7 @@ export function createStudySession(adapters = {}) {
       return makeOutcome({ ok: false });
     }
 
+    const preContinueSnapshot = structuredClone(session);
     session.milestone = null;
     session.infoOpen = false;
 
@@ -424,6 +498,19 @@ export function createStudySession(adapters = {}) {
 
     session.feedback = null;
     if (!session.queue.length) {
+      if (session.mode === 'lesson') {
+        const itemIds = session.selected.map((i) => i.id);
+        return runGuardedSave({
+          snapshot: preContinueSnapshot,
+          savingPhase: true,
+          savingReason: 'lesson',
+          buildNextProfile: (prof) => startLearning(prof, itemIds, now(), (id) => getItem(id)?.level),
+          onSuccess: () => {
+            session.phase = 'done';
+            session.savingReason = null;
+          },
+        });
+      }
       session.phase = 'done';
     }
 
@@ -467,9 +554,29 @@ export function createStudySession(adapters = {}) {
     return runGuardedSave({
       buildNextProfile: (prof) => markAsGuru(prof, item.id, { level: item.level }, now()),
       failNotice: 'Your progress could not be saved. Please try again.',
-      onSuccess: () => ({
-        notice: `“${item.meaning}” is Guru I. Dependents can unlock.`,
-      }),
+      onSuccess: () => {
+        if (session && session.mode === 'lesson' && session.phase === 'learn') {
+          const removed = session.selected.findIndex((x) => x.id === item.id);
+          if (removed >= 0) {
+            session.selected = session.selected.filter((x) => x.id !== item.id);
+            if (!session.selected.length) {
+              sessionToken += 1;
+              session = null;
+              return {
+                sessionEmptied: true,
+                notice: `“${item.meaning}” is Guru I. No lessons left in this batch.`,
+              };
+            }
+            session.position = Math.min(
+              removed < session.position ? session.position - 1 : session.position,
+              session.selected.length - 1,
+            );
+          }
+        }
+        return {
+          notice: `“${item.meaning}” is Guru I. Dependents can unlock.`,
+        };
+      },
     });
   }
 

@@ -478,30 +478,24 @@ async function markKnown(itemId) {
   if (hasPassed(profile().progress[item.id])) { toast('Already at Guru or higher.'); return; }
   const ok = window.confirm(`Mark “${item.meaning}” as Guru I? You’ll skip early Apprentice waits. Dependents can unlock. Later reviews stay on the light schedule (not burned).`);
   if (!ok) return;
-  const active = session;
-  const next = withLevelRecord(markAsGuru(profile(), item.id, { level: item.level }, Date.now()));
-  // A failed save leaves the profile and the active lesson exactly as they were.
-  if (!await updateProfile(next)) return;
-  // Lessons browse in phase 'learn'; the quiz is built later from session.selected, so removing
-  // the subject here also keeps it out of that quiz. Skip if the session changed during the save.
-  if (active && session === active && active.mode === 'lesson' && active.phase === 'learn') {
-    const removed = active.selected.findIndex((x) => x.id === item.id);
-    if (removed >= 0) {
-      const selected = active.selected.filter((x) => x.id !== item.id);
-      if (!selected.length) {
-        session = null;
-        if ($('#modal').open) $('#modal').close();
-        go('dashboard');
-        toast(`“${item.meaning}” is Guru I. No lessons left in this batch.`);
-        return;
-      }
-      const position = Math.min(removed < active.position ? active.position - 1 : active.position, selected.length - 1);
-      session = { ...active, selected, position };
-    }
+  const outcome = await studySession.markKnown(itemId);
+  if (outcome.stale) return;
+  if (!outcome.ok) {
+    if (outcome.notice) toast(outcome.notice);
+    return;
+  }
+  if (outcome.levelUnlocked) {
+    setTimeout(() => toast(`Level ${outcome.levelUnlocked} is unlocked. New lessons are ready to grow.`), 0);
+  }
+  if (outcome.sessionEmptied) {
+    if ($('#modal').open) $('#modal').close();
+    go('dashboard');
+    if (outcome.notice) toast(outcome.notice);
+    return;
   }
   if ($('#modal').open && $('#modal').classList.contains('subject-dialog')) $('#modal').close();
   render();
-  toast(`“${item.meaning}” is Guru I. Dependents can unlock.`);
+  if (outcome.notice) toast(outcome.notice);
 }
 
 function beginPlacement() {
@@ -875,6 +869,21 @@ window.addEventListener('popstate',e=>{
  if(busy||sv?.busy||(hasActive&&!window.confirm(LEAVE_MESSAGE))){historyCall('pushState',(sv||session)?{view,session:true}:{view},urlForView(view));return;}
  studySession.leave({force:true});session=null;if($('#modal').open)$('#modal').close();setView(target);render();window.scrollTo(0,0);
 });
+function beginLesson() {
+ if (busy || activeStudyView()?.busy || (sync.state.profile && sync.state.error)) {
+  toast('Resolve cloud sync first so your progress can be saved safely.');
+  return;
+ }
+ const outcome = studySession.start({ mode: 'lesson' });
+ if (!outcome.ok) {
+  if (outcome.notice) toast(outcome.notice);
+  return;
+ }
+ if (history.state?.session) historyCall('replaceState', { view, session: true }, urlForView(view));
+ else historyCall('pushState', { view, session: true }, urlForView(view));
+ render();
+ window.scrollTo(0, 0);
+}
 function beginFreePractice() {
  if (busy || activeStudyView()?.busy || (sync.state.profile && sync.state.error)) {
   toast('Resolve cloud sync first so your progress can be saved safely.');
@@ -928,8 +937,7 @@ function begin(mode) {
  }
  const p=profile();
  let selected;
- if(mode==='lesson') selected=availableLessons(items,p,ctx(p)).slice(0,batchSizeOf(p));
- else if(mode==='review'){
+ if(mode==='review'){
   const reviewBatch=reviewBatchSizeOf(p), allDue=dueReviews(items,p,Date.now());
   selected=reviewBatch>0?allDue.slice(0,reviewBatch):allDue;
  } else selected=practicePool(libraryItems(),filter,search,10);
@@ -1094,6 +1102,10 @@ function renderStudySession(sv) {
  }
  const learning = sv.phase === 'learn';
  const item = sv.item;
+ if (learning) {
+  const pct = sv.progress.selectedCount ? (sv.position / sv.progress.selectedCount) * 100 : 0;
+  return `<section class="session-header"><div class="session-header-left"><button class="text-button" data-action="exit-session">${icon('back')} Dashboard</button></div><span>New lessons <b>·</b> ${sv.position + 1} of ${sv.progress.selectedCount}</span></section><div class="session-progress"><span style="width:${pct}%"></span></div><section class="lesson-card">${subjectDetails(item, 'lesson')}<div class="lesson-controls"><button class="button secondary" data-action="previous-lesson" ${sv.position === 0 ? 'disabled' : ''}>${icon('back')} Previous</button><span>${sv.position + 1} / ${sv.progress.selectedCount}</span><button class="button primary" data-action="next-lesson">${sv.position === sv.progress.selectedCount - 1 ? 'Start the quiz' : 'Next subject'} ${icon('arrow')}</button></div></section><footer class="lesson-tray-footer" aria-label="Lesson batch queue"><div class="lesson-tray-scroll">${sv.tray.map((tItem, idx) => { const cl = charLenClass(tItem); return `<button type="button" class="lesson-tray-item ${tItem.type} ${cl} ${tItem.active ? 'active' : ''} ${tItem.completed ? 'completed' : ''}" data-lesson-jump="${idx}" aria-label="${esc(tItem.meaning)} (${tItem.type})"><span class="lesson-tray-glyph ${cl}">${glyph(tItem, '')}</span><span class="lesson-tray-name">${esc(tItem.meaning)}</span></button>`; }).join('')}</div></footer>`;
+ }
  const kind = sv.kind;
  let preservedInputVal = '';
  const prevAnswer = typeof document !== 'undefined' ? document.getElementById('answer') : null;
@@ -1366,7 +1378,7 @@ function bind(){
   if(action==='reload-cloud')reloadCloud();
   if(action==='upload-guest')uploadGuest();
   if(action==='profiles')openProfiles();
-  if(action==='lessons')begin('lesson');
+  if(action==='lessons'){beginLesson();return;}
   if(action==='resume-reviews'){resumeReviewSession();return;}
   if(action==='reviews'){
    const saved=loadReviewSession();
@@ -1398,11 +1410,11 @@ function bind(){
   if(action==='graduate-level')await graduatePlacementLevel();
   if(action==='export')exportProgress();
   if(action==='reload-page'&&leaveSession())location.reload();
-  if(action==='next-lesson'){if(session.position<session.selected.length-1)session.position++;else makeQuiz();render();window.scrollTo(0,0);}
-  if(action==='previous-lesson'&&session.position>0){session.position--;render();window.scrollTo(0,0);}
+  if(action==='next-lesson'){if(sv&&studySession.stepLesson('next').ok){render();window.scrollTo(0,0);}return;}
+  if(action==='previous-lesson'){if(sv&&studySession.stepLesson('prev').ok){render();window.scrollTo(0,0);}return;}
   if(action==='toggle-info'){if(sv){if(studySession.toggleInfo().ok)render();return;}if(session){session.infoOpen=!session.infoOpen;render();}}
   if(action==='dismiss-levelup')dismissLevelUp();
-  if(action==='continue-answer'){if(sv){const out=await studySession.continueAnswer();if(out.ok)render();else if(out.notice)toast(out.notice);return;}continueAnswer();}
+  if(action==='continue-answer'){if(sv){const out=await studySession.continueAnswer();if(out.levelUnlocked)setTimeout(()=>toast(`Level ${out.levelUnlocked} is unlocked. New lessons are ready to grow.`),0);if(out.ok)render();else if(out.notice)toast(out.notice);return;}continueAnswer();}
   if(action==='dont-know'){if(sv){await submitStudyAnswer(true);return;}submitAnswer(true);}
   if(action==='prev-dashboard-level'){
    const userLvl=currentLevel(profile());
@@ -1427,8 +1439,8 @@ function bind(){
  document.querySelectorAll('[data-lesson-jump]').forEach(b=>{
   b.onclick=()=>{
    const idx=Number(b.dataset.lessonJump);
-   if(!Number.isNaN(idx)&&session&&session.mode==='lesson'&&idx>=0&&idx<session.selected.length){
-    session.position=idx;render();window.scrollTo(0,0);
+   if(!Number.isNaN(idx)&&studySession.stepLesson(idx).ok){
+    render();window.scrollTo(0,0);
    }
   };
  });
