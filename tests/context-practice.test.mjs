@@ -1695,12 +1695,16 @@ test('createContextPractice next() gates unresolved questions, saves on completi
   assert.equal(doneOut.view.nextPack.id, 'pack:beginner-2');
   assert.ok(phases.includes('saving'));
 
+  const answerAllThroughLast = async (target) => {
+    await target.open('pack:beginner-1');
+    for (let i = 0; i < 6; i++) {
+      target.choose(target.view().question.correctChoice);
+      if (i < 5) await target.next();
+    }
+  };
+
   // 4. saveProfile returns 'blocked' -> phase 'done' with saveFailed: true and cloud-sync notice
-  await controller.open('pack:beginner-1');
-  for (let i = 0; i < 6; i++) {
-    controller.choose(controller.view().question.correctChoice);
-    if (i < 5) await controller.next();
-  }
+  await answerAllThroughLast(controller);
   saveBehavior = async () => 'blocked';
   const blockedSave = await controller.next();
   assert.equal(blockedSave.ok, false);
@@ -1710,11 +1714,7 @@ test('createContextPractice next() gates unresolved questions, saves on completi
   assert.match(blockedSave.notice, /cloud/i);
 
   // 5. saveProfile rejects -> phase 'done' with saveFailed: true
-  await controller.open('pack:beginner-1');
-  for (let i = 0; i < 6; i++) {
-    controller.choose(controller.view().question.correctChoice);
-    if (i < 5) await controller.next();
-  }
+  await answerAllThroughLast(controller);
   saveBehavior = async () => { throw new Error('Network down'); };
   const rejectedSave = await controller.next();
   assert.equal(rejectedSave.ok, false);
@@ -1727,11 +1727,7 @@ test('createContextPractice next() gates unresolved questions, saves on completi
     fetch: async () => ({ ok: true, json: async () => packRaw }),
     getProfile: () => null,
   });
-  await noProfileController.open('pack:beginner-1');
-  for (let i = 0; i < 6; i++) {
-    noProfileController.choose(noProfileController.view().question.correctChoice);
-    if (i < 5) await noProfileController.next();
-  }
+  await answerAllThroughLast(noProfileController);
   const missingProfileOut = await noProfileController.next();
   assert.equal(missingProfileOut.ok, false);
   assert.equal(missingProfileOut.saveFailed, true);
@@ -1739,11 +1735,7 @@ test('createContextPractice next() gates unresolved questions, saves on completi
   assert.equal(missingProfileOut.view.saveFailed, true);
 
   // 7. Stale-owner discard mid-save
-  await controller.open('pack:beginner-1');
-  for (let i = 0; i < 6; i++) {
-    controller.choose(controller.view().question.correctChoice);
-    if (i < 5) await controller.next();
-  }
+  await answerAllThroughLast(controller);
   let resolveStale;
   saveBehavior = () => new Promise((resolve) => { resolveStale = resolve; });
   const staleSavePromise = controller.next();

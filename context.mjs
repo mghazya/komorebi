@@ -846,18 +846,27 @@ export function createContextPractice(adapters = {}) {
     };
   }
 
-  function isStaleAsync(ownerId, capturedEpoch, capturedRunToken, capturedAsyncToken, { clearSessionOnOwnerChange = false } = {}) {
+  function captureAsyncGuard(ownerId = getProfile()?.id ?? null) {
+    return {
+      ownerId,
+      epoch,
+      runToken,
+      asyncToken: ++asyncToken,
+    };
+  }
+
+  function isStaleAsync(guard, { clearSessionOnOwnerChange = false } = {}) {
     const currentOwnerId = getProfile()?.id ?? null;
-    const isStale = capturedEpoch !== epoch ||
-      capturedRunToken !== runToken ||
-      capturedAsyncToken !== asyncToken ||
-      currentOwnerId !== ownerId;
+    const isStale = guard.epoch !== epoch ||
+      guard.runToken !== runToken ||
+      guard.asyncToken !== asyncToken ||
+      currentOwnerId !== guard.ownerId;
     if (!isStale) return false;
-    if (capturedAsyncToken === asyncToken) {
+    if (guard.asyncToken === asyncToken) {
       if (busy) setBusyState(false);
       saving = false;
     }
-    if (clearSessionOnOwnerChange && currentOwnerId !== ownerId && capturedRunToken === runToken && capturedEpoch === epoch) {
+    if (clearSessionOnOwnerChange && currentOwnerId !== guard.ownerId && guard.runToken === runToken && guard.epoch === epoch) {
       session = null;
     }
     return true;
@@ -869,10 +878,8 @@ export function createContextPractice(adapters = {}) {
     }
     const targetPackId = packId || CONTEXT_PACK_META.id;
     const meta = getContextPackMeta(targetPackId);
-    const ownerId = getProfile()?.id ?? null;
-    const capturedEpoch = epoch;
-    const capturedRunToken = ++runToken;
-    const capturedAsyncToken = ++asyncToken;
+    runToken += 1;
+    const guard = captureAsyncGuard();
 
     setBusyState(true, 'Opening practice pack…');
     let pack;
@@ -883,7 +890,7 @@ export function createContextPractice(adapters = {}) {
         path: meta?.path,
       });
     } catch (error) {
-      if (isStaleAsync(ownerId, capturedEpoch, capturedRunToken, capturedAsyncToken)) {
+      if (isStaleAsync(guard)) {
         return makeOutcome({ ok: false, stale: true });
       }
       setBusyState(false);
@@ -894,7 +901,7 @@ export function createContextPractice(adapters = {}) {
       });
     }
 
-    if (isStaleAsync(ownerId, capturedEpoch, capturedRunToken, capturedAsyncToken)) {
+    if (isStaleAsync(guard)) {
       return makeOutcome({ ok: false, stale: true });
     }
 
@@ -977,8 +984,7 @@ export function createContextPractice(adapters = {}) {
       return makeOutcome({ ok: false, blocked: true });
     }
 
-    const currentProfile = getProfile();
-    if (!isPlainObject(currentProfile)) {
+    const failSave = (notice = 'Your completion could not be saved right now, so your profile is unchanged.') => {
       session = {
         ...session,
         score,
@@ -991,14 +997,16 @@ export function createContextPractice(adapters = {}) {
         ok: false,
         saveFailed: true,
         completed: true,
-        notice: 'Your completion could not be saved right now, so your profile is unchanged.',
+        notice,
       });
+    };
+
+    const currentProfile = getProfile();
+    if (!isPlainObject(currentProfile)) {
+      return failSave();
     }
 
-    const ownerId = currentProfile.id ?? null;
-    const capturedEpoch = epoch;
-    const capturedRunToken = runToken;
-    const capturedAsyncToken = ++asyncToken;
+    const guard = captureAsyncGuard(currentProfile.id ?? null);
     const nextProfile = recordContextCompletion(currentProfile, session.pack, score, now());
 
     saving = true;
@@ -1018,27 +1026,17 @@ export function createContextPractice(adapters = {}) {
       result = false;
     }
 
-    if (isStaleAsync(ownerId, capturedEpoch, capturedRunToken, capturedAsyncToken, { clearSessionOnOwnerChange: true })) {
+    if (isStaleAsync(guard, { clearSessionOnOwnerChange: true })) {
       return makeOutcome({ ok: false, stale: true });
     }
 
     saving = false;
     if (result !== true) {
-      const notice = result === 'blocked'
-        ? 'Resolve the cloud connection before making more changes.'
-        : 'Your completion could not be saved right now, so your profile is unchanged.';
-      session = {
-        ...session,
-        phase: 'done',
-        saveFailed: true,
-      };
-      onChange?.(view());
-      return makeOutcome({
-        ok: false,
-        saveFailed: true,
-        completed: true,
-        notice,
-      });
+      return failSave(
+        result === 'blocked'
+          ? 'Resolve the cloud connection before making more changes.'
+          : undefined
+      );
     }
 
     session = {
