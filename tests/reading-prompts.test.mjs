@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {checkAnswer,subjectKindLabel,meaningPrompt,meaningSubtext,answerInputLabel,readingPrompt,readingSubtext,readingTypeLabel,toHiragana} from '../engine.mjs';
+import {checkAnswer,subjectKindLabel,meaningPrompt,meaningSubtext,answerInputLabel,readingPrompt,readingSubtext,readingTypeLabel,newProfile} from '../engine.mjs';
 import {KANJI_READINGS} from '../kanji-readings.mjs';
-import {feedbackSummary,hintBanners} from '../quiz.mjs';
+import {createStudySession} from '../study-session.mjs';
 const subjects=Array.from({length:60},(_,n)=>JSON.parse(fs.readFileSync(new URL(`../data/level-${n+1}.json`,import.meta.url)))).flat();
 const kanji=c=>subjects.find(i=>i.type==='kanji'&&i.character===c);
 const radical=id=>subjects.find(i=>i.id===id);
@@ -42,18 +42,27 @@ test('Meaning prompts, visible labels, and accessible input labels distinguish r
 
  // Render the three Level 1 十 cards before answering and verify visible labels and no early answer leak
  const app=fs.readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
- const start=app.indexOf('function renderSession(');
- const tail=app.slice(start);
- const renderCode=tail.slice(0,tail.search(/\n(async\s+)?function submitAnswer/));
+ const start=app.indexOf('function renderStudySession(');
+ const end=app.indexOf('\nfunction ', start+1);
+ const renderCode=app.slice(start, end);
  for (const [it, expectedKind, expectedPrompt, forbiddenAnswer] of [
   [rTen, 'Radical · Meaning', 'What is this radical’s name?', 'Cross'],
   [kTen, 'Kanji · Meaning', 'What does this kanji mean?', 'Ten'],
   [vTen, 'Vocabulary · Meaning', 'What does this word mean?', 'Ten'],
  ]) {
-  const session={phase:'quiz',mode:'practice',selected:[it],finished:[],queue:[{id:it.id,kind:'meaning'}],totalQuestions:1,infoOpen:false,feedback:null};
-  const c=vm.createContext({session,getItem:()=>it,subjectKindLabel,meaningPrompt,meaningSubtext,answerInputLabel,readingPrompt,readingSubtext,readingTypeLabel,feedbackSummary,hintBanners,esc:String,readingsOf:i=>i.readings,icon:()=>'',glyph:i=>i.character,charLenClass:()=>'char-len-1',KANJI_READINGS,renderKanjiReadings:()=>''});
+  const sv={
+   phase:'quiz',mode:'practice',item:it,kind:'meaning',position:0,
+   progress:{selectedCount:1,finishedCount:0},
+   subjectKindLabel:subjectKindLabel(it,'meaning'),
+   prompt:meaningPrompt(it),subtext:meaningSubtext(it),
+   inputLabel:answerInputLabel(it,'meaning'),inputLang:'en',placeholder:'Your answer…',
+   feedback:null,infoOpen:false,canShowInfo:false,hints:[],
+   revealable:{meaning:false,reading:false},wrapUp:{available:false,active:false},milestone:null,
+  };
+  const c=vm.createContext({icon:()=>'',glyph:i=>i.character,charLenClass:()=>'char-len-1',esc:String,readingsOf:i=>i.readings,KANJI_READINGS,renderKanjiReadings:()=>'',subjectDetails:()=>'',renderLevelUpTooltip:()=>'',safeHref:x=>x,hoursText:()=>''});
   vm.runInContext(renderCode,c);
-  const html=vm.runInContext('renderSession()',c);
+  c.sv = sv;
+  const html=vm.runInContext('renderStudySession(sv)',c);
   assert.match(html, new RegExp(`<span class="subject-kind">${expectedKind}</span>`));
   assert.match(html, new RegExp(`<h1>${expectedPrompt.replace('?','\\?')}</h1>`));
   const textOnly = html.replace(/<[^>]+>/g, ' ');
@@ -97,14 +106,41 @@ test('All taught course readings remain accepted and every mapped alternative pe
   }
  }
 });
-test('Actual submit handler leaves scores, placement answers and progress untouched on retry',async()=>{
- const app=fs.readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
- const code=app.slice(app.indexOf('async function submitAnswer('),app.indexOf('async function continueAnswer('));
+test('Study Session submitAnswer leaves scores, placement answers and progress untouched on retry',async()=>{
+ const item={...kanji('一'),dependencies:[]};
  for(const mode of ['review','lesson','practice','placement']){
-  const item=kanji('一');const session={phase:'quiz',mode,queue:[{id:item.id,kind:'reading'}],answers:2,correct:1,mistakes:{},placementAnswers:[],finished:[]};
-  const input={value:'kazu'};
-  const c=vm.createContext({session,getItem:()=>item,$:()=>input,toHiragana,checkAnswer,render:()=>{},requestAnimationFrame:()=>{},updateProfile:()=>assert.fail('retry must not save progress')});
-  vm.runInContext(code,c);await vm.runInContext('submitAnswer()',c);
-  assert.equal(session.feedback.retry,true);assert.equal(session.answers,2);assert.equal(session.correct,1);assert.deepEqual(session.mistakes,{});assert.deepEqual(session.placementAnswers,[]);assert.equal(session.queue.length,1);
+  let saveCalls=0;
+  const profile=newProfile('Test');
+  if(mode==='review'){
+   profile.progress[item.id]={stage:1,availableAt:0,mistakes:0};
+  }
+  const ss=createStudySession({
+   getItems:()=>[item],
+   getItem:id=>(id===item.id?item:null),
+   getProfile:()=>profile,
+   saveProfile:()=>{saveCalls++;return true;},
+   getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
+   now:()=>1000,
+  });
+  const startOut=ss.start(mode==='practice'?{mode,items:[item]}:{mode});
+  assert.equal(startOut.ok,true,mode);
+  if(mode==='lesson'){
+   assert.equal(ss.stepLesson('next').ok,true);
+  }
+  if(ss.view().kind==='meaning'){
+   await ss.submitAnswer({answer:item.meaning});
+   await ss.continueAnswer();
+  }
+  assert.equal(ss.view().kind,'reading',mode);
+  const before=ss.view().progress;
+  const res=await ss.submitAnswer({answer:'kazu'});
+  assert.equal(res.ok,true,mode);
+  assert.equal(res.retry,true,mode);
+  assert.equal(ss.view().feedback?.retry,true,mode);
+  assert.equal(ss.view().progress.answers,before.answers,mode);
+  assert.equal(ss.view().progress.correct,before.correct,mode);
+  assert.equal(ss.view().progress.answeredCount,before.answeredCount,mode);
+  assert.equal(ss.view().kind,'reading',mode);
+  assert.equal(saveCalls,0,mode);
  }
 });
