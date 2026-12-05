@@ -286,6 +286,14 @@ test('Async-save guard enforces busy lock, stale-owner/session discard, and roll
   assert.equal(blockedLeave.ok, false);
   assert.equal(blockedLeave.blocked, true);
 
+  const blockedToggleInfo = h.controller.toggleInfo();
+  assert.equal(blockedToggleInfo.ok, false);
+  assert.equal(blockedToggleInfo.blocked, true);
+
+  const blockedDismiss = h.controller.dismissMilestone();
+  assert.equal(blockedDismiss.ok, false);
+  assert.equal(blockedDismiss.blocked, true);
+
   // 2. Stale-owner discard when profile switches mid-save
   h.setProfile(newProfile('Learner 2', 'prof-2'));
   resolveSave(true);

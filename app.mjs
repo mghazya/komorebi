@@ -901,9 +901,6 @@ async function submitStudyAnswer(unknown = false) {
  const sv = activeStudyView();
  if (!sv || sv.phase !== 'quiz' || (sv.feedback && !sv.feedback.retry)) return;
  const inputEl = $('#answer');
- if (sv.kind === 'reading' && inputEl && !unknown) {
-  inputEl.value = toHiragana(inputEl.value.trim());
- }
  const answer = (inputEl ? inputEl.value : '').trim();
  const outcome = await studySession.submitAnswer({ answer, unknown });
  if (outcome.retry) {
@@ -1105,7 +1102,7 @@ function renderStudySession(sv) {
  }
  const showFeedback = Boolean(sv.feedback && !sv.feedback.retry);
  const hints = sv.hints || [];
- const hintHtml = hints.length ? `<div class="hint-banners-list">${hints.map(h => `<button type="button" class="hint-banner" data-action="toggle-info" role="button" aria-expanded="${Boolean(sv.infoOpen)}" title="Click to view item details">${esc(h)}</button>`).join('')}</div>` : '';
+ const hintHtml = hints.length ? `<div class="hint-banners-list">${hints.map(h => `<button type="button" class="hint-banner" data-action="toggle-info" role="button" aria-expanded="${Boolean(sv.infoOpen)}" title="Click to view subject details">${esc(h)}</button>`).join('')}</div>` : '';
  const infoDrawerHtml = sv.canShowInfo ? `
   <div class="info-toggle-row">
     <button type="button" class="info-toggle-btn" data-action="toggle-info">

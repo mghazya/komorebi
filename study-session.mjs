@@ -76,14 +76,12 @@ export function createStudySession(adapters = {}) {
       if (!raw) return null;
       const data = JSON.parse(raw);
       if (!data || data.profileId !== profileId || !Array.isArray(data.queue) || !data.queue.length) {
-        reviewStore.removeItem(REVIEW_SESSION_KEY(profileId));
         return null;
       }
       const selected = (data.selectedIds || []).map((id) => getItem(id)).filter(Boolean);
       const validIds = new Set(selected.map((item) => item.id));
       const queue = data.queue.filter((q) => validIds.has(q.id));
       if (!selected.length || !queue.length) {
-        reviewStore.removeItem(REVIEW_SESSION_KEY(profileId));
         return null;
       }
       return {
@@ -94,9 +92,6 @@ export function createStudySession(adapters = {}) {
         wrappingUp: Boolean(data.wrappingUp),
       };
     } catch {
-      try {
-        reviewStore.removeItem(REVIEW_SESSION_KEY(profileId));
-      } catch {}
       return null;
     }
   }
@@ -441,6 +436,7 @@ export function createStudySession(adapters = {}) {
   }
 
   function toggleInfo() {
+    if (busy) return makeOutcome({ ok: false, blocked: true });
     if (!session || !session.feedback || session.feedback.retry) {
       return makeOutcome({ ok: false });
     }
@@ -449,6 +445,7 @@ export function createStudySession(adapters = {}) {
   }
 
   function dismissMilestone() {
+    if (busy) return makeOutcome({ ok: false, blocked: true });
     if (!session) return makeOutcome({ ok: false });
     session.milestone = null;
     return makeOutcome({ ok: true });
