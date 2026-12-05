@@ -299,75 +299,10 @@ export function createStudySession(adapters = {}) {
     });
   }
 
-  function start(options = {}) {
-    if (busy) {
-      return makeOutcome({ ok: false, blocked: true, notice: 'A save is already in progress.' });
-    }
-
-    const mode = options.mode;
-    if (mode !== 'practice' && mode !== 'lesson') {
-      return makeOutcome({ ok: false, notice: `Mode "${mode}" is not migrated yet.` });
-    }
-
-    const sourceItems = Array.isArray(options.items) ? options.items : getItems();
-    if (mode === 'lesson') {
-      const currentProfile = getProfile();
-      if (!currentProfile) {
-        return makeOutcome({ ok: false, notice: 'No subjects are available for this session.' });
-      }
-      const maxLevel = learnerLevel(sourceItems, currentProfile, getLevelOptions());
-      const limit = Number.isInteger(options.batchSize) ? options.batchSize : batchSizeOf(currentProfile);
-      const selected = Array.isArray(options.pool)
-        ? options.pool
-        : availableLessons(sourceItems, currentProfile, { maxLevel }).slice(0, limit);
-
-      if (!selected.length) {
-        return makeOutcome({ ok: false, notice: 'No subjects are available for this session.' });
-      }
-
-      sessionToken += 1;
-      session = {
-        mode: 'lesson',
-        phase: 'learn',
-        savingReason: null,
-        selected: [...selected],
-        unstarted: [],
-        pausedReviewItems: [],
-        activeIds: [],
-        wrappingUp: false,
-        position: 0,
-        queue: [],
-        totalQuestions: 0,
-        mistakes: {},
-        finished: [],
-        feedback: null,
-        infoOpen: false,
-        milestone: null,
-        answers: 0,
-        correct: 0,
-        startedAt: now(),
-      };
-
-      return makeOutcome({ ok: true });
-    }
-
-    const selected = Array.isArray(options.pool)
-      ? options.pool
-      : practicePool(sourceItems, options.filter ?? 'all', options.query ?? '', options.limit ?? 10);
-
-    if (!selected.length) {
-      return makeOutcome({ ok: false, notice: 'No subjects are available for this session.' });
-    }
-
-    sessionToken += 1;
-    const queue = shuffleWithRandom(
-      selected.flatMap((item) => questionsForItem(item)),
-      random,
-    );
-
-    session = {
-      mode: 'practice',
-      phase: 'quiz',
+  function createSessionState({ mode, phase, selected, queue = [] }) {
+    return {
+      mode,
+      phase,
       savingReason: null,
       selected: [...selected],
       unstarted: [],
@@ -386,6 +321,47 @@ export function createStudySession(adapters = {}) {
       correct: 0,
       startedAt: now(),
     };
+  }
+
+  function start(options = {}) {
+    if (busy) {
+      return makeOutcome({ ok: false, blocked: true, notice: 'A save is already in progress.' });
+    }
+
+    const mode = options.mode;
+    if (mode !== 'practice' && mode !== 'lesson') {
+      return makeOutcome({ ok: false, notice: `Mode "${mode}" is not migrated yet.` });
+    }
+
+    const sourceItems = Array.isArray(options.items) ? options.items : getItems();
+    let selected = [];
+    let phase = 'quiz';
+
+    if (mode === 'lesson') {
+      const currentProfile = getProfile();
+      if (currentProfile) {
+        const maxLevel = learnerLevel(sourceItems, currentProfile, getLevelOptions());
+        const limit = Number.isInteger(options.batchSize) ? options.batchSize : batchSizeOf(currentProfile);
+        selected = Array.isArray(options.pool)
+          ? options.pool
+          : availableLessons(sourceItems, currentProfile, { maxLevel }).slice(0, limit);
+      }
+      phase = 'learn';
+    } else {
+      selected = Array.isArray(options.pool)
+        ? options.pool
+        : practicePool(sourceItems, options.filter ?? 'all', options.query ?? '', options.limit ?? 10);
+    }
+
+    if (!selected.length) {
+      return makeOutcome({ ok: false, notice: 'No subjects are available for this session.' });
+    }
+
+    sessionToken += 1;
+    const queue = phase === 'quiz'
+      ? shuffleWithRandom(selected.flatMap((subject) => questionsForItem(subject)), random)
+      : [];
+    session = createSessionState({ mode, phase, selected, queue });
 
     return makeOutcome({ ok: true });
   }
@@ -499,12 +475,12 @@ export function createStudySession(adapters = {}) {
     session.feedback = null;
     if (!session.queue.length) {
       if (session.mode === 'lesson') {
-        const itemIds = session.selected.map((i) => i.id);
+        const subjectIds = session.selected.map((s) => s.id);
         return runGuardedSave({
           snapshot: preContinueSnapshot,
           savingPhase: true,
           savingReason: 'lesson',
-          buildNextProfile: (prof) => startLearning(prof, itemIds, now(), (id) => getItem(id)?.level),
+          buildNextProfile: (prof) => startLearning(prof, subjectIds, now(), (id) => getItem(id)?.level),
           onSuccess: () => {
             session.phase = 'done';
             session.savingReason = null;

@@ -869,12 +869,12 @@ window.addEventListener('popstate',e=>{
  if(busy||sv?.busy||(hasActive&&!window.confirm(LEAVE_MESSAGE))){historyCall('pushState',(sv||session)?{view,session:true}:{view},urlForView(view));return;}
  studySession.leave({force:true});session=null;if($('#modal').open)$('#modal').close();setView(target);render();window.scrollTo(0,0);
 });
-function beginLesson() {
+function startStudySession(startOptions) {
  if (busy || activeStudyView()?.busy || (sync.state.profile && sync.state.error)) {
   toast('Resolve cloud sync first so your progress can be saved safely.');
   return;
  }
- const outcome = studySession.start({ mode: 'lesson' });
+ const outcome = studySession.start(startOptions);
  if (!outcome.ok) {
   if (outcome.notice) toast(outcome.notice);
   return;
@@ -884,26 +884,17 @@ function beginLesson() {
  render();
  window.scrollTo(0, 0);
 }
+function beginLesson() {
+ startStudySession({ mode: 'lesson' });
+}
 function beginFreePractice() {
- if (busy || activeStudyView()?.busy || (sync.state.profile && sync.state.error)) {
-  toast('Resolve cloud sync first so your progress can be saved safely.');
-  return;
- }
- const outcome = studySession.start({
+ startStudySession({
   mode: 'practice',
   items: libraryItems(),
   filter,
   query: search,
   limit: 10,
  });
- if (!outcome.ok) {
-  if (outcome.notice) toast(outcome.notice);
-  return;
- }
- if (history.state?.session) historyCall('replaceState', { view, session: true }, urlForView(view));
- else historyCall('pushState', { view, session: true }, urlForView(view));
- render();
- window.scrollTo(0, 0);
 }
 async function submitStudyAnswer(unknown = false) {
  if (typeof dismissRetryTooltip === 'function') dismissRetryTooltip();
@@ -1104,7 +1095,7 @@ function renderStudySession(sv) {
  const item = sv.item;
  if (learning) {
   const pct = sv.progress.selectedCount ? (sv.position / sv.progress.selectedCount) * 100 : 0;
-  return `<section class="session-header"><div class="session-header-left"><button class="text-button" data-action="exit-session">${icon('back')} Dashboard</button></div><span>New lessons <b>·</b> ${sv.position + 1} of ${sv.progress.selectedCount}</span></section><div class="session-progress"><span style="width:${pct}%"></span></div><section class="lesson-card">${subjectDetails(item, 'lesson')}<div class="lesson-controls"><button class="button secondary" data-action="previous-lesson" ${sv.position === 0 ? 'disabled' : ''}>${icon('back')} Previous</button><span>${sv.position + 1} / ${sv.progress.selectedCount}</span><button class="button primary" data-action="next-lesson">${sv.position === sv.progress.selectedCount - 1 ? 'Start the quiz' : 'Next subject'} ${icon('arrow')}</button></div></section><footer class="lesson-tray-footer" aria-label="Lesson batch queue"><div class="lesson-tray-scroll">${sv.tray.map((tItem, idx) => { const cl = charLenClass(tItem); return `<button type="button" class="lesson-tray-item ${tItem.type} ${cl} ${tItem.active ? 'active' : ''} ${tItem.completed ? 'completed' : ''}" data-lesson-jump="${idx}" aria-label="${esc(tItem.meaning)} (${tItem.type})"><span class="lesson-tray-glyph ${cl}">${glyph(tItem, '')}</span><span class="lesson-tray-name">${esc(tItem.meaning)}</span></button>`; }).join('')}</div></footer>`;
+  return `<section class="session-header"><div class="session-header-left"><button class="text-button" data-action="exit-session">${icon('back')} Dashboard</button></div><span>New lessons <b>·</b> ${sv.position + 1} of ${sv.progress.selectedCount}</span></section><div class="session-progress"><span style="width:${pct}%"></span></div><section class="lesson-card">${subjectDetails(item, 'lesson')}<div class="lesson-controls"><button class="button secondary" data-action="previous-lesson" ${sv.position === 0 ? 'disabled' : ''}>${icon('back')} Previous</button><span>${sv.position + 1} / ${sv.progress.selectedCount}</span><button class="button primary" data-action="next-lesson">${sv.position === sv.progress.selectedCount - 1 ? 'Start the quiz' : 'Next subject'} ${icon('arrow')}</button></div></section><footer class="lesson-tray-footer" aria-label="Lesson batch queue"><div class="lesson-tray-scroll">${sv.tray.map((traySubject, idx) => { const lenClass = charLenClass(traySubject); return `<button type="button" class="lesson-tray-item ${traySubject.type} ${lenClass} ${traySubject.active ? 'active' : ''} ${traySubject.completed ? 'completed' : ''}" data-lesson-jump="${idx}" aria-label="${esc(traySubject.meaning)} (${traySubject.type})"><span class="lesson-tray-glyph ${lenClass}">${glyph(traySubject, '')}</span><span class="lesson-tray-name">${esc(traySubject.meaning)}</span></button>`; }).join('')}</div></footer>`;
  }
  const kind = sv.kind;
  let preservedInputVal = '';

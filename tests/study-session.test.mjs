@@ -467,6 +467,7 @@ test('Lesson completion enters saving phase synchronously, rolls back on failure
   saveBehavior = 'ok';
   const retryOut = await h.controller.continueAnswer();
   assert.equal(retryOut.ok, true);
+  assert.equal(retryOut.levelUnlocked, null);
   assert.equal(retryOut.view.phase, 'done');
   assert.equal(retryOut.view.busy, false);
   assert.equal(savedProfiles.length, 1);
