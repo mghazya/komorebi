@@ -500,9 +500,7 @@ async function markKnown(itemId) {
     if (outcome.notice) toast(outcome.notice);
     return;
   }
-  if (outcome.levelUnlocked) {
-    setTimeout(() => toast(`Level ${outcome.levelUnlocked} is unlocked. New lessons are ready to grow.`), 0);
-  }
+  notifyLevelUnlocked(outcome.levelUnlocked);
   if (outcome.sessionEmptied) {
     if ($('#modal').open) $('#modal').close();
     go('dashboard');
