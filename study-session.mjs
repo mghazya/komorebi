@@ -29,7 +29,7 @@ import {
   subjectKindLabel,
   toHiragana,
 } from './engine.mjs?v=20261105-reading-categories';
-import { batchSizeOf, reviewBatchSizeOf } from './profile.mjs?v=20261109-packs-8-10-dialogue';
+import { batchSizeOf, reviewBatchSizeOf } from './profile.mjs?v=20261205-profile-store';
 import {
   ACTIVE_REVIEW_POOL_SIZE,
   feedbackSummary,

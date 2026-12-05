@@ -3,7 +3,7 @@ import { PUSH_PUBLIC_KEY } from './push-config.mjs?v=20261028-reading-prompts';
 import { installQuizViewport } from './viewport.mjs?v=20261028-reading-prompts';
 installQuizViewport();
 import { newProfile, statusFor, stats, toHiragana, matchesSearch, viewFromHash, intervalFor, learnerLevel, levelProgress, hasPassed, lessonsStartedToday, daysStudiedOf, hasStudiedToday, recordStudyDay, localDateKey } from './engine.mjs?v=20261105-reading-categories';
-import { validateProfile as checkProfile, batchSizeOf, reviewBatchSizeOf, dailyLessonTargetOf, unknownProgressIds, serializeBackup, readBackupFile } from './profile.mjs?v=20261109-packs-8-10-dialogue';
+import { GUEST_STORAGE_KEY, createGuestStore, validateProfile, batchSizeOf, reviewBatchSizeOf, dailyLessonTargetOf, unknownProgressIds, serializeBackup, readBackupFile } from './profile.mjs?v=20261205-profile-store';
 import { loadCurriculum, sanitizeSvg, svgDataUrl, isSafeImagePath } from './curriculum.mjs?v=20261028-reading-prompts';
 import { createStudySession } from './study-session.mjs?v=20261205-study-session';
 import { createCloudSync } from './sync.mjs?v=20261028-reading-prompts';
@@ -17,9 +17,9 @@ const reviewNotifications = createReviewNotifications({cloud,publicKey:PUSH_PUBL
 let notificationPanelEpoch = 0;
 let busy = false;
 // Account-scoped cloud state lives in the sync controller (REVIEW P1): it resets on every account change.
-const sync = createCloudSync({ cloud, validate: (value) => validateProfile(value), emptyProfile: (user) => newProfile(user.email?.split('@')[0] || 'Learner', user.id), hooks: {
+const sync = createCloudSync({ cloud, validate: validateProfile, emptyProfile: (user) => newProfile(user.email?.split('@')[0] || 'Learner', user.id), hooks: {
  setBusy: (value, message) => setBusy(value, message), isBusy: () => busy, onChange: () => {
-  if (state) render();
+  if (ready) render();
  },
  onSaveError: () => { resetAllSessions(); render(); toast('Progress needs your attention before you continue.'); },
  onDraftError: () => toast('Unsynced progress could not be backed up on this device. Export it before closing.'),
@@ -33,7 +33,6 @@ const safeHref = url => {
   return (p.protocol === 'http:' || p.protocol === 'https:') ? p.href : '';
  } catch { return ''; }
 };
-const KEY = 'komorebi.study.v1';
 const TYPES = { radical: 'Radicals', kanji: 'Kanji', vocabulary: 'Vocabulary' };
 const icons = {
  home:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
@@ -50,13 +49,24 @@ const icons = {
  eyeOff:'<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/>'
 };
 const icon = (name, extra='') => `<svg class="icon ${extra}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || icons.leaf}</svg>`;
-let items = [], itemsById = new Map(), curriculum = null, state, savedRaw = null, storageOK = true, view = 'dashboard', filter = 'radical', search = '', toastTimer;
+let items = [], itemsById = new Map(), curriculum = null, ready = false, view = 'dashboard', filter = 'radical', search = '', toastTimer;
 let dashboardLevel = null;
 let libraryLevel = null, libraryPage = 0;
 const LIBRARY_PAGE_SIZE = 48;
 const images = new Map(); // sanitized radical SVGs: path -> data URL (null when unavailable)
-const guestProfile = () => state.profiles.find(p => p.id === state.activeProfileId) || state.profiles[0];
-const profile = () => sync.state.profile || guestProfile();
+const guestStore = createGuestStore({
+  storage: typeof localStorage !== 'undefined' ? localStorage : undefined,
+  createProfile: (name) => newProfile(name),
+  hooks: {
+    onConflict: () => {
+      resetAllSessions();
+      render();
+      toast('Progress changed in another tab. Your latest saved progress has been loaded. Please retry.');
+    },
+    onStorageWarning: (message) => toast(message),
+  },
+});
+const profile = () => sync.state.profile || guestStore.activeProfile();
 const getItem = id => itemsById.get(id);
 const levelOptions = () => ({ levels: curriculum?.availableLevels || [], loadedLevels: curriculum?.loadedLevels || [] });
 const currentLevel = (p = profile()) => learnerLevel(items, p, levelOptions());
@@ -72,7 +82,7 @@ const studySession = createStudySession({
   saveProfile: (next) => saveProfileRaw(next),
   getLevelOptions: () => levelOptions(),
   reviewStore: typeof localStorage !== 'undefined' ? localStorage : undefined,
-  onChange: () => { if (state) render(); },
+  onChange: () => { if (ready) render(); },
   now: () => Date.now(),
   random: () => Math.random(),
 });
@@ -80,7 +90,7 @@ const contextPractice = createContextPractice({
   getProfile: () => profile(),
   saveProfile: (next) => saveProfileRaw(next),
   getItem: (id) => getItem(id),
-  onChange: () => { if (state) render(); },
+  onChange: () => { if (ready) render(); },
   onBusy: (value, message) => setBusy(value, message),
   now: () => Date.now(),
 });
@@ -162,32 +172,8 @@ const timeUntil = timestamp => {
 };
 const prettyDate = timestamp => new Date(timestamp).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 function toast(message) { $('#toast').textContent = message; $('#toast').classList.add('visible'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),4500); }
-function readState() {
- try {
-  savedRaw = localStorage.getItem(KEY);
-  if (savedRaw) {
-   const data=JSON.parse(savedRaw);
-   if(data.version!==1 || !Array.isArray(data.profiles) || !data.profiles.length) throw Error('Invalid saved data');
-   data.profiles = data.profiles.map(validateProfile);
-   if(!data.profiles.some(p=>p.id===data.activeProfileId)) data.activeProfileId=data.profiles[0].id;
-   return data;
-  }
- } catch(error) { storageOK=false; }
- const p=newProfile('Learner 1');
- return {version:1,activeProfileId:p.id,profiles:[p]};
-}
-// Lossless: unknown/future subject IDs and extra fields are kept; nothing is filled in or dropped.
-function validateProfile(value) { return checkProfile(value); }
-function persist(next) {
- if(!storageOK) { toast('Saving is unavailable. Export a backup before you close this tab.'); state=next; return true; }
- try {
-  const current=localStorage.getItem(KEY);
-  if(current!==savedRaw) { state=readState(); resetAllSessions(); render(); toast('Progress changed in another tab. Your latest saved progress has been loaded. Please retry.'); return false; }
-  const raw=JSON.stringify(next); localStorage.setItem(KEY,raw); savedRaw=raw; state=next; return true;
- } catch { storageOK=false; state=next; toast('Your browser could not save. Export a backup before closing.'); return true; }
-}
 async function saveProfileRaw(p) {
- if (!sync.state.profile && !cloud.getSession()) return persist({...state,profiles:state.profiles.map(x=>x.id===p.id?p:x)});
+ if (!sync.state.profile && !cloud.getSession()) return guestStore.saveProfile(p);
  return sync.update(p);
 }
 async function updateProfile(p) {
@@ -218,11 +204,11 @@ function render() {
   <nav aria-label="Main navigation">
    ${[['dashboard','home','Dashboard'],['library','book','Study library'],['guide','leaf','How it works'],['settings','settings','Settings']].map(([id,i,label])=>`<button class="nav-link ${view===id?'active':''}" data-nav="${id}" ${view===id?'aria-current="page"':''}>${icon(i)}<span>${label}</span>${id==='dashboard'&&s.reviews?`<span class="nav-count">${s.reviews}</span>`:''}</button>`).join('')}
   </nav>
-  <div class="sidebar-bottom"><div class="small-sprout">${icon('leaf')}</div><h3>A little, every day.</h3><p>A few quiet minutes can take you a long way.</p><div class="sidebar-line"></div><span class="local-indicator"></span> ${sync.state.profile?(sync.state.error?'Cloud sync needs attention':'Synced to your account'):storageOK?'Guest progress on this device':'Saving unavailable'}</div>
+  <div class="sidebar-bottom"><div class="small-sprout">${icon('leaf')}</div><h3>A little, every day.</h3><p>A few quiet minutes can take you a long way.</p><div class="sidebar-line"></div><span class="local-indicator"></span> ${sync.state.profile?(sync.state.error?'Cloud sync needs attention':'Synced to your account'):guestStore.storageOK()?'Guest progress on this device':'Saving unavailable'}</div>
  </aside>
  <div class="main-shell">
   <header class="topbar"><span class="breadcrumb">My learning <span>/</span> <strong>${sv ? (sv.mode==='lesson'?'Lessons':sv.mode==='review'?'Reviews':sv.mode==='placement'?'Placement':'Practice') : cv ? 'Practice in context' : {dashboard:'Dashboard',library:'Study library',guide:'How it works',settings:'Settings'}[view]}</strong></span><div class="header-actions"><span class="level-pill" aria-label="Your level: ${currentLevel(p)}">LEVEL <b>${pad2(currentLevel(p))}</b></span><button class="profile-button" data-action="profiles" aria-label="Your learner account"><span class="avatar">${esc(Array.from(p.name)[0].toUpperCase())}</span><span class="profile-name">${esc(p.name)}</span><span class="down-chevron">⌄</span></button></div></header>
-  <main id="main" tabindex="-1">${accountBanner()}${dataBanner()}${!storageOK?'<div class="storage-warning">Your browser could not load or save progress. You can study, but export a backup before closing. Existing saved data has not been overwritten.</div>':''}${sv?renderStudySession(sv):cv?renderContextSession(cv):view==='dashboard'?dashboard(s):view==='library'?library():view==='guide'?guide():settings()}</main>
+  <main id="main" tabindex="-1">${accountBanner()}${dataBanner()}${!guestStore.storageOK()?'<div class="storage-warning">Your browser could not load or save progress. You can study, but export a backup before closing. Existing saved data has not been overwritten.</div>':''}${sv?renderStudySession(sv):cv?renderContextSession(cv):view==='dashboard'?dashboard(s):view==='library'?library():view==='guide'?guide():settings()}</main>
   <footer><span>木漏れ日 <span class="footer-dot">·</span> Sunlight through the leaves.</span><span>Inspired by WaniKani <span class="footer-dot">·</span> Made for a little daily growth</span></footer>
  </div>`;
  bind();
@@ -503,10 +489,10 @@ function openSubject(id) {
 }
 function openProfiles() {
  if (cloud.getSession()) { openAccount(); return; }
- const modal=$('#modal');modal.className='profiles-dialog';modal.innerHTML=`<button class="modal-close" data-close aria-label="Close profiles">${icon('close')}</button><span class="eyebrow">YOUR FAMILY’S STUDY SPACE</span><h2 id="modal-title">Who’s learning today?</h2><p>Separate progress for every learner on this browser.</p><div class="profile-list">${state.profiles.map(p=>`<button data-profile="${esc(p.id)}"><span class="avatar">${esc(Array.from(p.name)[0].toUpperCase())}</span><span><strong>${esc(p.name)}</strong><small>${Object.keys(p.progress).length} subjects learned</small></span>${p.id===profile().id?icon('check'):icon('chevron')}</button>`).join('')}</div><form id="add-profile"><label class="field-label" for="new-name">Add a learner</label><div class="inline-form"><input id="new-name" placeholder="Your brother’s name" required maxlength="40"><button class="button primary">${icon('plus')} Add</button></div></form><p class="small-note">These are guest profiles on this browser. For accounts that sync across devices, sign in.</p><button class="button secondary full-width" id="guest-signin">Sign in to your account</button>`;modal.showModal();$('[data-close]',modal).onclick=()=>modal.close();
+ const modal=$('#modal');modal.className='profiles-dialog';modal.innerHTML=`<button class="modal-close" data-close aria-label="Close profiles">${icon('close')}</button><span class="eyebrow">YOUR FAMILY’S STUDY SPACE</span><h2 id="modal-title">Who’s learning today?</h2><p>Separate progress for every learner on this browser.</p><div class="profile-list">${guestStore.profiles().map(p=>`<button data-profile="${esc(p.id)}"><span class="avatar">${esc(Array.from(p.name)[0].toUpperCase())}</span><span><strong>${esc(p.name)}</strong><small>${Object.keys(p.progress).length} subjects learned</small></span>${p.id===profile().id?icon('check'):icon('chevron')}</button>`).join('')}</div><form id="add-profile"><label class="field-label" for="new-name">Add a learner</label><div class="inline-form"><input id="new-name" placeholder="Your brother’s name" required maxlength="40"><button class="button primary">${icon('plus')} Add</button></div></form><p class="small-note">These are guest profiles on this browser. For accounts that sync across devices, sign in.</p><button class="button secondary full-width" id="guest-signin">Sign in to your account</button>`;modal.showModal();$('[data-close]',modal).onclick=()=>modal.close();
  $('#guest-signin').onclick=()=>{modal.close();openAccount();};
- modal.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{if(!leaveSession())return;if(persist({...state,activeProfileId:b.dataset.profile})){resetAllSessions();dashboardLevel=null;modal.close();render();}});
- $('#add-profile',modal).onsubmit=e=>{e.preventDefault();if(!leaveSession())return;const name=$('#new-name').value.trim();if(!name)return;const p=newProfile(name);if(persist({...state,activeProfileId:p.id,profiles:[...state.profiles,p]})){resetAllSessions();dashboardLevel=null;modal.close();render();toast(`Welcome, ${name}. Your journey starts here.`);}};
+ modal.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{if(!leaveSession())return;if(guestStore.selectProfile(b.dataset.profile)){resetAllSessions();dashboardLevel=null;modal.close();render();}});
+ $('#add-profile',modal).onsubmit=e=>{e.preventDefault();if(!leaveSession())return;const name=$('#new-name').value.trim();if(!name)return;if(guestStore.addProfile(name)){resetAllSessions();dashboardLevel=null;modal.close();render();toast(`Welcome, ${name}. Your journey starts here.`);}};
 }
 const LEAVE_MESSAGE='Leave this session? Completed review items are saved. An unfinished lesson batch or review item will need to be repeated.';
 
@@ -700,7 +686,7 @@ function go(next){
  setView(next);render();window.scrollTo(0,0);return true;
 }
 window.addEventListener('popstate',e=>{
- if(!state)return;
+ if(!ready)return;
  const target=e.state?.view||viewFromHash(location.hash)||'dashboard';
  const sv=activeStudyView();
  const cv=activeContextView();
@@ -872,7 +858,7 @@ function renderStudySession(sv) {
 }
 
 function exportProgress(){const blob=new Blob([serializeBackup(profile())],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`komorebi-${profile().name.replace(/[^a-z0-9_-]/gi,'-')}-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Your progress backup is ready.');}
-async function importProgress(file){if(!file)return;try{const p=await readBackupFile(file);if(cloud.getSession()){if(Object.keys(profile().progress).length)throw Error('Import is only available for an empty cloud account. Export the existing progress first.');p.id=cloud.getSession().user.id;if(await updateProfile(p)){render();toast('Backup saved to your cloud account.');}return;}p.id=crypto.randomUUID();p.name=p.name.slice(0,38)+' (imported)';if(persist({...state,activeProfileId:p.id,profiles:[...state.profiles,p]})){render();toast('Backup imported as a new learner profile.');}}catch(error){toast(error.message||'That backup could not be imported. Your progress is unchanged.');}}
+async function importProgress(file){if(!file)return;try{const p=await readBackupFile(file);if(cloud.getSession()){if(Object.keys(profile().progress).length)throw Error('Import is only available for an empty cloud account. Export the existing progress first.');p.id=cloud.getSession().user.id;if(await updateProfile(p)){render();toast('Backup saved to your cloud account.');}return;}if(guestStore.importProfile(p)){render();toast('Backup imported as a new learner profile.');}}catch(error){toast(error.message||'That backup could not be imported. Your progress is unchanged.');}}
 function dismissLevelUp(){
  clearMilestoneTimer();
  if(activeStudyView()){studySession.dismissMilestone();}
@@ -1046,7 +1032,7 @@ async function mountNotificationSettings(){
 }
 function accountBanner(){
  if(sync.state.profile&&sync.state.error)return `<div class="cloud-banner error" role="alert"><span>${esc(sync.state.error)} ${sync.state.pending?'Your unsynced progress is kept on this device.':''}</span><div class="auth-links"><button class="text-button" data-action="retry-cloud">${sync.state.errorCode==='AUTH_REQUIRED'?'Sign in again':'Retry'}</button>${sync.state.pending?'<button class="text-button" data-action="export">Export backup</button><button class="text-button" data-action="reload-cloud">Load cloud copy</button>':''}</div></div>`;
- if(sync.state.profile){return !Object.keys(sync.state.profile.progress).length&&Object.keys(guestProfile().progress).length?`<div class="cloud-banner"><span>You have ${Object.keys(guestProfile().progress).length} subjects in your guest profile. Bring them into this empty account.</span><button class="text-button" data-action="upload-guest">Transfer guest progress ${icon('arrow')}</button></div>`:'';}
+ if(sync.state.profile){const guest=guestStore.activeProfile();return !Object.keys(sync.state.profile.progress).length&&Object.keys(guest.progress).length?`<div class="cloud-banner"><span>You have ${Object.keys(guest.progress).length} subjects in your guest profile. Bring them into this empty account.</span><button class="text-button" data-action="upload-guest">Transfer guest progress ${icon('arrow')}</button></div>`:'';}
  return `<div class="cloud-banner"><span>${cloud.isConfigured?'Guest mode · Sign in to keep your progress in sync across devices.':'Guest preview · Cloud accounts haven’t been connected yet.'}</span><button class="text-button" data-action="account">${cloud.isConfigured?'Sign in':'About accounts'} ${icon('arrow')}</button></div>`;
 }
 function dataBanner(){
@@ -1061,7 +1047,7 @@ function setBusy(value,message='Saving your progress…'){
 async function retryCloud(){if(sync.state.errorCode==='AUTH_REQUIRED'||!cloud.getSession()){openAccount();return;}await sync.retry();render();}
 async function reloadCloud(){if(sync.state.pending&&!window.confirm('Load the latest cloud copy and discard this device’s unsynced changes? Export a backup first if you want to keep both.'))return;resetAllSessions();await sync.reload();}
 const connectCloud=()=>sync.connect();
-async function uploadGuest(){if(busy||!sync.state.profile||Object.keys(sync.state.profile.progress).length)return;const p={...structuredClone(guestProfile()),id:cloud.getSession().user.id};if(await updateProfile(p)){render();toast('Your guest progress is now saved to your account.');}}
+async function uploadGuest(){if(busy||!sync.state.profile||Object.keys(sync.state.profile.progress).length)return;const p={...structuredClone(guestStore.activeProfile()),id:cloud.getSession().user.id};if(await updateProfile(p)){render();toast('Your guest progress is now saved to your account.');}}
 function openAccount(mode='signin'){
  const modal=$('#modal');if(modal.open)modal.close();modal.className='auth-dialog';
  const auth=cloud.getSession();
@@ -1113,9 +1099,9 @@ async function loadImages(paths){
 $('#modal').addEventListener('click',e=>{if(e.target===$('#modal')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();}});
 window.addEventListener('storage',async e=>{
  if(e.key===AUTH_STORAGE_KEY){const userId=cloud.getSession()?.user.id;if(userId!==sync.state.profile?.id){resetAllSessions();sync.reset(userId||null);$('#modal').close();if(userId)await connectCloud();else render();}}
- if(e.key===KEY && !cloud.getSession()){state=readState();resetAllSessions();$('#modal').close();render();toast('Latest guest progress loaded from another tab.');}
+ if(e.key===GUEST_STORAGE_KEY && !cloud.getSession()){guestStore.reload();resetAllSessions();$('#modal').close();render();toast('Latest guest progress loaded from another tab.');}
 });
-window.addEventListener('focus',()=>{if(state&&cloud.getSession()&&!activeStudyView()&&!activeContextView()&&!busy&&!sync.state.error)connectCloud();});
+window.addEventListener('focus',()=>{if(ready&&cloud.getSession()&&!activeStudyView()&&!activeContextView()&&!busy&&!sync.state.error)connectCloud();});
 window.addEventListener('beforeunload',e=>{const sv=activeStudyView();const cv=activeContextView();if((sv&&sv.phase!=='done')||(cv&&cv.phase!=='done')){e.preventDefault();e.returnValue='';}});
 window.addEventListener('keydown',e=>{
  if(e.defaultPrevented||e.isComposing)return;
@@ -1133,12 +1119,13 @@ window.addEventListener('keydown',e=>{
   if (studySession.toggleInfo().ok) render();
  }
 });
-setInterval(()=>{if(state && !activeStudyView() && !activeContextView() && view==='dashboard'&&!$('#modal').open)render();},60000);
+setInterval(()=>{if(ready && !activeStudyView() && !activeContextView() && view==='dashboard'&&!$('#modal').open)render();},60000);
 try {
  curriculum=await loadCurriculum();
  items=curriculum.items;itemsById=new Map(items.map(i=>[i.id,i]));
  await loadImages(curriculum.imagePaths);
- state=readState();
+ guestStore.load();
+ ready=true;
  // Restore the view from #library/#guide/#settings. Supabase auth fragments are left for initializeFromUrl().
  const startView=viewFromHash(location.hash);if(startView)view=startView;
  historyCall('replaceState',{view},startView||!location.hash?urlForView(view):location.href);

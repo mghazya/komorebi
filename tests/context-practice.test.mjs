@@ -873,7 +873,7 @@ test('Release readiness: fresh asset version tags, 360px / 200% zoom styling, cl
   assert.match(indexHtml, /src="\.\/app\.mjs\?v=20261109-packs-8-10-dialogue"/, 'index.html must have fresh app.mjs version tag');
 
   const appCode = fs.readFileSync('app.mjs', 'utf8');
-  assert.match(appCode, /profile\.mjs\?v=20261109-packs-8-10-dialogue/, 'app.mjs must have fresh profile.mjs version tag');
+  assert.match(appCode, /profile\.mjs\?v=20261205-profile-store/, 'app.mjs must have fresh profile.mjs version tag');
   assert.match(appCode, /context\.mjs\?v=20261205-context-practice/, 'app.mjs must have fresh context.mjs version tag');
 
   // 2. CSS supports long word-help cards at 360px viewport and 200% text size
