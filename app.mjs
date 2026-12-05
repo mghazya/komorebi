@@ -2,12 +2,12 @@ import { createReviewNotifications } from './notifications.mjs?v=20261028-readin
 import { PUSH_PUBLIC_KEY } from './push-config.mjs?v=20261028-reading-prompts';
 import { installQuizViewport } from './viewport.mjs?v=20261028-reading-prompts';
 installQuizViewport();
-import { newProfile, statusFor, stats, toHiragana, matchesSearch, viewFromHash, intervalFor, learnerLevel, levelProgress, hasPassed, lessonsStartedToday, daysStudiedOf, hasStudiedToday, recordStudyDay, localDateKey } from './engine.mjs?v=20261105-reading-categories';
+import { newProfile, statusFor, stats, toHiragana, matchesSearch, viewFromHash, intervalFor, learnerLevel, levelProgress, hasPassed, lessonsStartedToday, daysStudiedOf, hasStudiedToday, recordStudyDay, localDateKey, readingsOf } from './engine.mjs?v=20261205-subject-view';
 import { GUEST_STORAGE_KEY, createGuestStore, validateProfile, batchSizeOf, reviewBatchSizeOf, dailyLessonTargetOf, unknownProgressIds, serializeBackup, readBackupFile } from './profile.mjs?v=20261205-profile-store';
 import { loadCurriculum, sanitizeSvg, svgDataUrl, isSafeImagePath } from './curriculum.mjs?v=20261028-reading-prompts';
-import { createStudySession } from './study-session.mjs?v=20261205-study-session';
+import { createStudySession } from './study-session.mjs?v=20261205-subject-view';
 import { createCloudSync } from './sync.mjs?v=20261028-reading-prompts';
-import { KANJI_READINGS } from './kanji-readings.mjs?v=20261105-reading-categories';
+import { renderSubjectDetails, renderSubjectInfoDrawer } from './subject-view.mjs?v=20261205-subject-view';
 import { createContextPractice } from './context.mjs?v=20261205-context-practice';
 
 import { createCloudClient, AUTH_STORAGE_KEY, validateNewPassword, validatePasswordChange, MIN_PASSWORD_LENGTH } from './cloud.mjs?v=20261028-reading-prompts';
@@ -74,7 +74,6 @@ const ctx = (p = profile()) => ({ maxLevel: currentLevel(p) });
 const statusOf = (item, p = profile()) => statusFor(item, p, Date.now(), ctx(p));
 const levelOf = id => getItem(id)?.level;
 const nextLevelAfter = level => (curriculum?.availableLevels || []).find(l => l > level);
-const readingsOf = item => item.readings || [];
 const studySession = createStudySession({
   getItems: () => items,
   getItem: (id) => getItem(id),
@@ -125,29 +124,6 @@ function notifyLevelUnlocked(level) {
   if (level) {
     setTimeout(() => toast(`Level ${level} is unlocked. New lessons are ready to grow.`), 0);
   }
-}
-function renderKanjiReadings(item) {
-  if (item.type !== 'kanji') return '';
-  const data = KANJI_READINGS[item.character];
-  const onyomi = data?.onyomi || [];
-  const kunyomi = data?.kunyomi || [];
-  const nanori = data?.nanori || [];
-  const primaryType = data?.primaryType || (kunyomi.includes(item.readings?.[0]) ? 'kunyomi' : nanori.includes(item.readings?.[0]) ? 'nanori' : 'onyomi');
-
-  return `<div class="kanji-readings-grid">
-    <div class="reading-column ${primaryType === 'onyomi' ? 'is-primary' : ''}">
-      <span class="reading-column-title">On’yomi</span>
-      <p class="reading-column-items ${!onyomi.length ? 'is-none' : ''}" lang="ja">${onyomi.length ? esc(onyomi.join(', ')) : 'None'}</p>
-    </div>
-    <div class="reading-column ${primaryType === 'kunyomi' ? 'is-primary' : ''}">
-      <span class="reading-column-title">Kun’yomi</span>
-      <p class="reading-column-items ${!kunyomi.length ? 'is-none' : ''}" lang="ja">${kunyomi.length ? esc(kunyomi.join(', ')) : 'None'}</p>
-    </div>
-    <div class="reading-column ${primaryType === 'nanori' ? 'is-primary' : ''}">
-      <span class="reading-column-title">Nanori</span>
-      <p class="reading-column-items ${!nanori.length ? 'is-none' : ''}" lang="ja">${nanori.length ? esc(nanori.join(', ')) : 'None'}</p>
-    </div>
-  </div>`;
 }
 const pad2 = n => String(n).padStart(2, '0');
 const hoursText = ms => ms >= 864e5 ? `${ms/864e5} day${ms===864e5?'':'s'}` : `${ms/36e5} hours`;
@@ -455,31 +431,17 @@ function settings() {
  const p=profile(), unknown=curriculum?unknownProgressIds(p,curriculum.knownIds).length:0, c=curriculum?.counts||{radical:0,kanji:0,vocabulary:0}, lv=curriculum?.loadedLevels||[];
  return `<section class="page-intro"><div><div class="eyebrow">MAKE YOURSELF AT HOME</div><h1>Your study space</h1><p>A pace that fits you, and progress that stays yours.</p></div></section><div class="settings-grid"><section class="panel settings-section"><h2>Learner profile</h2><p>${sync.state.profile?'Your account keeps your lessons and reviews in sync.':'Guest profiles have separate progress on this browser.'}</p><label class="field-label" for="profile-name">Your name</label><form id="rename-form" class="inline-form"><input id="profile-name" required maxlength="40" value="${esc(p.name)}"><button class="button secondary">Save name</button></form><label class="field-label" for="days-studied-input">Total days studied</label><form id="days-studied-form" class="inline-form"><input id="days-studied-input" type="number" min="0" max="99999" value="${daysStudiedOf(p)}" required><button class="button secondary">Save days</button></form><button class="text-button" data-action="profiles">${icon('people')} ${sync.state.profile?'Manage account':'Manage guest learners'}</button><hr><h2>Lesson size</h2><p>Choose how many new subjects to learn in one sitting.</p><div class="batch-options">${[3,5,10].map(n=>`<button class="${batchSizeOf(p)===n?'selected':''}" data-batch="${n}" aria-pressed="${batchSizeOf(p)===n}">${n}<small>subjects</small></button>`).join('')}</div><hr><h2>Daily lesson target</h2><p>Pace your new lessons per day like WaniKani to prevent review avalanches.</p><div class="batch-options">${[5,10,15,20,0].map(n=>`<button class="${dailyLessonTargetOf(p)===n?'selected':''}" data-daily-target="${n}" aria-pressed="${dailyLessonTargetOf(p)===n}">${n===0?'Off':n}<small>${n===0?'unlimited':'per day'}</small></button>`).join('')}</div><hr><h2>Review batch size</h2><p>Choose how many due reviews to tackle in one sitting.</p><div class="batch-options">${[10,20,50,0].map(n=>`<button class="${reviewBatchSizeOf(p)===n?'selected':''}" data-review-batch="${n}" aria-pressed="${reviewBatchSizeOf(p)===n}">${n===0?'All':n}<small>${n===0?'due reviews':'subjects'}</small></button>`).join('')}</div></section><section class="panel settings-section"><h2>Keep your progress safe</h2><p>${sync.state.profile?'Your progress is saved to your cloud account after each completed lesson batch or review item. A backup gives you an extra copy.':'You’re using a guest profile. Progress lives in this browser until you sign in and transfer it to an empty account.'}</p>${sync.state.profile?`<div class="cloud-account">${icon('check')}<span><strong>${esc(cloud.getSession()?.user.email||'Your account')}</strong><small>${sync.state.error?'Sync needs attention':'Cloud progress connected'}</small></span></div><button class="text-button" data-action="change-password">${icon('lock')} Change password</button>`:`<button class="button secondary full-width" data-action="account">${icon('people')} Sign in to sync progress</button>`}<button class="button primary full-width" data-action="export">${icon('download')} Export my progress</button><label class="button secondary full-width import-label">Import a backup<input id="import-file" type="file" accept=".json,application/json" class="sr-only"></label>${unknown?`<p class="small-note">${unknown} saved subject${unknown===1?'':'s'} belong to levels that aren’t loaded in this version. They are kept safely in your progress and backups.</p>`:''}<p class="small-note">${sync.state.profile?'Import is available for an empty cloud account. Existing cloud progress is never replaced by an import.':'Importing adds a new guest profile. Sign in to an empty account to transfer your guest progress to the cloud.'}</p><hr><h2>Review reminders</h2><div id="notification-settings" aria-live="polite">Checking notification support…</div><hr><h2>Already know Japanese?</h2><p>Run a placement check on your current level (and earlier ones). Strong scores mark items Guru I—dependents unlock, early 2-hour waits are skipped, and later reviews stay light.</p><button class="button secondary full-width" data-action="placement">Start placement check</button><hr><h2>About this little space</h2><p>Komorebi (木漏れ日) means sunlight filtering through leaves. This version includes ${c.radical.toLocaleString('en')} radicals, ${c.kanji.toLocaleString('en')} kanji, and ${c.vocabulary.toLocaleString('en')} vocabulary words${lv.length?` across Level${lv.length===1?` ${lv[0]}`:`s ${lv[0]}–${lv[lv.length-1]}`}`:''}.</p><p class="small-note">Study explanations are from your supplied WaniKani export. WaniKani is a trademark of Tofugu LLC. This app is independent and unaffiliated.</p></section></div>`;
 }
-function renderComponents(item) {
-  if (!item?.components?.length) return '';
-  return `<section class="info-section">
-    <span class="eyebrow info-eyebrow">BUILDING BLOCKS</span>
-    <div class="component-list">
-      ${item.components.map(c => {
-        const comp = getItem(c.id);
-        const compType = comp?.type || (c.id?.startsWith('radical:') ? 'radical' : 'kanji');
-        const compGlyph = comp ? glyph(comp, '') : (c.character ? `<span lang="ja">${esc(c.character)}</span>` : '');
-        const compName = esc(comp?.meaning || c.name || '');
-        return `<button type="button" class="component-chip ${compType}" data-action="view-subject" data-item="${esc(c.id)}" title="${compName} (${compType})">
-          <b>${compGlyph}</b>
-          <span class="component-name">
-            <strong>${compName}</strong>
-            <small>${compType}</small>
-          </span>
-        </button>`;
-      }).join('')}
-    </div>
-  </section>`;
-}
 function subjectDetails(item, context='detail') {
-  const st=statusOf(item);
-  const cl=charLenClass(item);
-  return `<div class="subject-banner ${item.type} ${cl}"><span class="subject-kind">${item.type} <span>•</span> LEVEL ${esc(item.level)}</span><div class="big-character ${cl}">${glyph(item,`${item.meaning} radical`)}</div><h2>${esc(item.meaning)}</h2>${readingsOf(item).length?`<p class="banner-reading" lang="ja">${esc(readingsOf(item).join(' ・ '))}</p>`:''}</div><div class="subject-content"><section><span class="eyebrow">MEANING</span><h3>${esc((item.meanings||[item.meaning]).join(' · '))}</h3><p>${esc(item.meaningMnemonic)||'Look closely at the character and connect its shape with its meaning.'}</p></section>${item.type!=='radical'?`<section><span class="eyebrow">${item.type==='kanji'?'READINGS':'READING'}</span>${item.type==='kanji'&&KANJI_READINGS[item.character]?renderKanjiReadings(item):`<h3 lang="ja">${esc(readingsOf(item).join(' ・ '))}</h3>`}<p>${esc(item.readingMnemonic)}</p>${item.type!=='kanji'&&item.otherReadings?.length?`<p class="small-note">Other readings: <span lang="ja">${esc(item.otherReadings.join(' ・ '))}</span>.</p>`:''}</section>`:''}${renderComponents(item)}${item.sentences?.length?`<section><span class="eyebrow">IN CONTEXT</span>${item.sentences.map(s=>`<div class="sentence"><p lang="ja">${esc(s.japanese)}</p><small>${esc(s.english)}</small></div>`).join('')}</section>`:''}${context==='detail'?`<section class="subject-status"><strong>${st.state==='locked'?'Not unlocked yet':st.state==='lesson'?'Ready for your lessons':esc(st.stageName)}</strong><p>${st.state==='locked'?(st.unmetDependencies.length?`First reach Guru with: ${st.unmetDependencies.map(id=>esc(getItem(id)?`${getItem(id).meaning} (Level ${getItem(id).level})`:id)).join(', ')}.`:`Opens when you reach Level ${esc(item.level)}.`):st.availableAt?`Next review: ${prettyDate(st.availableAt)}`:'Every small step counts.'}</p></section>`:''}${!hasPassed(profile().progress[item.id])&&!activeContextView()?`<div class="know-actions"><button class="button secondary full-width" type="button" data-action="mark-known" data-item="${esc(item.id)}">Already know this · mark Guru</button>${context==='lesson'?'':`<p class="small-note">Skips early Apprentice waits. Sets Guru I so dependents unlock; light reviews stay on the schedule.</p>`}</div>`:''}${item.sourceUrl && safeHref(item.sourceUrl) ? `<a class="source-link" href="${esc(safeHref(item.sourceUrl))}" target="_blank" rel="noopener noreferrer">View the original on WaniKani ↗</a>` : ''}</div>`;
+  return renderSubjectDetails(item, {
+    context,
+    status: context === 'detail' ? statusOf(item) : null,
+    canMarkKnown: !hasPassed(profile().progress[item.id]) && !activeContextView(),
+    resolveSubject: getItem,
+    glyph,
+    esc,
+    safeHref,
+    formatDate: prettyDate,
+  });
 }
 function openSubject(id) {
   const item=getItem(id); if(!item)return;
@@ -815,41 +777,13 @@ function renderStudySession(sv) {
  const showFeedback = Boolean(sv.feedback && !sv.feedback.retry);
  const hints = sv.hints || [];
  const hintHtml = hints.length ? `<div class="hint-banners-list">${hints.map(h => `<button type="button" class="hint-banner" data-action="toggle-info" role="button" aria-expanded="${Boolean(sv.infoOpen)}" title="Click to view subject details">${esc(h)}</button>`).join('')}</div>` : '';
- const infoDrawerHtml = sv.canShowInfo ? `
-  <div class="info-toggle-row">
-    <button type="button" class="info-toggle-btn" data-action="toggle-info">
-      ${icon(sv.infoOpen ? 'eyeOff' : 'eye')}
-      <span>${sv.infoOpen ? 'Hide Item Info' : 'Item Info'}</span>
-      <span class="info-toggle-chevron">${sv.infoOpen ? '▲' : '▼'}</span>
-    </button>
-  </div>
-  ${sv.infoOpen ? `<div class="collapsed-item-info">
-    ${sv.revealable.meaning ? `<section class="info-section">
-      <span class="info-eyebrow">MEANINGS</span>
-      <div class="info-text">${esc((item.meanings || [item.meaning]).join(', '))}</div>
-      ${item.meaningMnemonic ? `<p class="info-mnemonic"><strong>Mnemonic:</strong> ${esc(item.meaningMnemonic)}</p>` : ''}
-    </section>` : ''}
-    ${sv.revealable.reading && item.type !== 'radical' && readingsOf(item).length ? `<section class="info-section">
-      <span class="info-eyebrow">${item.type === 'kanji' ? 'READINGS' : 'READING'}</span>
-      ${item.type === 'kanji' && KANJI_READINGS[item.character] ? renderKanjiReadings(item) : `<div class="info-text" lang="ja">${esc(readingsOf(item).join(' ・ '))}</div>`}
-      ${item.readingMnemonic ? `<p class="info-mnemonic"><strong>Mnemonic:</strong> ${esc(item.readingMnemonic)}</p>` : ''}
-      ${item.type !== 'kanji' && item.otherReadings?.length ? `<p class="info-small">Other readings: <span lang="ja">${esc(item.otherReadings.join(' ・ '))}</span></p>` : ''}
-    </section>` : ''}
-    ${typeof renderComponents === 'function' ? renderComponents(item) : ''}
-    ${sv.revealable.meaning && sv.revealable.reading && item.sentences?.length ? `<section class="info-section">
-      <span class="info-eyebrow">CONTEXT</span>
-      <div class="info-sentences-list">
-        ${item.sentences.map(s => `<div class="info-sentence">
-          <p lang="ja">${esc(s.japanese)}</p>
-          <small>${esc(s.english)}</small>
-        </div>`).join('')}
-      </div>
-    </section>` : ''}
-    ${item.sourceUrl && safeHref(item.sourceUrl) ? `<div class="info-section info-source-section">
-      <a class="source-link" href="${esc(safeHref(item.sourceUrl))}" target="_blank" rel="noopener noreferrer">View the original on WaniKani ↗</a>
-    </div>` : ''}
-  </div>` : ''}
- ` : '';
+ const infoDrawerHtml = renderSubjectInfoDrawer(sv, {
+  resolveSubject: getItem,
+  glyph,
+  esc,
+  safeHref,
+  icon,
+ });
  const wrapUpBtn = sv.wrapUp?.available
   ? `<button class="text-button wrapup-btn ${sv.wrapUp.active ? 'active' : ''}" data-action="toggle-wrapup" type="button" title="${sv.wrapUp.active ? 'Cancel wrap up' : 'Finish current active items without adding more'}">${icon('clock')} ${sv.wrapUp.active ? 'Wrapping up…' : 'Wrap up'}</button>`
   : '';

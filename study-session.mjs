@@ -29,7 +29,7 @@ import {
   subjectInfo,
   subjectKindLabel,
   toHiragana,
-} from './engine.mjs?v=20261105-reading-categories';
+} from './engine.mjs?v=20261205-subject-view';
 import { batchSizeOf, reviewBatchSizeOf } from './profile.mjs?v=20261205-profile-store';
 import {
   ACTIVE_REVIEW_POOL_SIZE,
@@ -37,7 +37,7 @@ import {
   hintBanners,
   questionsForItem,
   revealableParts,
-} from './quiz.mjs?v=20261105-reading-categories';
+} from './quiz.mjs?v=20261205-subject-view';
 
 const REVIEW_SESSION_KEY = (profileId) => `komorebi.review-session.${profileId}`;
 

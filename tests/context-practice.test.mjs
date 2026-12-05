@@ -870,7 +870,7 @@ test('Release readiness: fresh asset version tags, 360px / 200% zoom styling, cl
   // 1. Fresh asset version tags
   const indexHtml = fs.readFileSync('index.html', 'utf8');
   assert.match(indexHtml, /href="\.\/style\.css\?v=20261109-packs-8-10-dialogue"/, 'index.html must have fresh style.css version tag');
-  assert.match(indexHtml, /src="\.\/app\.mjs\?v=20261109-packs-8-10-dialogue"/, 'index.html must have fresh app.mjs version tag');
+  assert.match(indexHtml, /src="\.\/app\.mjs\?v=20261205-subject-view"/, 'index.html must have fresh app.mjs version tag');
 
   const appCode = fs.readFileSync('app.mjs', 'utf8');
   assert.match(appCode, /profile\.mjs\?v=20261205-profile-store/, 'app.mjs must have fresh profile.mjs version tag');
