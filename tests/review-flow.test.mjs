@@ -9,22 +9,22 @@ const app=fs.readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
 function fn(name){const start=app.indexOf(`function ${name}(`);assert.ok(start>=0);const tail=app.slice(start);const end=tail.indexOf('\nfunction ',1);return end<0?tail:tail.slice(0,end);}
 import {KANJI_READINGS} from '../kanji-readings.mjs';
 const item={id:'kanji:test',type:'kanji',character:'去',meaning:'Past',meanings:['Past'],readings:['きょ','こ'],otherReadings:['さ'],meaningMnemonic:'meaning-story',readingMnemonic:'reading-story',sentences:[{japanese:'context-secret',english:'context-translation'}]};
-function renderer(kind,remaining,feedback={correct:true,answer:'answer'}){
+function renderer(kind,remaining,feedback={correct:true,answer:'answer'},{subject=item,infoOpen=true}={}){
  const isRetry=Boolean(feedback?.retry);
- const hasRemaining=remaining.some(q=>q.id===item.id);
- const sv={
-  phase:'quiz',mode:'placement',item,kind,position:0,
+ const hasRemaining=remaining.some(q=>q.id===subject.id);
+ const studyView={
+  phase:'quiz',mode:'placement',item:subject,kind,position:0,
   progress:{selectedCount:1,finishedCount:0},
-  subjectKindLabel:subjectKindLabel(item,kind),
-  prompt:kind==='meaning'?meaningPrompt(item):readingPrompt(item),
-  subtext:kind==='meaning'?meaningSubtext(item):readingSubtext(item),
-  inputLabel:answerInputLabel(item,kind),
+  subjectKindLabel:subjectKindLabel(subject,kind),
+  prompt:kind==='meaning'?meaningPrompt(subject):readingPrompt(subject),
+  subtext:kind==='meaning'?meaningSubtext(subject):readingSubtext(subject),
+  inputLabel:answerInputLabel(subject,kind),
   inputLang:kind==='reading'?'ja':'en',
   placeholder:kind==='meaning'?'Your answer…':'かな or romaji…',
-  feedback:feedback?{...feedback,summary:feedbackSummary(item,kind,feedback,remaining)}:null,
-  infoOpen:true,
+  feedback:feedback?{...feedback,summary:feedbackSummary(subject,kind,feedback,remaining)}:null,
+  infoOpen,
   canShowInfo:Boolean(feedback&&!isRetry),
-  hints:feedback?hintBanners(item,kind,feedback):[],
+  hints:feedback?hintBanners(subject,kind,feedback):[],
   revealable:{
    meaning:Boolean(feedback&&!isRetry&&(kind==='meaning'||!hasRemaining)),
    reading:Boolean(feedback&&!isRetry&&(kind==='reading'||!hasRemaining)),
@@ -32,7 +32,7 @@ function renderer(kind,remaining,feedback={correct:true,answer:'answer'}){
   wrapUp:{available:false,active:false},
   milestone:null,
  };
- const c=vm.createContext({sv,esc:String,readingsOf:i=>i.readings,icon:()=>'',glyph:i=>i.character,charLenClass:()=>'char-len-1',KANJI_READINGS,subjectDetails:()=>'',renderLevelUpTooltip:()=>'',safeHref:x=>x,hoursText:()=>'',renderKanjiReadings:(it)=>{
+ const c=vm.createContext({sv:studyView,esc:String,readingsOf:s=>s.readings,icon:()=>'',glyph:s=>s.character,charLenClass:()=>'char-len-1',KANJI_READINGS,subjectDetails:()=>'',renderLevelUpTooltip:()=>'',safeHref:x=>x,hoursText:()=>'',renderKanjiReadings:(it)=>{
   const d=KANJI_READINGS[it.character];
   return `<div class="kanji-readings-grid"><div class="reading-column is-primary"><span class="reading-column-title">On’yomi</span><p class="reading-column-items">${d.onyomi.join(', ')}</p></div><div class="reading-column"><span class="reading-column-title">Kun’yomi</span><p class="reading-column-items">${d.kunyomi.join(', ')}</p></div><div class="reading-column"><span class="reading-column-title">Nanori</span><p class="reading-column-items is-none">None</p></div></div>`;
  }});
@@ -64,25 +64,11 @@ test('Retry does not expose item info',()=>{
  const {html}=renderer('reading',[],{retry:true,answer:'other'});assert.doesNotMatch(html(),/Item Info|reading-story/);
 });
 test('Hint banner rendered as interactive button with toggle-info action',()=>{
- const multiItem = { ...item, meanings: ['Past', 'Previous'] };
- const feedback = { correct: true, answer: 'Past' };
- const sv = {
-  phase: 'quiz', mode: 'placement', item: multiItem, kind: 'meaning', position: 0,
-  progress: { selectedCount: 1, finishedCount: 0 },
-  subjectKindLabel: subjectKindLabel(multiItem, 'meaning'),
-  prompt: meaningPrompt(multiItem), subtext: meaningSubtext(multiItem),
-  inputLabel: answerInputLabel(multiItem, 'meaning'), inputLang: 'en', placeholder: 'Your answer…',
-  feedback: { ...feedback, summary: feedbackSummary(multiItem, 'meaning', feedback, []) },
-  infoOpen: false, canShowInfo: true,
-  hints: hintBanners(multiItem, 'meaning', feedback),
-  revealable: { meaning: true, reading: true },
-  wrapUp: { available: false, active: false }, milestone: null,
- };
- const c=vm.createContext({sv,esc:String,readingsOf:i=>i.readings,icon:()=>'',glyph:i=>i.character,charLenClass:()=>'char-len-1',KANJI_READINGS,renderKanjiReadings:()=>'',subjectDetails:()=>'',renderLevelUpTooltip:()=>'',safeHref:x=>x,hoursText:()=>''});
- vm.runInContext(fn('renderStudySession'),c);
- const html = vm.runInContext('renderStudySession(sv)',c);
- assert.match(html, /class="hint-banner"[^>]*data-action="toggle-info"/);
- assert.match(html, /Did you know this item has multiple possible meanings\?/);
+ const multiSubject = { ...item, meanings: ['Past', 'Previous'] };
+ const { html } = renderer('meaning', [], { correct: true, answer: 'Past' }, { subject: multiSubject, infoOpen: false });
+ const out = html();
+ assert.match(out, /class="hint-banner"[^>]*data-action="toggle-info"/);
+ assert.match(out, /Did you know this item has multiple possible meanings\?/);
 });
 test('Kanji readings dataset accurately maps On’yomi, Kun’yomi, and Nanori for sample kanji',()=>{
  assert.deepEqual(KANJI_READINGS['去'], { onyomi: ['きょ', 'こ'], kunyomi: ['さ'], nanori: [], primaryType: 'onyomi' });
@@ -111,7 +97,7 @@ test('Milestone dismissal clears milestone silently without firing onChange',asy
  let profile=newProfile('Test');
  profile.progress[rad.id]={stage:4,availableAt:0,mistakes:0};
  let changes=0;
- const ss=createStudySession({
+ const studySession=createStudySession({
   getItems:()=>[rad],
   getItem:id=>(id===rad.id?rad:null),
   getProfile:()=>profile,
@@ -120,16 +106,16 @@ test('Milestone dismissal clears milestone silently without firing onChange',asy
   onChange:()=>{changes++;},
   now:()=>1000,
  });
- assert.equal(ss.start({mode:'review'}).ok,true);
- const res=await ss.submitAnswer({answer:'Ground'});
+ assert.equal(studySession.start({mode:'review'}).ok,true);
+ const res=await studySession.submitAnswer({answer:'Ground'});
  assert.equal(res.ok,true);
- assert.equal(ss.view().milestone?.stageAfter,5);
+ assert.equal(studySession.view().milestone?.stageAfter,5);
  const changesBefore=changes;
- ss.dismissMilestone();
- assert.equal(ss.view().milestone,null);
+ studySession.dismissMilestone();
+ assert.equal(studySession.view().milestone,null);
  assert.equal(changes,changesBefore);
- assert.equal(ss.view().phase,'quiz');
- assert.equal(ss.view().feedback?.correct,true);
+ assert.equal(studySession.view().phase,'quiz');
+ assert.equal(studySession.view().feedback?.correct,true);
 });
 test('Wrap-up redraw preserves the current input and cursor',()=>{
  let input={value:'にほn',selectionStart:3,selectionEnd:3,disabled:false};let focused=false;
@@ -219,18 +205,18 @@ test('Review session persistence saves and resumes queue preserving partially co
   setItem: (k, v) => store.set(k, String(v)),
   removeItem: (k) => store.delete(k),
  };
- const item1 = { id: 'kanji:1', type: 'kanji', level: 1, character: '一', meaning: 'One', meanings: ['One'], readings: ['いち'] };
- const item2 = { id: 'kanji:2', type: 'kanji', level: 1, character: '二', meaning: 'Two', meanings: ['Two'], readings: ['に'] };
- const items = [item1, item2];
- const itemsById = new Map(items.map((it) => [it.id, it]));
+ const subject1 = { id: 'kanji:1', type: 'kanji', level: 1, character: '一', meaning: 'One', meanings: ['One'], readings: ['いち'] };
+ const subject2 = { id: 'kanji:2', type: 'kanji', level: 1, character: '二', meaning: 'Two', meanings: ['Two'], readings: ['に'] };
+ const subjects = [subject1, subject2];
+ const subjectsById = new Map(subjects.map((subject) => [subject.id, subject]));
  let profile = newProfile('Learner');
  profile.id = 'user-123';
- profile.progress[item1.id] = { stage: 1, availableAt: 0, mistakes: 0 };
- profile.progress[item2.id] = { stage: 1, availableAt: 0, mistakes: 0 };
+ profile.progress[subject1.id] = { stage: 1, availableAt: 0, mistakes: 0 };
+ profile.progress[subject2.id] = { stage: 1, availableAt: 0, mistakes: 0 };
 
  const makeSession = () => createStudySession({
-  getItems: () => items,
-  getItem: (id) => itemsById.get(id) || null,
+  getItems: () => subjects,
+  getItem: (id) => subjectsById.get(id) || null,
   getProfile: () => profile,
   saveProfile: (next) => { profile = next; return true; },
   getLevelOptions: () => ({ levels: [1], loadedLevels: [1] }),
@@ -240,9 +226,9 @@ test('Review session persistence saves and resumes queue preserving partially co
 
  const first = makeSession();
  assert.equal(first.start({ mode: 'review' }).ok, true);
- const firstItem = first.view().item;
+ const firstSubject = first.view().item;
  const firstKind = first.view().kind;
- const firstAnswer = firstKind === 'meaning' ? firstItem.meaning : firstItem.readings[0];
+ const firstAnswer = firstKind === 'meaning' ? firstSubject.meaning : firstSubject.readings[0];
  await first.submitAnswer({ answer: firstAnswer });
  await first.continueAnswer();
  first.leave({ force: true });
@@ -256,9 +242,9 @@ test('Review session persistence saves and resumes queue preserving partially co
  assert.equal(second.view().progress.finishedCount, 0);
  // Answering the remaining 3 prompts finishes the session without re-asking the completed part.
  for (let step = 0; step < 3; step++) {
-  const v = second.view();
-  assert.ok(!(v.item.id === firstItem.id && v.kind === firstKind), 'already-completed part must not be re-asked');
-  const ans = v.kind === 'meaning' ? v.item.meaning : v.item.readings[0];
+  const view = second.view();
+  assert.ok(!(view.item.id === firstSubject.id && view.kind === firstKind), 'already-completed part must not be re-asked');
+  const ans = view.kind === 'meaning' ? view.item.meaning : view.item.readings[0];
   await second.submitAnswer({ answer: ans });
   await second.continueAnswer();
  }

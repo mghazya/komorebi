@@ -45,28 +45,28 @@ test('Meaning prompts, visible labels, and accessible input labels distinguish r
  const start=app.indexOf('function renderStudySession(');
  const end=app.indexOf('\nfunction ', start+1);
  const renderCode=app.slice(start, end);
- for (const [it, expectedKind, expectedPrompt, forbiddenAnswer] of [
+ for (const [subject, expectedKind, expectedPrompt, forbiddenAnswer] of [
   [rTen, 'Radical · Meaning', 'What is this radical’s name?', 'Cross'],
   [kTen, 'Kanji · Meaning', 'What does this kanji mean?', 'Ten'],
   [vTen, 'Vocabulary · Meaning', 'What does this word mean?', 'Ten'],
  ]) {
-  const sv={
-   phase:'quiz',mode:'practice',item:it,kind:'meaning',position:0,
+  const studyView={
+   phase:'quiz',mode:'practice',item:subject,kind:'meaning',position:0,
    progress:{selectedCount:1,finishedCount:0},
-   subjectKindLabel:subjectKindLabel(it,'meaning'),
-   prompt:meaningPrompt(it),subtext:meaningSubtext(it),
-   inputLabel:answerInputLabel(it,'meaning'),inputLang:'en',placeholder:'Your answer…',
+   subjectKindLabel:subjectKindLabel(subject,'meaning'),
+   prompt:meaningPrompt(subject),subtext:meaningSubtext(subject),
+   inputLabel:answerInputLabel(subject,'meaning'),inputLang:'en',placeholder:'Your answer…',
    feedback:null,infoOpen:false,canShowInfo:false,hints:[],
    revealable:{meaning:false,reading:false},wrapUp:{available:false,active:false},milestone:null,
   };
-  const c=vm.createContext({icon:()=>'',glyph:i=>i.character,charLenClass:()=>'char-len-1',esc:String,readingsOf:i=>i.readings,KANJI_READINGS,renderKanjiReadings:()=>'',subjectDetails:()=>'',renderLevelUpTooltip:()=>'',safeHref:x=>x,hoursText:()=>''});
+  const c=vm.createContext({icon:()=>'',glyph:s=>s.character,charLenClass:()=>'char-len-1',esc:String,readingsOf:s=>s.readings,KANJI_READINGS,renderKanjiReadings:()=>'',subjectDetails:()=>'',renderLevelUpTooltip:()=>'',safeHref:x=>x,hoursText:()=>''});
   vm.runInContext(renderCode,c);
-  c.sv = sv;
+  c.sv = studyView;
   const html=vm.runInContext('renderStudySession(sv)',c);
   assert.match(html, new RegExp(`<span class="subject-kind">${expectedKind}</span>`));
   assert.match(html, new RegExp(`<h1>${expectedPrompt.replace('?','\\?')}</h1>`));
   const textOnly = html.replace(/<[^>]+>/g, ' ');
-  assert.doesNotMatch(textOnly, new RegExp(`\\b${forbiddenAnswer}\\b`, 'i'), `${it.id} must not reveal ${forbiddenAnswer} before answering`);
+  assert.doesNotMatch(textOnly, new RegExp(`\\b${forbiddenAnswer}\\b`, 'i'), `${subject.id} must not reveal ${forbiddenAnswer} before answering`);
  }
 
  // Grader behavior unchanged for the three Level 1 十 cards
@@ -107,40 +107,40 @@ test('All taught course readings remain accepted and every mapped alternative pe
  }
 });
 test('Study Session submitAnswer leaves scores, placement answers and progress untouched on retry',async()=>{
- const item={...kanji('一'),dependencies:[]};
+ const subject={...kanji('一'),dependencies:[]};
  for(const mode of ['review','lesson','practice','placement']){
   let saveCalls=0;
   const profile=newProfile('Test');
   if(mode==='review'){
-   profile.progress[item.id]={stage:1,availableAt:0,mistakes:0};
+   profile.progress[subject.id]={stage:1,availableAt:0,mistakes:0};
   }
-  const ss=createStudySession({
-   getItems:()=>[item],
-   getItem:id=>(id===item.id?item:null),
+  const studySession=createStudySession({
+   getItems:()=>[subject],
+   getItem:id=>(id===subject.id?subject:null),
    getProfile:()=>profile,
    saveProfile:()=>{saveCalls++;return true;},
    getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
    now:()=>1000,
   });
-  const startOut=ss.start(mode==='practice'?{mode,items:[item]}:{mode});
+  const startOut=studySession.start(mode==='practice'?{mode,items:[subject]}:{mode});
   assert.equal(startOut.ok,true,mode);
   if(mode==='lesson'){
-   assert.equal(ss.stepLesson('next').ok,true);
+   assert.equal(studySession.stepLesson('next').ok,true);
   }
-  if(ss.view().kind==='meaning'){
-   await ss.submitAnswer({answer:item.meaning});
-   await ss.continueAnswer();
+  if(studySession.view().kind==='meaning'){
+   await studySession.submitAnswer({answer:subject.meaning});
+   await studySession.continueAnswer();
   }
-  assert.equal(ss.view().kind,'reading',mode);
-  const before=ss.view().progress;
-  const res=await ss.submitAnswer({answer:'kazu'});
+  assert.equal(studySession.view().kind,'reading',mode);
+  const before=studySession.view().progress;
+  const res=await studySession.submitAnswer({answer:'kazu'});
   assert.equal(res.ok,true,mode);
   assert.equal(res.retry,true,mode);
-  assert.equal(ss.view().feedback?.retry,true,mode);
-  assert.equal(ss.view().progress.answers,before.answers,mode);
-  assert.equal(ss.view().progress.correct,before.correct,mode);
-  assert.equal(ss.view().progress.answeredCount,before.answeredCount,mode);
-  assert.equal(ss.view().kind,'reading',mode);
+  assert.equal(studySession.view().feedback?.retry,true,mode);
+  assert.equal(studySession.view().progress.answers,before.answers,mode);
+  assert.equal(studySession.view().progress.correct,before.correct,mode);
+  assert.equal(studySession.view().progress.answeredCount,before.answeredCount,mode);
+  assert.equal(studySession.view().kind,'reading',mode);
   assert.equal(saveCalls,0,mode);
  }
 });
