@@ -26,6 +26,7 @@ import {
   scorePlacement,
   selectPlacementSample,
   startLearning,
+  subjectInfo,
   subjectKindLabel,
   toHiragana,
 } from './engine.mjs?v=20261105-reading-categories';
@@ -262,6 +263,9 @@ export function createStudySession(adapters = {}) {
       canShowInfo,
       infoOpen: Boolean(session.infoOpen),
       revealable,
+      subjectInfo: quizzing && item && canShowInfo
+        ? subjectInfo(item, { revealMeaning: revealable.meaning, revealReading: revealable.reading })
+        : null,
       hints,
       milestone: session.milestone ? { ...session.milestone } : null,
       wrapUp: {

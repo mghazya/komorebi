@@ -1399,6 +1399,56 @@ test('graduatePlacement marks remaining graduateCandidates Guru I, reports level
   assert.equal(secondGrad.ok, false);
 });
 
+test('Study Session view().subjectInfo gates meaning, reading, and sentences by revealable and stays null before answering or on Retry', async () => {
+  const vocabWithSentences = {
+    ...SAMPLE_ITEMS[2],
+    sentences: [{ japanese: '一つください。', english: 'One please.' }],
+    sourceUrl: 'https://www.wanikani.com/vocabulary/%E4%B8%80%E3%81%A4',
+  };
+  const h = makeHarness({ items: [vocabWithSentences] });
+
+  const started = h.controller.start({ mode: 'practice', items: [vocabWithSentences] });
+  assert.equal(started.ok, true);
+  assert.equal(started.view.kind, 'reading');
+  assert.equal(started.view.subjectInfo, null);
+
+  // Answering reading reveals readingSection only (no meaningSection or sentences)
+  const readingOk = await h.controller.submitAnswer({ answer: 'hitotsu' });
+  assert.equal(readingOk.view.canShowInfo, true);
+  assert.deepEqual(readingOk.view.revealable, { meaning: false, reading: true });
+  assert.ok(readingOk.view.subjectInfo);
+  assert.equal(readingOk.view.subjectInfo.meaningSection, null);
+  assert.ok(readingOk.view.subjectInfo.readingSection);
+  assert.deepEqual(readingOk.view.subjectInfo.sentences, []);
+
+  // Continuing to meaning prompt resets subjectInfo to null
+  const nextPrompt = await h.controller.continueAnswer();
+  assert.equal(nextPrompt.view.kind, 'meaning');
+  assert.equal(nextPrompt.view.subjectInfo, null);
+
+  // Retry on meaning keeps subjectInfo null
+  const meaningRetry = await h.controller.submitAnswer({ answer: 'ひとつ' });
+  assert.equal(meaningRetry.retry, true);
+  assert.equal(meaningRetry.view.subjectInfo, null);
+
+  // Answering meaning reveals meaningSection, readingSection, and sentences
+  const meaningOk = await h.controller.submitAnswer({ answer: 'One Thing' });
+  assert.deepEqual(meaningOk.view.revealable, { meaning: true, reading: true });
+  assert.deepEqual(meaningOk.view.subjectInfo.meaningSection, {
+    meanings: ['One Thing'],
+    mnemonic: 'One tsu is one thing.',
+  });
+  assert.ok(meaningOk.view.subjectInfo.readingSection);
+  assert.deepEqual(meaningOk.view.subjectInfo.sentences, [
+    { japanese: '一つください。', english: 'One please.' },
+  ]);
+  assert.equal(meaningOk.view.subjectInfo.sourceUrl, 'https://www.wanikani.com/vocabulary/%E4%B8%80%E3%81%A4');
+
+  const doneOut = await h.controller.continueAnswer();
+  assert.equal(doneOut.view.phase, 'done');
+  assert.equal(doneOut.view.subjectInfo, null);
+});
+
 
 
 

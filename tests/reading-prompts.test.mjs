@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {checkAnswer,subjectKindLabel,meaningPrompt,meaningSubtext,answerInputLabel,readingPrompt,readingSubtext,readingTypeLabel,readingsOf,classifyKanjiReadings,newProfile} from '../engine.mjs';
+import {checkAnswer,subjectKindLabel,meaningPrompt,meaningSubtext,answerInputLabel,readingPrompt,readingSubtext,readingTypeLabel,readingsOf,classifyKanjiReadings,subjectInfo,newProfile} from '../engine.mjs';
 import {KANJI_READINGS} from '../kanji-readings.mjs';
 import {createStudySession} from '../study-session.mjs';
 import {renderStudySessionMarkup} from './render-study-session-helper.mjs';
@@ -222,4 +222,88 @@ test('classifyKanjiReadings returns null for non-kanji and classifies real, nano
   taughtCategory: null,
   hasOtherInTaughtCategory: false,
  });
+});
+
+test('subjectInfo projects full kanji details without HTML and omits otherReadings on kanji', () => {
+ const kanjiSubject = {
+  ...kanji('上'),
+  meaningMnemonic: '',
+  sentences: [{ japanese: '上にあります。', english: 'It is above.', extra: 'ignored' }],
+ };
+ const info = subjectInfo(kanjiSubject);
+ assert.deepEqual(info, {
+  id: 'kanji:上',
+  type: 'kanji',
+  level: 1,
+  meaning: 'Above',
+  readings: ['じょう'],
+  meaningSection: {
+   meanings: ['Above', 'Up', 'Over'],
+   mnemonic: 'Look closely at the character and connect its shape with its meaning.',
+  },
+  readingSection: {
+   isKanji: true,
+   kanjiReadings: classifyKanjiReadings(kanjiSubject),
+   readings: ['じょう'],
+   mnemonic: kanjiSubject.readingMnemonic,
+   otherReadings: [],
+  },
+  components: [
+   { id: 'radical:toe', name: 'Toe', character: 'ト', fallbackType: 'radical' },
+   { id: 'radical:ground', name: 'Ground', character: '一', fallbackType: 'radical' },
+  ],
+  sentences: [{ japanese: '上にあります。', english: 'It is above.' }],
+  sourceUrl: 'https://www.wanikani.com/kanji/%E4%B8%8A',
+ });
+});
+
+test('subjectInfo gates meaning/reading/sentences, handles unmapped kanji, non-kanji otherReadings, radicals, and building blocks', () => {
+ const vocabSubject = {
+  id: 'vocab:山',
+  type: 'vocabulary',
+  level: 1,
+  meaning: 'Mountain',
+  readings: [{ reading: 'やま' }],
+  otherReadings: ['さん'],
+  meaningMnemonic: 'It is a mountain.',
+  readingMnemonic: 'Yama is mountain.',
+  components: [{ id: 'kanji:山', name: 'Mountain', character: '山' }, { id: 'radical:missing' }],
+  sentences: [{ japanese: '山に登る。', english: 'Climb a mountain.' }],
+ };
+
+ const meaningOnly = subjectInfo(vocabSubject, { revealMeaning: true, revealReading: false });
+ assert.deepEqual(meaningOnly.meaningSection, { meanings: ['Mountain'], mnemonic: 'It is a mountain.' });
+ assert.equal(meaningOnly.readingSection, null);
+ assert.deepEqual(meaningOnly.sentences, []);
+ assert.equal(meaningOnly.sourceUrl, null);
+ assert.deepEqual(meaningOnly.components, [
+  { id: 'kanji:山', name: 'Mountain', character: '山', fallbackType: 'kanji' },
+  { id: 'radical:missing', name: '', character: '', fallbackType: 'radical' },
+ ]);
+
+ const readingOnly = subjectInfo(vocabSubject, { revealMeaning: false, revealReading: true });
+ assert.equal(readingOnly.meaningSection, null);
+ assert.deepEqual(readingOnly.readingSection, {
+  isKanji: false,
+  kanjiReadings: null,
+  readings: ['やま'],
+  mnemonic: 'Yama is mountain.',
+  otherReadings: ['さん'],
+ });
+ assert.deepEqual(readingOnly.sentences, []);
+
+ const unmappedKanji = subjectInfo({
+  id: 'kanji:?',
+  type: 'kanji',
+  level: 1,
+  meaning: 'Unknown',
+  readings: ['あ'],
+ });
+ assert.equal(unmappedKanji.readingSection.isKanji, true);
+ assert.equal(unmappedKanji.readingSection.kanjiReadings, null);
+ assert.deepEqual(unmappedKanji.readingSection.readings, ['あ']);
+
+ const radicalInfo = subjectInfo(radical('radical:cross'));
+ assert.equal(radicalInfo.readingSection, null);
+ assert.ok(radicalInfo.meaningSection);
 });
