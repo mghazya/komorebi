@@ -111,6 +111,7 @@ function assertUniformOutcome(outcome) {
 test('createStudySession idle view, uniform outcomes, and Free Practice flow with zero SRS/store writes', async () => {
   const { controller, saveCalls, reviewStore } = makeHarness({
     items: [SAMPLE_ITEMS[1]], // kanji 一 (meaning + reading)
+    random: () => 0.9, // keeps [meaning, reading] order deterministic
   });
 
   const idle = controller.view();
@@ -132,100 +133,71 @@ test('createStudySession idle view, uniform outcomes, and Free Practice flow wit
   assert.equal(started.view.mode, 'practice');
   assert.equal(started.view.phase, 'quiz');
   assert.equal(started.view.progress.total, 2);
-
-  // First question (with deterministic random 0.42, check which kind is first)
-  const firstKind = started.view.kind;
-  assert.ok(firstKind === 'meaning' || firstKind === 'reading');
+  assert.equal(started.view.kind, 'meaning');
   assert.ok(started.view.prompt);
   assert.ok(started.view.subtext);
   assert.ok(started.view.inputLabel);
   assert.equal(started.view.canShowInfo, false);
 
-  // If reading is first, test Retry with an alternative reading ('ひと' or 'いつ' or romaji/wrong script)
-  // For kanji 一, taught reading is いち; alternative kunyomi is ひと.
-  if (firstKind === 'meaning') {
-    // Kana in meaning prompt triggers Retry without incrementing answers/mistakes or exposing canShowInfo
-    const retryOut = await controller.submitAnswer({ answer: 'いち' });
-    assertUniformOutcome(retryOut);
-    assert.equal(retryOut.ok, true);
-    assert.equal(retryOut.retry, true);
-    assert.equal(retryOut.view.feedback.retry, true);
-    assert.equal(retryOut.view.canShowInfo, false);
-    assert.equal(retryOut.view.progress.answers, 0);
-    assert.deepEqual(retryOut.view.hints, []);
+  // Kana in meaning prompt triggers Retry without incrementing answers/mistakes or exposing canShowInfo
+  const retryOut = await controller.submitAnswer({ answer: 'いち' });
+  assertUniformOutcome(retryOut);
+  assert.equal(retryOut.ok, true);
+  assert.equal(retryOut.retry, true);
+  assert.equal(retryOut.view.feedback.retry, true);
+  assert.equal(retryOut.view.canShowInfo, false);
+  assert.equal(retryOut.view.progress.answers, 0);
+  assert.deepEqual(retryOut.view.hints, []);
 
-    // toggleInfo must fail during retry
-    const infoDuringRetry = controller.toggleInfo();
-    assertUniformOutcome(infoDuringRetry);
-    assert.equal(infoDuringRetry.ok, false);
+  // toggleInfo must fail during retry
+  const infoDuringRetry = controller.toggleInfo();
+  assertUniformOutcome(infoDuringRetry);
+  assert.equal(infoDuringRetry.ok, false);
 
-    // Submit meaning with a small typo ('Ome' for 'One' or 'Singel' for 'Single')
-    const typoOut = await controller.submitAnswer({ answer: 'Singel' });
-    assertUniformOutcome(typoOut);
-    assert.equal(typoOut.ok, true);
-    assert.equal(typoOut.retry, false);
-    assert.equal(typoOut.view.feedback.correct, true);
-    assert.equal(typoOut.view.feedback.typo, true);
-    assert.equal(typoOut.view.canShowInfo, true);
-    // Reading is still waiting in queue, so reading must NOT be revealable yet
-    assert.equal(typoOut.view.revealable.meaning, true);
-    assert.equal(typoOut.view.revealable.reading, false);
-    assert.ok(typoOut.view.hints.length > 0);
+  // Submit meaning with a small typo ('Singel' for 'Single')
+  const typoOut = await controller.submitAnswer({ answer: 'Singel' });
+  assertUniformOutcome(typoOut);
+  assert.equal(typoOut.ok, true);
+  assert.equal(typoOut.retry, false);
+  assert.equal(typoOut.view.feedback.correct, true);
+  assert.equal(typoOut.view.feedback.typo, true);
+  assert.equal(typoOut.view.canShowInfo, true);
+  // Reading is still waiting in queue, so reading must NOT be revealable yet
+  assert.equal(typoOut.view.revealable.meaning, true);
+  assert.equal(typoOut.view.revealable.reading, false);
+  assert.ok(typoOut.view.hints.length > 0);
 
-    // Toggle info open and closed
-    const openInfo = controller.toggleInfo();
-    assert.equal(openInfo.ok, true);
-    assert.equal(openInfo.view.infoOpen, true);
-    const closeInfo = controller.toggleInfo();
-    assert.equal(closeInfo.ok, true);
-    assert.equal(closeInfo.view.infoOpen, false);
+  // Toggle info open and closed
+  const openInfo = controller.toggleInfo();
+  assert.equal(openInfo.ok, true);
+  assert.equal(openInfo.view.infoOpen, true);
+  const closeInfo = controller.toggleInfo();
+  assert.equal(closeInfo.ok, true);
+  assert.equal(closeInfo.view.infoOpen, false);
 
-    const cont1 = await controller.continueAnswer();
-    assert.equal(cont1.ok, true);
-    assert.equal(cont1.view.kind, 'reading');
+  const cont1 = await controller.continueAnswer();
+  assert.equal(cont1.ok, true);
+  assert.equal(cont1.view.kind, 'reading');
 
-    // Now test Retry on reading with alternative kunyomi 'ひと'
-    const readingRetry = await controller.submitAnswer({ answer: 'ひと' });
-    assert.equal(readingRetry.retry, true);
-    assert.equal(readingRetry.view.canShowInfo, false);
-    assert.equal(readingRetry.view.progress.answers, 1);
+  // Test Retry on reading with alternative kunyomi 'ひと'
+  const readingRetry = await controller.submitAnswer({ answer: 'ひと' });
+  assert.equal(readingRetry.retry, true);
+  assert.equal(readingRetry.view.canShowInfo, false);
+  assert.equal(readingRetry.view.progress.answers, 1);
 
-    // Submit correct reading in romaji ('ichi' -> converted to 'いち')
-    const readingOk = await controller.submitAnswer({ answer: 'ichi' });
-    assert.equal(readingOk.ok, true);
-    assert.equal(readingOk.retry, false);
-    assert.equal(readingOk.view.feedback.correct, true);
-    // Both parts now tested -> both revealable
-    assert.equal(readingOk.view.revealable.meaning, true);
-    assert.equal(readingOk.view.revealable.reading, true);
+  // Submit correct reading in romaji ('ichi' -> converted to 'いち')
+  const readingOk = await controller.submitAnswer({ answer: 'ichi' });
+  assert.equal(readingOk.ok, true);
+  assert.equal(readingOk.retry, false);
+  assert.equal(readingOk.view.feedback.correct, true);
+  // Both parts now tested -> both revealable
+  assert.equal(readingOk.view.revealable.meaning, true);
+  assert.equal(readingOk.view.revealable.reading, true);
 
-    const cont2 = await controller.continueAnswer();
-    assert.equal(cont2.ok, true);
-    assert.equal(cont2.view.phase, 'done');
-    assert.equal(cont2.view.progress.finishedCount, 1);
-  } else {
-    // Reading first
-    const readingRetry = await controller.submitAnswer({ answer: 'ひと' });
-    assert.equal(readingRetry.retry, true);
-    assert.equal(readingRetry.view.canShowInfo, false);
-    assert.equal(readingRetry.view.progress.answers, 0);
-
-    const readingOk = await controller.submitAnswer({ answer: 'ichi' });
-    assert.equal(readingOk.ok, true);
-    assert.equal(readingOk.view.feedback.correct, true);
-    assert.equal(readingOk.view.revealable.reading, true);
-    assert.equal(readingOk.view.revealable.meaning, false);
-
-    await controller.continueAnswer();
-    const meaningOk = await controller.submitAnswer({ answer: 'Singel' });
-    assert.equal(meaningOk.view.feedback.correct, true);
-    assert.equal(meaningOk.view.feedback.typo, true);
-    assert.equal(meaningOk.view.revealable.meaning, true);
-    assert.equal(meaningOk.view.revealable.reading, true);
-
-    const cont2 = await controller.continueAnswer();
-    assert.equal(cont2.view.phase, 'done');
-  }
+  const cont2 = await controller.continueAnswer();
+  assert.equal(cont2.ok, true);
+  assert.equal(cont2.view.phase, 'done');
+  assert.equal(cont2.view.progress.finishedCount, 1);
 
   assert.equal(saveCalls.length, 0, 'Free Practice must never call saveProfile');
   assert.equal(reviewStore.writes.length, 0, 'Free Practice must never write to reviewStore');
