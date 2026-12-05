@@ -6,6 +6,7 @@ import { STAGE_NAMES, newProfile, availableLessons, dueReviews, startLearning, c
 import { validateProfile as checkProfile, batchSizeOf, reviewBatchSizeOf, dailyLessonTargetOf, unknownProgressIds, serializeBackup } from './profile.mjs?v=20261109-packs-8-10-dialogue';
 import { loadCurriculum, sanitizeSvg, svgDataUrl, isSafeImagePath } from './curriculum.mjs?v=20261028-reading-prompts';
 import { buildQuizQueue, feedbackSummary, hintBanners, ACTIVE_REVIEW_POOL_SIZE, questionsForItem, shuffle, toggleReviewWrapUp } from './quiz.mjs?v=20261105-reading-categories';
+import { createStudySession } from './study-session.mjs?v=20261205-study-session';
 import { createCloudSync } from './sync.mjs?v=20261028-reading-prompts';
 import { KANJI_READINGS } from './kanji-readings.mjs?v=20261105-reading-categories';
 import { CONTEXT_PACK_META, CONTEXT_PACKS, getContextPackMeta, loadContextPack, createContextSession, selectContextChoice, startContextFollowUp, setContextWordHelp, scoreContextSession, recordContextCompletion } from './context.mjs?v=20261109-packs-8-10-dialogue';
@@ -21,7 +22,7 @@ const sync = createCloudSync({ cloud, validate: (value) => validateProfile(value
  setBusy: (value, message) => setBusy(value, message), isBusy: () => busy, onChange: () => {
   if (state) render();
  },
- onSaveError: () => { session = null; render(); toast('Progress needs your attention before you continue.'); },
+ onSaveError: () => { session = null; studySession.reset(); render(); toast('Progress needs your attention before you continue.'); },
  onDraftError: () => toast('Unsynced progress could not be backed up on this device. Export it before closing.'),
 } });
 const $ = (s, root = document) => root.querySelector(s);
@@ -65,6 +66,21 @@ const statusOf = (item, p = profile()) => statusFor(item, p, Date.now(), ctx(p))
 const levelOf = id => getItem(id)?.level;
 const nextLevelAfter = level => (curriculum?.availableLevels || []).find(l => l > level);
 const readingsOf = item => item.readings || [];
+const studySession = createStudySession({
+  getItems: () => items,
+  getItem: (id) => getItem(id),
+  getProfile: () => profile(),
+  saveProfile: (next) => updateProfile(next),
+  getLevelOptions: () => levelOptions(),
+  reviewStore: typeof localStorage !== 'undefined' ? localStorage : undefined,
+  onChange: () => { if (state) render(); },
+  now: () => Date.now(),
+  random: () => Math.random(),
+});
+const activeStudyView = () => {
+  const v = studySession.view();
+  return v.active ? v : null;
+};
 function renderKanjiReadings(item) {
   if (item.type !== 'kanji') return '';
   const data = KANJI_READINGS[item.character];
@@ -131,7 +147,7 @@ function persist(next) {
  if(!storageOK) { toast('Saving is unavailable. Export a backup before you close this tab.'); state=next; return true; }
  try {
   const current=localStorage.getItem(KEY);
-  if(current!==savedRaw) { state=readState(); session=null; render(); toast('Progress changed in another tab. Your latest saved progress has been loaded. Please retry.'); return false; }
+  if(current!==savedRaw) { state=readState(); session=null; studySession.reset(); render(); toast('Progress changed in another tab. Your latest saved progress has been loaded. Please retry.'); return false; }
   const raw=JSON.stringify(next); localStorage.setItem(KEY,raw); savedRaw=raw; state=next; return true;
  } catch { storageOK=false; state=next; toast('Your browser could not save. Export a backup before closing.'); return true; }
 }
@@ -142,14 +158,17 @@ async function updateProfile(p) {
  return result;
 }
 function render() {
-  const isReviewing = Boolean(session && session.mode === 'review' && session.phase === 'quiz');
-  const isLesson = Boolean(session && session.mode === 'lesson' && session.phase !== 'done');
-  document.body.classList.toggle('quiz-active', Boolean(session && session.phase === 'quiz' && session.mode !== 'context'));
+  const sv = activeStudyView();
+  const isReviewing = Boolean((sv && sv.mode === 'review' && sv.phase === 'quiz') || (session && session.mode === 'review' && session.phase === 'quiz'));
+  const isLesson = Boolean((sv && sv.mode === 'lesson' && sv.phase !== 'done') || (session && session.mode === 'lesson' && session.phase !== 'done'));
+  document.body.classList.toggle('quiz-active', Boolean((sv && sv.phase === 'quiz') || (session && session.phase === 'quiz' && session.mode !== 'context')));
   document.body.classList.toggle('review-active', isReviewing);
   document.body.classList.toggle('lesson-active', isLesson);
   const p=profile(), s=stats(items,p,Date.now(),ctx(p));
   const prevAns = typeof document !== 'undefined' ? document.getElementById('answer') : null;
-  const prevPos = (prevAns && session?.queue?.[0] && prevAns.dataset.qid === session.queue[0].id && prevAns.dataset.qkind === session.queue[0].kind)
+  const activeQid = sv?.item?.id ?? session?.queue?.[0]?.id;
+  const activeQkind = sv ? sv.kind : session?.queue?.[0]?.kind;
+  const prevPos = (prevAns && activeQid && prevAns.dataset.qid === activeQid && prevAns.dataset.qkind === activeQkind)
     ? prevAns.selectionStart
     : null;
  $('#app').innerHTML=`
@@ -163,13 +182,13 @@ function render() {
   <div class="sidebar-bottom"><div class="small-sprout">${icon('leaf')}</div><h3>A little, every day.</h3><p>A few quiet minutes can take you a long way.</p><div class="sidebar-line"></div><span class="local-indicator"></span> ${sync.state.profile?(sync.state.error?'Cloud sync needs attention':'Synced to your account'):storageOK?'Guest progress on this device':'Saving unavailable'}</div>
  </aside>
  <div class="main-shell">
-  <header class="topbar"><span class="breadcrumb">My learning <span>/</span> <strong>${session ? (session.mode==='lesson'?'Lessons':session.mode==='review'?'Reviews':session.mode==='placement'?'Placement':session.mode==='context'?'Practice in context':'Practice') : {dashboard:'Dashboard',library:'Study library',guide:'How it works',settings:'Settings'}[view]}</strong></span><div class="header-actions"><span class="level-pill" aria-label="Your level: ${currentLevel(p)}">LEVEL <b>${pad2(currentLevel(p))}</b></span><button class="profile-button" data-action="profiles" aria-label="Your learner account"><span class="avatar">${esc(Array.from(p.name)[0].toUpperCase())}</span><span class="profile-name">${esc(p.name)}</span><span class="down-chevron">⌄</span></button></div></header>
-  <main id="main" tabindex="-1">${accountBanner()}${dataBanner()}${!storageOK?'<div class="storage-warning">Your browser could not load or save progress. You can study, but export a backup before closing. Existing saved data has not been overwritten.</div>':''}${session?renderSession():view==='dashboard'?dashboard(s):view==='library'?library():view==='guide'?guide():settings()}</main>
+  <header class="topbar"><span class="breadcrumb">My learning <span>/</span> <strong>${sv ? (sv.mode==='lesson'?'Lessons':sv.mode==='review'?'Reviews':sv.mode==='placement'?'Placement':'Practice') : session ? (session.mode==='lesson'?'Lessons':session.mode==='review'?'Reviews':session.mode==='placement'?'Placement':session.mode==='context'?'Practice in context':'Practice') : {dashboard:'Dashboard',library:'Study library',guide:'How it works',settings:'Settings'}[view]}</strong></span><div class="header-actions"><span class="level-pill" aria-label="Your level: ${currentLevel(p)}">LEVEL <b>${pad2(currentLevel(p))}</b></span><button class="profile-button" data-action="profiles" aria-label="Your learner account"><span class="avatar">${esc(Array.from(p.name)[0].toUpperCase())}</span><span class="profile-name">${esc(p.name)}</span><span class="down-chevron">⌄</span></button></div></header>
+  <main id="main" tabindex="-1">${accountBanner()}${dataBanner()}${!storageOK?'<div class="storage-warning">Your browser could not load or save progress. You can study, but export a backup before closing. Existing saved data has not been overwritten.</div>':''}${sv?renderStudySession(sv):session?renderSession():view==='dashboard'?dashboard(s):view==='library'?library():view==='guide'?guide():settings()}</main>
   <footer><span>木漏れ日 <span class="footer-dot">·</span> Sunlight through the leaves.</span><span>Inspired by WaniKani <span class="footer-dot">·</span> Made for a little daily growth</span></footer>
  </div>`;
  bind();
  if ($('#notification-settings')) mountNotificationSettings();
- if(session?.phase==='quiz' && !session.feedback) {
+ if((sv?.phase==='quiz' && (!sv.feedback || sv.feedback.retry)) || (session?.phase==='quiz' && !session.feedback)) {
   requestAnimationFrame(()=>{
    const ans = $('#answer');
    if (ans) {
@@ -811,6 +830,19 @@ function renderContextSession(s) {
 }
 
 function leaveSession(){
+ const sv = activeStudyView();
+ if (sv) {
+  if (sv.phase === 'done') return true;
+  if (sv.mode === 'review') {
+   studySession.checkpoint();
+   const ok = window.confirm(`Leave this review session? Your progress is saved and you can resume anytime from the dashboard.`);
+   if (ok) {
+    toast('Review session saved. Tap Resume on your dashboard whenever you’re ready.');
+   }
+   return ok;
+  }
+  return window.confirm(LEAVE_MESSAGE);
+ }
  if(!session || session.phase==='done')return true;
  if(session.mode==='review'){
   saveReviewSession();
@@ -829,7 +861,7 @@ function historyCall(method,data,url){try{history[method](data,'',url);}catch{}}
 function setView(next){if(view==='library'&&next!=='library'){search='';libraryPage=0;}view=next;if(view==='dashboard'&&filter==='all')filter='radical';}
 function go(next){
  if(!leaveSession())return false;
- const fromSession=Boolean(history.state?.session);session=null;
+ const fromSession=Boolean(history.state?.session);studySession.leave({force:true});session=null;
  if(fromSession)historyCall('replaceState',{view:next},urlForView(next));
  else if(next!==view)historyCall('pushState',{view:next},urlForView(next));
  setView(next);render();window.scrollTo(0,0);return true;
@@ -837,10 +869,54 @@ function go(next){
 window.addEventListener('popstate',e=>{
  if(!state)return;
  const target=e.state?.view||viewFromHash(location.hash)||'dashboard';
+ const sv=activeStudyView();
+ const hasActive=Boolean((sv&&sv.phase!=='done')||(session&&session.phase!=='done'));
  // Stay put while a save is running, or when the learner cancels leaving an active session.
- if(busy||(session&&session.phase!=='done'&&!window.confirm(LEAVE_MESSAGE))){historyCall('pushState',session?{view,session:true}:{view},urlForView(view));return;}
- session=null;if($('#modal').open)$('#modal').close();setView(target);render();window.scrollTo(0,0);
+ if(busy||sv?.busy||(hasActive&&!window.confirm(LEAVE_MESSAGE))){historyCall('pushState',(sv||session)?{view,session:true}:{view},urlForView(view));return;}
+ studySession.leave({force:true});session=null;if($('#modal').open)$('#modal').close();setView(target);render();window.scrollTo(0,0);
 });
+function beginFreePractice() {
+ if (busy || activeStudyView()?.busy || (sync.state.profile && sync.state.error)) {
+  toast('Resolve cloud sync first so your progress can be saved safely.');
+  return;
+ }
+ const outcome = studySession.start({
+  mode: 'practice',
+  items: libraryItems(),
+  filter,
+  query: search,
+  limit: 10,
+ });
+ if (!outcome.ok) {
+  if (outcome.notice) toast(outcome.notice);
+  return;
+ }
+ if (history.state?.session) historyCall('replaceState', { view, session: true }, urlForView(view));
+ else historyCall('pushState', { view, session: true }, urlForView(view));
+ render();
+ window.scrollTo(0, 0);
+}
+async function submitStudyAnswer(unknown = false) {
+ if (typeof dismissRetryTooltip === 'function') dismissRetryTooltip();
+ const sv = activeStudyView();
+ if (!sv || sv.phase !== 'quiz' || (sv.feedback && !sv.feedback.retry)) return;
+ const inputEl = $('#answer');
+ if (sv.kind === 'reading' && inputEl && !unknown) {
+  inputEl.value = toHiragana(inputEl.value.trim());
+ }
+ const answer = (inputEl ? inputEl.value : '').trim();
+ const outcome = await studySession.submitAnswer({ answer, unknown });
+ if (outcome.retry) {
+  if (typeof showRetryTooltip === 'function') showRetryTooltip(outcome.view.feedback?.message || outcome.notice || 'Try again.');
+  return;
+ }
+ if (!outcome.ok) {
+  if (outcome.notice) toast(outcome.notice);
+  return;
+ }
+ render();
+ requestAnimationFrame(() => $('[data-action="continue-answer"]')?.focus());
+}
 function begin(mode) {
  if (busy || (sync.state.profile && sync.state.error)) {toast('Resolve cloud sync first so your progress can be saved safely.');return;}
  if (mode === 'review') {
@@ -1009,6 +1085,64 @@ function renderLevelUpTooltip(ev) {
     </div>
     <button type="button" class="levelup-tooltip-close" data-action="dismiss-levelup" aria-label="Dismiss">×</button>
   </div>`;
+}
+
+function renderStudySession(sv) {
+ if (sv.phase === 'done') {
+  const c = sv.completion;
+  return `<section class="session-done"><div class="done-icon">${icon('check')}</div><span class="eyebrow">A LITTLE MORE THAN YESTERDAY</span><h1>${sv.mode==='lesson'?'A new beginning.':sv.mode==='practice'?'Practice makes progress.':sv.mode==='placement'?(c.placementScore?.passed?'Placement cleared.':'Keep studying—almost there.'):'Nicely remembered.'}</h1><p>${sv.mode==='lesson'?`${sv.selected.length} subjects planted in your memory. Your first reviews arrive in ${hoursText(Math.min(...sv.selected.map(i=>intervalFor(1,i.level))))}.`:sv.mode==='practice'?'A little extra practice, with your review schedule unchanged.':sv.mode==='placement'?`${c.placementScore?Math.round(c.placementScore.ratio*100):0}% correct${c.placementScore?.passed?` · ${c.placementGranted?.length||0} subject${(c.placementGranted?.length||0)===1?'':'s'} marked Guru I.`:'. Score ≥90% or an 8-answer streak to place.'}${c.placementScore?.passed&&c.graduateCandidates?.length?` <button class="button secondary" data-action="graduate-level" type="button">Also mark ${c.graduateCandidates.length} unlocked on Level ${esc(c.graduateLevel)}</button>`:''}${c.placementExtra?` (+${c.placementExtra} more)`:''}`:`${c.finishedCount} subjects reviewed. Your next review times are saved.`}</p><div class="result-cards"><div><strong>${sv.mode==='lesson'?sv.selected.length:c.finishedCount}</strong><span>subjects ${sv.mode==='lesson'?'learned':'completed'}</span></div><div><strong>${c.accuracy}%</strong><span>answer accuracy</span></div></div><div class="session-done-actions"><button class="button primary" data-action="finish">Back to your dashboard ${icon('arrow')}</button>${sv.mode==='review'?`<button class="button secondary" type="button" data-action="context-practice">Practice in context · 3 patterns · 6 questions</button>`:''}</div></section>`;
+ }
+ if (sv.phase === 'saving') {
+  return `<section class="session-done session-saving" aria-busy="true"><div class="done-icon">${icon('clock')}</div><span class="eyebrow">${sv.savingReason==='lesson'?'NEW LESSONS':'PLACEMENT CHECK'}</span><h1>Saving your results…</h1><p role="status">Please keep this page open. Your results appear as soon as they are saved.</p></section>`;
+ }
+ const learning = sv.phase === 'learn';
+ const item = sv.item;
+ const kind = sv.kind;
+ let preservedInputVal = '';
+ const prevAnswer = typeof document !== 'undefined' ? document.getElementById('answer') : null;
+ if (prevAnswer && (!sv.feedback || sv.feedback.retry) && prevAnswer.dataset.qid === item?.id && prevAnswer.dataset.qkind === kind) {
+  preservedInputVal = prevAnswer.value || '';
+ }
+ const showFeedback = Boolean(sv.feedback && !sv.feedback.retry);
+ const hints = sv.hints || [];
+ const hintHtml = hints.length ? `<div class="hint-banners-list">${hints.map(h => `<button type="button" class="hint-banner" data-action="toggle-info" role="button" aria-expanded="${Boolean(sv.infoOpen)}" title="Click to view item details">${esc(h)}</button>`).join('')}</div>` : '';
+ const infoDrawerHtml = sv.canShowInfo ? `
+  <div class="info-toggle-row">
+    <button type="button" class="info-toggle-btn" data-action="toggle-info">
+      ${icon(sv.infoOpen ? 'eyeOff' : 'eye')}
+      <span>${sv.infoOpen ? 'Hide Item Info' : 'Item Info'}</span>
+      <span class="info-toggle-chevron">${sv.infoOpen ? '▲' : '▼'}</span>
+    </button>
+  </div>
+  ${sv.infoOpen ? `<div class="collapsed-item-info">
+    ${sv.revealable.meaning ? `<section class="info-section">
+      <span class="info-eyebrow">MEANINGS</span>
+      <div class="info-text">${esc((item.meanings || [item.meaning]).join(', '))}</div>
+      ${item.meaningMnemonic ? `<p class="info-mnemonic"><strong>Mnemonic:</strong> ${esc(item.meaningMnemonic)}</p>` : ''}
+    </section>` : ''}
+    ${sv.revealable.reading && item.type !== 'radical' && readingsOf(item).length ? `<section class="info-section">
+      <span class="info-eyebrow">${item.type === 'kanji' ? 'READINGS' : 'READING'}</span>
+      ${item.type === 'kanji' && KANJI_READINGS[item.character] ? renderKanjiReadings(item) : `<div class="info-text" lang="ja">${esc(readingsOf(item).join(' ・ '))}</div>`}
+      ${item.readingMnemonic ? `<p class="info-mnemonic"><strong>Mnemonic:</strong> ${esc(item.readingMnemonic)}</p>` : ''}
+      ${item.type !== 'kanji' && item.otherReadings?.length ? `<p class="info-small">Other readings: <span lang="ja">${esc(item.otherReadings.join(' ・ '))}</span></p>` : ''}
+    </section>` : ''}
+    ${typeof renderComponents === 'function' ? renderComponents(item) : ''}
+    ${sv.revealable.meaning && sv.revealable.reading && item.sentences?.length ? `<section class="info-section">
+      <span class="info-eyebrow">CONTEXT</span>
+      <div class="info-sentences-list">
+        ${item.sentences.map(s => `<div class="info-sentence">
+          <p lang="ja">${esc(s.japanese)}</p>
+          <small>${esc(s.english)}</small>
+        </div>`).join('')}
+      </div>
+    </section>` : ''}
+    ${item.sourceUrl && safeHref(item.sourceUrl) ? `<div class="info-section info-source-section">
+      <a class="source-link" href="${esc(safeHref(item.sourceUrl))}" target="_blank" rel="noopener noreferrer">View the original on WaniKani ↗</a>
+    </div>` : ''}
+  </div>` : ''}
+ ` : '';
+ const pct = sv.progress.selectedCount ? (learning ? (sv.position / sv.progress.selectedCount) * 100 : (sv.progress.finishedCount / sv.progress.selectedCount) * 100) : 0;
+ return `<section class="session-header"><div class="session-header-left"><button class="text-button" data-action="exit-session">${icon('back')} Dashboard</button></div><span>${sv.mode==='lesson'?'New lessons':sv.mode==='review'?'Spaced reviews':sv.mode==='placement'?'Placement check':'Free practice'} <b>·</b> ${learning?`${sv.position+1} of ${sv.progress.selectedCount}`:`${sv.progress.finishedCount} of ${sv.progress.selectedCount} subjects`}</span></section><div class="session-progress"><span style="width:${pct}%"></span></div><section class="quiz-card"><div class="quiz-prompt ${item.type} ${charLenClass(item)}"><span class="subject-kind">${esc(sv.subjectKindLabel)}</span><div class="quiz-character ${charLenClass(item)}">${glyph(item,'radical image')}</div></div><div class="quiz-body"><h1>${esc(sv.prompt)}</h1><p>${esc(sv.subtext)}</p><form id="answer-form"><label class="sr-only" for="answer">${esc(sv.inputLabel)}</label><input id="answer" data-qid="${esc(item.id)}" data-qkind="${esc(kind)}" class="answer-input ${showFeedback?(sv.feedback.correct?'correct':'incorrect'):''}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" lang="${esc(sv.inputLang)}" enterkeyhint="done" placeholder="${esc(sv.placeholder)}" ${showFeedback?'disabled':''} value="${esc(showFeedback?sv.feedback.answer:preservedInputVal)}">${kind==='reading'?'':`<div id="kana-preview" class="kana-preview">Press Enter to check your answer.</div>`}${showFeedback?`<div class="answer-feedback ${sv.feedback.correct?'correct':'incorrect'}" role="status"><strong>${sv.feedback.correct?(sv.feedback.typo?'Your answer had a slight typo':'That’s right!'):'Not quite. Let’s try it again.'}</strong><span>${esc(sv.feedback.summary)}</span></div>${hintHtml}${infoDrawerHtml}<button type="button" class="button primary full-width" data-action="continue-answer">Continue ${icon('arrow')}</button>${sv.canShowInfo&&!sv.feedback.correct&&((kind==='meaning'&&sv.revealable.meaning)||(kind==='reading'&&sv.revealable.reading))?`<details class="answer-explanation"><summary>Revisit the memory story</summary><p>${esc(kind==='meaning'?item.meaningMnemonic:item.readingMnemonic)}</p></details>`:''}`:`<button class="button primary full-width" type="submit">Check answer ${icon('arrow')}</button><button class="text-button dont-know" type="button" data-action="dont-know">I don’t remember yet</button>`}</form></div></section>${sv.mode==='practice'?'<p class="session-footnote">Just practice. Your spaced review progress will stay the same.</p>':''}`;
 }
 
 function renderSession() {
@@ -1221,7 +1355,8 @@ function bind(){
  document.querySelectorAll('[data-review-batch]').forEach(b=>b.onclick=async()=>{if(await updateProfile({...profile(),settings:{...profile().settings,reviewBatchSize:Number(b.dataset.reviewBatch)}}))render();});
  document.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{
   const action=b.dataset.action;
-  if(busy)return;
+  const sv=activeStudyView();
+  if(busy||sv?.busy)return;
   if(action==='toggle-wrapup'&&session?.mode==='review'){
    toggleReviewWrapUp(session);
    toast(session.wrappingUp?'Wrapping up: finishing your current items.':'Wrap up cancelled.');
@@ -1247,7 +1382,7 @@ function bind(){
    if(id)openSubject(id);
    return;
   }
-  if(action==='practice')begin('practice');
+  if(action==='practice'){beginFreePractice();return;}
   if(action==='placement')beginPlacement();
   if(action==='context-practice'){await beginContextPractice(b.dataset.pack);return;}
   if(action==='start-context-followup'){beginContextFollowUp();return;}
@@ -1268,10 +1403,10 @@ function bind(){
   if(action==='reload-page'&&leaveSession())location.reload();
   if(action==='next-lesson'){if(session.position<session.selected.length-1)session.position++;else makeQuiz();render();window.scrollTo(0,0);}
   if(action==='previous-lesson'&&session.position>0){session.position--;render();window.scrollTo(0,0);}
-  if(action==='toggle-info'){if(session){session.infoOpen=!session.infoOpen;render();}}
+  if(action==='toggle-info'){if(sv){if(studySession.toggleInfo().ok)render();return;}if(session){session.infoOpen=!session.infoOpen;render();}}
   if(action==='dismiss-levelup')dismissLevelUp();
-  if(action==='continue-answer')continueAnswer();
-  if(action==='dont-know')submitAnswer(true);
+  if(action==='continue-answer'){if(sv){const out=await studySession.continueAnswer();if(out.ok)render();else if(out.notice)toast(out.notice);return;}continueAnswer();}
+  if(action==='dont-know'){if(sv){await submitStudyAnswer(true);return;}submitAnswer(true);}
   if(action==='prev-dashboard-level'){
    const userLvl=currentLevel(profile());
    const avail=(curriculum?.availableLevels||[userLvl]).filter(l=>l<=userLvl);
@@ -1286,7 +1421,7 @@ function bind(){
    if(cur<userLvl){dashboardLevel=cur+1;render();}
    return;
   }
-  if(action==='finish'||action==='exit-session'){if(action==='exit-session'&&!leaveSession())return;session=null;go('dashboard');}
+  if(action==='finish'||action==='exit-session'){if(action==='exit-session'&&!leaveSession())return;studySession.leave({force:true});session=null;go('dashboard');}
  });
  if($('#dashboard-level-select'))$('#dashboard-level-select').onchange=e=>{
   const val=Number(e.target.value);
@@ -1306,9 +1441,10 @@ function bind(){
    if(choiceId)chooseContextAnswer(choiceId);
   };
  });
- if($('#answer-form'))$('#answer-form').onsubmit=e=>{e.preventDefault();submitAnswer();};
+ if($('#answer-form'))$('#answer-form').onsubmit=e=>{e.preventDefault();if(activeStudyView())submitStudyAnswer();else submitAnswer();};
  if($('#answer'))$('#answer').addEventListener('input',dismissRetryTooltip);
- if($('#answer')&&session.queue[0]?.kind==='reading'){
+ const activeKind = activeStudyView()?.kind ?? session?.queue?.[0]?.kind;
+ if($('#answer')&&activeKind==='reading'){
   const inputEl=$('#answer');
   const convertAndApply=(isFinal=false)=>{
    const raw=inputEl.value,cursor=inputEl.selectionStart??raw.length,prefix=raw.slice(0,cursor);

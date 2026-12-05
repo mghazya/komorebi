@@ -1,0 +1,522 @@
+/**
+ * HTML-free Study Session controller.
+ * Owns session state transitions, queue/revealability rules, async-save locking,
+ * stale-owner/session protection, and resumable Review storage.
+ */
+import {
+  answerInputLabel,
+  checkAnswer,
+  hasPassed,
+  learnerLevel,
+  markAsGuru,
+  meaningPrompt,
+  meaningSubtext,
+  practicePool,
+  readingPrompt,
+  readingSubtext,
+  recordLevelUnlock,
+  subjectKindLabel,
+  toHiragana,
+} from './engine.mjs?v=20261105-reading-categories';
+import {
+  feedbackSummary,
+  hintBanners,
+  questionsForItem,
+  revealableParts,
+} from './quiz.mjs?v=20261105-reading-categories';
+
+const REVIEW_SESSION_KEY = (profileId) => `komorebi.review-session.${profileId}`;
+
+const defaultReviewStore = () => {
+  try {
+    if (typeof globalThis.localStorage !== 'undefined') return globalThis.localStorage;
+  } catch {}
+  return {
+    getItem: () => null,
+    setItem: () => {},
+    removeItem: () => {},
+  };
+};
+
+function shuffleWithRandom(arr, randomFn) {
+  const out = [...arr];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(randomFn() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/**
+ * Create a Study Session controller behind an HTML-free seam.
+ * @param {object} adapters
+ */
+export function createStudySession(adapters = {}) {
+  const getItems = adapters.getItems || (() => []);
+  const getItem = adapters.getItem || ((id) => getItems().find((item) => item.id === id));
+  const getProfile = adapters.getProfile || (() => null);
+  const saveProfile = adapters.saveProfile || (async () => true);
+  const getLevelOptions = adapters.getLevelOptions || (() => ({ levels: [], loadedLevels: [] }));
+  const reviewStore = adapters.reviewStore || defaultReviewStore();
+  const onChange = typeof adapters.onChange === 'function' ? adapters.onChange : null;
+  const now = adapters.now || (() => Date.now());
+  const random = adapters.random || (() => Math.random());
+
+  let session = null;
+  let busy = false;
+  let epoch = 0;
+  let sessionToken = 0;
+  let activeSaveToken = 0;
+
+  function readResumableReviewSummary() {
+    const profileId = getProfile()?.id;
+    if (!profileId) return null;
+    try {
+      const raw = reviewStore.getItem(REVIEW_SESSION_KEY(profileId));
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      if (!data || data.profileId !== profileId || !Array.isArray(data.queue) || !data.queue.length) {
+        reviewStore.removeItem(REVIEW_SESSION_KEY(profileId));
+        return null;
+      }
+      const selected = (data.selectedIds || []).map((id) => getItem(id)).filter(Boolean);
+      const validIds = new Set(selected.map((item) => item.id));
+      const queue = data.queue.filter((q) => validIds.has(q.id));
+      if (!selected.length || !queue.length) {
+        reviewStore.removeItem(REVIEW_SESSION_KEY(profileId));
+        return null;
+      }
+      return {
+        profileId,
+        selectedCount: selected.length,
+        remainingQuestions: queue.length,
+        startedAt: data.startedAt || null,
+        wrappingUp: Boolean(data.wrappingUp),
+      };
+    } catch {
+      try {
+        reviewStore.removeItem(REVIEW_SESSION_KEY(profileId));
+      } catch {}
+      return null;
+    }
+  }
+
+  function view() {
+    if (!session) {
+      return {
+        active: false,
+        busy,
+        resumableReview: readResumableReviewSummary(),
+      };
+    }
+
+    const learning = session.phase === 'learn';
+    const quizzing = session.phase === 'quiz';
+    const currentQ = quizzing ? session.queue[0] || null : null;
+    const item = learning
+      ? session.selected[session.position] || null
+      : currentQ
+        ? getItem(currentQ.id) || null
+        : null;
+    const kind = quizzing && currentQ ? currentQ.kind : '';
+    const feedback = session.feedback ? { ...session.feedback } : null;
+    const canShowInfo = Boolean(feedback && !feedback.retry);
+    const revealable = quizzing && item ? revealableParts(item, kind, session.queue) : { meaning: false, reading: false };
+    const hints = canShowInfo && item ? hintBanners(item, kind, feedback) : [];
+
+    if (feedback && item) {
+      feedback.summary = feedbackSummary(item, kind, feedback, session.queue);
+    }
+
+    const selectedCount = session.selected.length;
+    const total = learning ? selectedCount : session.totalQuestions;
+    const completed = learning ? session.position : Math.max(0, total - session.queue.length);
+    const accuracy = session.answers ? Math.round((session.correct / session.answers) * 100) : 100;
+
+    return {
+      active: true,
+      busy,
+      mode: session.mode,
+      phase: session.phase,
+      savingReason: session.savingReason || null,
+      selected: [...session.selected],
+      position: session.position,
+      tray: session.mode === 'lesson'
+        ? session.selected.map((sItem, idx) => ({
+            id: sItem.id,
+            meaning: sItem.meaning,
+            type: sItem.type,
+            character: sItem.character,
+            characterImage: sItem.characterImage,
+            active: idx === session.position,
+            completed: idx < session.position,
+          }))
+        : [],
+      item,
+      kind,
+      prompt: quizzing && item ? (kind === 'meaning' ? meaningPrompt(item) : readingPrompt(item)) : '',
+      subtext: quizzing && item ? (kind === 'meaning' ? meaningSubtext(item) : readingSubtext(item)) : '',
+      subjectKindLabel: quizzing && item ? subjectKindLabel(item, kind) : '',
+      inputLabel: quizzing && item ? answerInputLabel(item, kind) : '',
+      placeholder: kind === 'reading' ? 'かな or romaji…' : 'Your answer…',
+      inputLang: kind === 'reading' ? 'ja' : 'en',
+      feedback,
+      canShowInfo,
+      infoOpen: Boolean(session.infoOpen),
+      revealable,
+      hints,
+      milestone: session.milestone ? { ...session.milestone } : null,
+      wrapUp: {
+        available: Boolean(
+          session.mode === 'review' &&
+          session.phase === 'quiz' &&
+          ((session.unstarted && session.unstarted.length) || session.wrappingUp)
+        ),
+        active: Boolean(session.wrappingUp),
+        pausedCount: session.pausedReviewItems ? session.pausedReviewItems.length : 0,
+      },
+      progress: {
+        completed,
+        total,
+        finishedCount: session.finished.length,
+        selectedCount,
+        answers: session.answers,
+        correct: session.correct,
+        accuracy,
+        remaining: session.queue.length,
+      },
+      completion: session.phase === 'done'
+        ? {
+            selectedCount,
+            finishedCount: session.finished.length,
+            answers: session.answers,
+            correct: session.correct,
+            accuracy,
+            placementScore: session.placementScore || null,
+            placementGranted: session.placementGranted ? [...session.placementGranted] : null,
+            placementExtra: session.placementExtra || 0,
+            graduateCandidates: session.graduateCandidates ? [...session.graduateCandidates] : null,
+            graduateLevel: session.graduateLevel ?? null,
+          }
+        : null,
+    };
+  }
+
+  function makeOutcome(overrides = {}) {
+    return {
+      ok: true,
+      view: view(),
+      notice: null,
+      levelUnlocked: null,
+      retry: false,
+      blocked: false,
+      stale: false,
+      saveFailed: false,
+      sessionEmptied: false,
+      ...overrides,
+    };
+  }
+
+  async function runGuardedSave({
+    buildNextProfile,
+    savingPhase = false,
+    savingReason = null,
+    onSuccess = null,
+    failNotice = 'Your progress could not be saved. Please try again.',
+  }) {
+    if (busy) {
+      return makeOutcome({ ok: false, blocked: true, notice: 'A save is already in progress.' });
+    }
+
+    const currentProfile = getProfile();
+    if (!currentProfile) {
+      return makeOutcome({ ok: false, saveFailed: true, notice: failNotice });
+    }
+
+    const ownerId = currentProfile.id ?? null;
+    const capturedEpoch = epoch;
+    const capturedToken = sessionToken;
+    const snapshot = session ? structuredClone(session) : null;
+
+    const items = getItems();
+    const levelOpts = getLevelOptions();
+    const beforeLevel = learnerLevel(items, currentProfile, levelOpts);
+    const rawNext = buildNextProfile(currentProfile);
+    const afterLevel = learnerLevel(items, rawNext, levelOpts);
+    const nextProfile = recordLevelUnlock(rawNext, afterLevel);
+    const unlocked = afterLevel > beforeLevel ? afterLevel : null;
+
+    const mySaveToken = ++activeSaveToken;
+    busy = true;
+
+    if (savingPhase && session) {
+      session.phase = 'saving';
+      session.savingReason = savingReason;
+      onChange?.(view());
+    }
+
+    let result;
+    try {
+      result = await saveProfile(nextProfile);
+    } catch {
+      result = false;
+    }
+
+    const currentOwnerId = getProfile()?.id ?? null;
+    if (currentOwnerId !== ownerId || epoch !== capturedEpoch || sessionToken !== capturedToken) {
+      if (currentOwnerId !== ownerId && sessionToken === capturedToken) {
+        session = null;
+      }
+      if (mySaveToken === activeSaveToken) {
+        busy = false;
+      }
+      return makeOutcome({ ok: false, stale: true });
+    }
+
+    if (mySaveToken === activeSaveToken) {
+      busy = false;
+    }
+
+    if (result !== true) {
+      session = snapshot;
+      onChange?.(view());
+      return makeOutcome({
+        ok: false,
+        saveFailed: true,
+        notice: result === 'blocked'
+          ? 'Resolve the cloud connection before making more changes.'
+          : failNotice,
+      });
+    }
+
+    const successMeta = onSuccess ? onSuccess(nextProfile) : null;
+    onChange?.(view());
+    return makeOutcome({
+      ok: true,
+      levelUnlocked: unlocked,
+      ...(successMeta || {}),
+    });
+  }
+
+  function start(options = {}) {
+    if (busy) {
+      return makeOutcome({ ok: false, blocked: true, notice: 'A save is already in progress.' });
+    }
+
+    const mode = options.mode;
+    if (mode !== 'practice') {
+      return makeOutcome({ ok: false, notice: `Mode "${mode}" is not migrated yet.` });
+    }
+
+    const sourceItems = Array.isArray(options.items) ? options.items : getItems();
+    const selected = Array.isArray(options.pool)
+      ? options.pool
+      : practicePool(sourceItems, options.filter ?? 'all', options.query ?? '', options.limit ?? 10);
+
+    if (!selected.length) {
+      return makeOutcome({ ok: false, notice: 'No subjects are available for this session.' });
+    }
+
+    sessionToken += 1;
+    const queue = shuffleWithRandom(
+      selected.flatMap((item) => questionsForItem(item)),
+      random,
+    );
+
+    session = {
+      mode: 'practice',
+      phase: 'quiz',
+      savingReason: null,
+      selected: [...selected],
+      unstarted: [],
+      pausedReviewItems: [],
+      activeIds: [],
+      wrappingUp: false,
+      position: 0,
+      queue,
+      totalQuestions: queue.length,
+      mistakes: {},
+      finished: [],
+      feedback: null,
+      infoOpen: false,
+      milestone: null,
+      answers: 0,
+      correct: 0,
+      startedAt: now(),
+    };
+
+    return makeOutcome({ ok: true });
+  }
+
+  function stepLesson() {
+    if (busy) return makeOutcome({ ok: false, blocked: true });
+    return makeOutcome({ ok: false });
+  }
+
+  async function submitAnswer({ answer = '', unknown = false } = {}) {
+    if (busy) {
+      return makeOutcome({ ok: false, blocked: true });
+    }
+    if (!session || session.phase !== 'quiz' || (session.feedback && !session.feedback.retry)) {
+      return makeOutcome({ ok: false });
+    }
+
+    session.milestone = null;
+    const q = session.queue[0];
+    const item = getItem(q.id);
+    if (!item) {
+      return makeOutcome({ ok: false });
+    }
+
+    let trimmed = String(answer ?? '').trim();
+    if (q.kind === 'reading' && !unknown) {
+      trimmed = toHiragana(trimmed).trim();
+    }
+
+    if (!unknown && !trimmed) {
+      return makeOutcome({ ok: false, notice: 'Enter an answer, or choose “I don’t remember yet”.' });
+    }
+
+    const result = unknown ? { correct: false } : checkAnswer(item, q.kind, trimmed);
+    if (result.retry) {
+      session.feedback = {
+        ...result,
+        retry: true,
+        answer: unknown ? '' : trimmed,
+      };
+      session.infoOpen = false;
+      return makeOutcome({
+        ok: true,
+        retry: true,
+        notice: result.message || null,
+      });
+    }
+
+    session.answers += 1;
+    if (result.correct) {
+      session.correct += 1;
+    } else {
+      session.mistakes[item.id] = (session.mistakes[item.id] || 0) + 1;
+    }
+
+    session.feedback = {
+      ...result,
+      retry: false,
+      answer: unknown ? '' : trimmed,
+    };
+    session.infoOpen = false;
+
+    return makeOutcome({ ok: true });
+  }
+
+  async function continueAnswer() {
+    if (busy) {
+      return makeOutcome({ ok: false, blocked: true });
+    }
+    if (!session || !session.feedback || session.feedback.retry) {
+      return makeOutcome({ ok: false });
+    }
+
+    session.milestone = null;
+    session.infoOpen = false;
+
+    const q = session.queue.shift();
+    if (!session.feedback.correct && session.mode !== 'placement') {
+      session.queue.push(q);
+    } else if (session.feedback.correct && !session.queue.some((x) => x.id === q.id) && !session.finished.includes(q.id)) {
+      session.finished.push(q.id);
+    }
+
+    session.feedback = null;
+    if (!session.queue.length) {
+      session.phase = 'done';
+    }
+
+    return makeOutcome({ ok: true });
+  }
+
+  function toggleWrapUp() {
+    if (busy) return makeOutcome({ ok: false, blocked: true });
+    return makeOutcome({ ok: false });
+  }
+
+  function toggleInfo() {
+    if (!session || !session.feedback || session.feedback.retry) {
+      return makeOutcome({ ok: false });
+    }
+    session.infoOpen = !session.infoOpen;
+    return makeOutcome({ ok: true });
+  }
+
+  function dismissMilestone() {
+    if (!session) return makeOutcome({ ok: false });
+    session.milestone = null;
+    return makeOutcome({ ok: true });
+  }
+
+  async function markKnown(itemId) {
+    if (busy) {
+      return makeOutcome({ ok: false, blocked: true, notice: 'A save is already in progress.' });
+    }
+    const item = getItem(itemId);
+    const currentProfile = getProfile();
+    if (!item || !currentProfile) {
+      return makeOutcome({ ok: false });
+    }
+    if (hasPassed(currentProfile.progress?.[item.id])) {
+      return makeOutcome({ ok: false, notice: 'Already at Guru or higher.' });
+    }
+
+    return runGuardedSave({
+      buildNextProfile: (prof) => markAsGuru(prof, item.id, { level: item.level }, now()),
+      failNotice: 'Your progress could not be saved. Please try again.',
+      onSuccess: () => ({
+        notice: `“${item.meaning}” is Guru I. Dependents can unlock.`,
+      }),
+    });
+  }
+
+  async function graduatePlacement() {
+    if (busy) return makeOutcome({ ok: false, blocked: true });
+    return makeOutcome({ ok: false });
+  }
+
+  function checkpoint() {
+    return makeOutcome({ ok: false });
+  }
+
+  function leave({ force = false } = {}) {
+    if (busy && !force) {
+      return makeOutcome({ ok: false, blocked: true });
+    }
+    sessionToken += 1;
+    session = null;
+    return makeOutcome({ ok: true });
+  }
+
+  function reset() {
+    epoch += 1;
+    sessionToken += 1;
+    activeSaveToken += 1;
+    busy = false;
+    session = null;
+    return makeOutcome({ ok: true });
+  }
+
+  return {
+    view,
+    start,
+    stepLesson,
+    submitAnswer,
+    continueAnswer,
+    toggleWrapUp,
+    toggleInfo,
+    dismissMilestone,
+    markKnown,
+    graduatePlacement,
+    checkpoint,
+    leave,
+    reset,
+    // Expose internal guarded-save runner only? No, keep seam clean; test through public actions.
+  };
+}
