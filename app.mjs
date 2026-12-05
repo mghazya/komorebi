@@ -893,11 +893,8 @@ function startStudySession(startOptions) {
  }
  clearMilestoneTimer();
  const outcome = studySession.start(startOptions);
- if (!outcome.ok) {
-  if (outcome.notice) toast(outcome.notice);
-  return;
- }
  if (outcome.notice) toast(outcome.notice);
+ if (!outcome.ok) return;
  if (history.state?.session) historyCall('replaceState', { view, session: true }, urlForView(view));
  else historyCall('pushState', { view, session: true }, urlForView(view));
  render();

@@ -140,15 +140,10 @@ export function createStudySession(adapters = {}) {
       evictReviewStore(profileId);
       return null;
     }
-    const selected = (Array.isArray(data.selectedIds) ? data.selectedIds : [])
-      .map((id) => getItem(id))
-      .filter(Boolean);
-    const unstarted = (Array.isArray(data.unstartedIds) ? data.unstartedIds : [])
-      .map((id) => getItem(id))
-      .filter(Boolean);
-    const pausedReviewItems = (Array.isArray(data.pausedIds) ? data.pausedIds : [])
-      .map((id) => getItem(id))
-      .filter(Boolean);
+    const resolveSubjects = (ids) => (Array.isArray(ids) ? ids : []).map((id) => getItem(id)).filter(Boolean);
+    const selected = resolveSubjects(data.selectedIds);
+    const unstarted = resolveSubjects(data.unstartedIds);
+    const pausedReviewItems = resolveSubjects(data.pausedIds);
     const queue = data.queue.filter((q) => q && getItem(q.id));
     if (!selected.length || !queue.length) {
       evictReviewStore(profileId);
@@ -435,22 +430,19 @@ export function createStudySession(adapters = {}) {
       if (saved) {
         sessionToken += 1;
         session = {
-          mode: 'review',
-          phase: 'quiz',
-          savingReason: null,
-          selected: saved.selected,
-          unstarted: saved.unstarted,
+          ...createSessionState({
+            mode: 'review',
+            phase: 'quiz',
+            selected: saved.selected,
+            unstarted: saved.unstarted,
+            activeIds: Array.isArray(saved.data.activeIds) ? saved.data.activeIds : [],
+            queue: saved.queue.map((q) => ({ id: q.id, kind: q.kind })),
+          }),
           pausedReviewItems: saved.pausedReviewItems,
-          activeIds: Array.isArray(saved.data.activeIds) ? [...saved.data.activeIds] : [],
           wrappingUp: Boolean(saved.data.wrappingUp),
-          position: 0,
-          queue: saved.queue.map((q) => ({ id: q.id, kind: q.kind })),
           totalQuestions: saved.data.totalQuestions || saved.queue.length,
           mistakes: saved.data.mistakes ? { ...saved.data.mistakes } : {},
           finished: Array.isArray(saved.data.finished) ? [...saved.data.finished] : [],
-          feedback: null,
-          infoOpen: false,
-          milestone: null,
           answers: saved.data.answers || 0,
           correct: saved.data.correct || 0,
           startedAt: saved.data.startedAt || now(),
