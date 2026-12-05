@@ -1016,13 +1016,19 @@ export function createContextPractice(adapters = {}) {
     return makeOutcome({ ok: true });
   }
 
-  function choose(choiceId) {
+  function requireActiveQuiz() {
     if (busy || saving) {
       return makeOutcome({ ok: false, blocked: true });
     }
     if (!session || session.phase !== 'quiz') {
       return makeOutcome({ ok: false });
     }
+    return null;
+  }
+
+  function choose(choiceId) {
+    const blockedOutcome = requireActiveQuiz();
+    if (blockedOutcome) return blockedOutcome;
     const q = session.questions?.[session.position];
     if (!q || session.resolved?.[q.id]) {
       return makeOutcome({ ok: false });
@@ -1040,12 +1046,8 @@ export function createContextPractice(adapters = {}) {
   }
 
   function startFollowUp() {
-    if (busy || saving) {
-      return makeOutcome({ ok: false, blocked: true });
-    }
-    if (!session || session.phase !== 'quiz') {
-      return makeOutcome({ ok: false });
-    }
+    const blockedOutcome = requireActiveQuiz();
+    if (blockedOutcome) return blockedOutcome;
     const nextSession = startContextFollowUp(session);
     if (nextSession === session) {
       return makeOutcome({ ok: false });
@@ -1056,12 +1058,8 @@ export function createContextPractice(adapters = {}) {
   }
 
   function toggleReading() {
-    if (busy || saving) {
-      return makeOutcome({ ok: false, blocked: true });
-    }
-    if (!session || session.phase !== 'quiz') {
-      return makeOutcome({ ok: false });
-    }
+    const blockedOutcome = requireActiveQuiz();
+    if (blockedOutcome) return blockedOutcome;
     session = {
       ...session,
       showReading: !session.showReading,
@@ -1071,12 +1069,8 @@ export function createContextPractice(adapters = {}) {
   }
 
   function setWordHelp(wordIndexOrNull) {
-    if (busy || saving) {
-      return makeOutcome({ ok: false, blocked: true });
-    }
-    if (!session || session.phase !== 'quiz') {
-      return makeOutcome({ ok: false });
-    }
+    const blockedOutcome = requireActiveQuiz();
+    if (blockedOutcome) return blockedOutcome;
     if (wordIndexOrNull === null || wordIndexOrNull === undefined) {
       session = {
         ...session,
@@ -1108,12 +1102,8 @@ export function createContextPractice(adapters = {}) {
   }
 
   async function next() {
-    if (busy || saving) {
-      return makeOutcome({ ok: false, blocked: true });
-    }
-    if (!session || session.phase !== 'quiz') {
-      return makeOutcome({ ok: false });
-    }
+    const blockedOutcome = requireActiveQuiz();
+    if (blockedOutcome) return blockedOutcome;
     const q = session.questions?.[session.position];
     if (!q || !session.resolved?.[q.id]) {
       const notice = q && session.awaitingFollowUp?.[q.id] && !session.inFollowUp

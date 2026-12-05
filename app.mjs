@@ -21,7 +21,7 @@ const sync = createCloudSync({ cloud, validate: (value) => validateProfile(value
  setBusy: (value, message) => setBusy(value, message), isBusy: () => busy, onChange: () => {
   if (state) render();
  },
- onSaveError: () => { session = null; teardownStudySession(); contextPractice.reset(); render(); toast('Progress needs your attention before you continue.'); },
+ onSaveError: () => { resetAllSessions(); render(); toast('Progress needs your attention before you continue.'); },
  onDraftError: () => toast('Unsynced progress could not be backed up on this device. Export it before closing.'),
 } });
 const $ = (s, root = document) => root.querySelector(s);
@@ -103,8 +103,15 @@ function teardownStudySession() {
   clearMilestoneTimer();
   studySession.leave({ force: true });
 }
-function teardownContextPractice() {
+function teardownAllSessions() {
+  teardownStudySession();
   contextPractice.leave({ force: true });
+  session = null;
+}
+function resetAllSessions() {
+  teardownStudySession();
+  contextPractice.reset();
+  session = null;
 }
 function notifyLevelUnlocked(level) {
   if (level) {
@@ -177,7 +184,7 @@ function persist(next) {
  if(!storageOK) { toast('Saving is unavailable. Export a backup before you close this tab.'); state=next; return true; }
  try {
   const current=localStorage.getItem(KEY);
-  if(current!==savedRaw) { state=readState(); session=null; teardownStudySession(); contextPractice.reset(); render(); toast('Progress changed in another tab. Your latest saved progress has been loaded. Please retry.'); return false; }
+  if(current!==savedRaw) { state=readState(); resetAllSessions(); render(); toast('Progress changed in another tab. Your latest saved progress has been loaded. Please retry.'); return false; }
   const raw=JSON.stringify(next); localStorage.setItem(KEY,raw); savedRaw=raw; state=next; return true;
  } catch { storageOK=false; state=next; toast('Your browser could not save. Export a backup before closing.'); return true; }
 }
@@ -500,8 +507,8 @@ function openProfiles() {
  if (cloud.getSession()) { openAccount(); return; }
  const modal=$('#modal');modal.className='profiles-dialog';modal.innerHTML=`<button class="modal-close" data-close aria-label="Close profiles">${icon('close')}</button><span class="eyebrow">YOUR FAMILY’S STUDY SPACE</span><h2 id="modal-title">Who’s learning today?</h2><p>Separate progress for every learner on this browser.</p><div class="profile-list">${state.profiles.map(p=>`<button data-profile="${esc(p.id)}"><span class="avatar">${esc(Array.from(p.name)[0].toUpperCase())}</span><span><strong>${esc(p.name)}</strong><small>${Object.keys(p.progress).length} subjects learned</small></span>${p.id===profile().id?icon('check'):icon('chevron')}</button>`).join('')}</div><form id="add-profile"><label class="field-label" for="new-name">Add a learner</label><div class="inline-form"><input id="new-name" placeholder="Your brother’s name" required maxlength="40"><button class="button primary">${icon('plus')} Add</button></div></form><p class="small-note">These are guest profiles on this browser. For accounts that sync across devices, sign in.</p><button class="button secondary full-width" id="guest-signin">Sign in to your account</button>`;modal.showModal();$('[data-close]',modal).onclick=()=>modal.close();
  $('#guest-signin').onclick=()=>{modal.close();openAccount();};
- modal.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{if(!leaveSession())return;if(persist({...state,activeProfileId:b.dataset.profile})){teardownStudySession();contextPractice.reset();session=null;dashboardLevel=null;modal.close();render();}});
- $('#add-profile',modal).onsubmit=e=>{e.preventDefault();if(!leaveSession())return;const name=$('#new-name').value.trim();if(!name)return;const p=newProfile(name);if(persist({...state,activeProfileId:p.id,profiles:[...state.profiles,p]})){teardownStudySession();contextPractice.reset();session=null;dashboardLevel=null;modal.close();render();toast(`Welcome, ${name}. Your journey starts here.`);}};
+ modal.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{if(!leaveSession())return;if(persist({...state,activeProfileId:b.dataset.profile})){resetAllSessions();dashboardLevel=null;modal.close();render();}});
+ $('#add-profile',modal).onsubmit=e=>{e.preventDefault();if(!leaveSession())return;const name=$('#new-name').value.trim();if(!name)return;const p=newProfile(name);if(persist({...state,activeProfileId:p.id,profiles:[...state.profiles,p]})){resetAllSessions();dashboardLevel=null;modal.close();render();toast(`Welcome, ${name}. Your journey starts here.`);}};
 }
 const LEAVE_MESSAGE='Leave this session? Completed review items are saved. An unfinished lesson batch or review item will need to be repeated.';
 
@@ -551,7 +558,8 @@ async function graduatePlacementLevel() {
 }
 
 async function beginContextPractice(packId = CONTEXT_PACK_META.id) {
-  if (busy || activeStudyView()?.busy || activeContextView()?.busy || (sync.state.profile && sync.state.error)) {
+  if (busy || activeStudyView()?.busy || activeContextView()?.busy) return;
+  if (sync.state.profile && sync.state.error) {
     toast('Resolve cloud sync first so your progress can be saved safely.');
     return;
   }
@@ -683,7 +691,7 @@ function historyCall(method,data,url){try{history[method](data,'',url);}catch{}}
 function setView(next){if(view==='library'&&next!=='library'){search='';libraryPage=0;}view=next;if(view==='dashboard'&&filter==='all')filter='radical';}
 function go(next){
  if(!leaveSession())return false;
- const fromSession=Boolean(history.state?.session);teardownStudySession();teardownContextPractice();session=null;
+ const fromSession=Boolean(history.state?.session);teardownAllSessions();
  if(fromSession)historyCall('replaceState',{view:next},urlForView(next));
  else if(next!==view)historyCall('pushState',{view:next},urlForView(next));
  setView(next);render();window.scrollTo(0,0);return true;
@@ -696,15 +704,16 @@ window.addEventListener('popstate',e=>{
  const hasActive=Boolean((sv&&sv.phase!=='done')||(cv&&cv.phase!=='done'));
  // Stay put while a save is running, or when the learner cancels leaving an active session.
  if(busy||sv?.busy||cv?.busy||(hasActive&&!window.confirm(LEAVE_MESSAGE))){historyCall('pushState',(sv||cv)?{view,session:true}:{view},urlForView(view));return;}
- teardownStudySession();teardownContextPractice();session=null;if($('#modal').open)$('#modal').close();setView(target);render();window.scrollTo(0,0);
+ teardownAllSessions();if($('#modal').open)$('#modal').close();setView(target);render();window.scrollTo(0,0);
 });
 function startStudySession(startOptions) {
- if (busy || activeStudyView()?.busy || activeContextView()?.busy || (sync.state.profile && sync.state.error)) {
+ if (busy || activeStudyView()?.busy || activeContextView()?.busy) return;
+ if (sync.state.profile && sync.state.error) {
   toast('Resolve cloud sync first so your progress can be saved safely.');
   return;
  }
  clearMilestoneTimer();
- teardownContextPractice();
+ contextPractice.leave({ force: true });
  const outcome = studySession.start(startOptions);
  if (outcome.notice) toast(outcome.notice);
  if (!outcome.ok) return;
@@ -964,7 +973,7 @@ function bind(){
    if(cur<userLvl){dashboardLevel=cur+1;render();}
    return;
   }
-  if(action==='finish'||action==='exit-session'){if(action==='exit-session'&&!leaveSession())return;teardownStudySession();teardownContextPractice();session=null;go('dashboard');}
+  if(action==='finish'||action==='exit-session'){if(action==='exit-session'&&!leaveSession())return;teardownAllSessions();go('dashboard');}
  });
  if($('#dashboard-level-select'))$('#dashboard-level-select').onchange=e=>{
   const val=Number(e.target.value);
@@ -1051,7 +1060,7 @@ function setBusy(value,message='Saving your progress…'){
  if(value){const el=document.createElement('div');el.className='busy-cover';el.setAttribute('role','status');el.innerHTML=`<span>${esc(message)}</span>`;document.body.appendChild(el);}
 }
 async function retryCloud(){if(sync.state.errorCode==='AUTH_REQUIRED'||!cloud.getSession()){openAccount();return;}await sync.retry();render();}
-async function reloadCloud(){if(sync.state.pending&&!window.confirm('Load the latest cloud copy and discard this device’s unsynced changes? Export a backup first if you want to keep both.'))return;teardownStudySession();contextPractice.reset();session=null;await sync.reload();}
+async function reloadCloud(){if(sync.state.pending&&!window.confirm('Load the latest cloud copy and discard this device’s unsynced changes? Export a backup first if you want to keep both.'))return;resetAllSessions();await sync.reload();}
 const connectCloud=()=>sync.connect();
 async function uploadGuest(){if(busy||!sync.state.profile||Object.keys(sync.state.profile.progress).length)return;const p={...structuredClone(guestProfile()),id:cloud.getSession().user.id};if(await updateProfile(p)){render();toast('Your guest progress is now saved to your account.');}}
 function openAccount(mode='signin'){
@@ -1065,7 +1074,7 @@ function openAccount(mode='signin'){
  if(auth&&mode!=='new-password'&&mode!=='recovery'){
   modal.innerHTML=`<button class="modal-close" data-close aria-label="Close account">${icon('close')}</button><span class="eyebrow">YOUR OWN STUDY SPACE</span><h2 id="modal-title">${esc(profile().name)}</h2><p>${esc(auth.user.email)}</p><div class="auth-note">${sync.state.error?esc(sync.state.error):'Your completed lessons and reviews are saved to this account. Sign in with the same email on another device to continue.'}</div><button class="button secondary full-width" id="refresh-cloud">Refresh from cloud</button><button class="button secondary full-width" id="cloud-export">Export progress backup</button><button class="button secondary full-width" id="change-password">${icon('lock')} Change password</button><button class="button primary full-width" id="signout">Sign out on this device</button><p id="auth-error" class="auth-error" role="alert"></p>`;
   modal.showModal();$('[data-close]',modal).onclick=()=>modal.close();$('#cloud-export').onclick=exportProgress;$('#change-password').onclick=()=>openAccount('new-password');$('#refresh-cloud').onclick=async()=>{if(!leaveSession())return;modal.close();await reloadCloud();};
-  $('#signout').onclick=async()=>{if(!leaveSession())return;if(sync.state.pending){$('#auth-error').textContent='Sync or export your pending progress before signing out.';return;}$('#signout').disabled=true;try{const cleanup=PUSH_PUBLIC_KEY?await reviewNotifications.cleanupForSignOut():{ok:true};await cloud.signOut();sync.reset(null);teardownStudySession();contextPractice.reset();session=null;modal.close();render();toast('Signed out. Your cloud progress is safe.'+(cleanup.ok?'':' '+cleanup.message));}catch(error){$('#auth-error').textContent=error.message;$('#signout').disabled=false;}};return;
+  $('#signout').onclick=async()=>{if(!leaveSession())return;if(sync.state.pending){$('#auth-error').textContent='Sync or export your pending progress before signing out.';return;}$('#signout').disabled=true;try{const cleanup=PUSH_PUBLIC_KEY?await reviewNotifications.cleanupForSignOut():{ok:true};await cloud.signOut();sync.reset(null);resetAllSessions();modal.close();render();toast('Signed out. Your cloud progress is safe.'+(cleanup.ok?'':' '+cleanup.message));}catch(error){$('#auth-error').textContent=error.message;$('#signout').disabled=false;}};return;
  }
  // 'new-password' = signed-in change (current password required, no email). 'recovery' = arriving from a
  // Supabase recovery link (no current password known). 'reset' sends a reset email; its UI is hidden while
@@ -1095,7 +1104,7 @@ function openAccount(mode='signin'){
    }
    if(signup){const result=await cloud.signUp(email,password,redirect);if(result.requiresEmailConfirmation){$('#auth-error').textContent='Check your email for a confirmation link, then return to sign in. If email delivery is not configured, ask the app owner to create your family account.';$('#auth-password').value='';submit.disabled=false;return;}}
    else await cloud.signIn(email,password);
-   teardownStudySession();contextPractice.reset();session=null;modal.close();await connectCloud();if(!sync.state.error)toast('You’re signed in. Your progress is connected.');
+   resetAllSessions();modal.close();await connectCloud();if(!sync.state.error)toast('You’re signed in. Your progress is connected.');
   }catch(error){$('#auth-error').textContent=error.message;submit.disabled=false;if(change)toast(error.message);}
  };
 }
@@ -1104,8 +1113,8 @@ async function loadImages(paths){
 }
 $('#modal').addEventListener('click',e=>{if(e.target===$('#modal')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();}});
 window.addEventListener('storage',async e=>{
- if(e.key===AUTH_STORAGE_KEY){const userId=cloud.getSession()?.user.id;if(userId!==sync.state.profile?.id){teardownStudySession();contextPractice.reset();session=null;sync.reset(userId||null);$('#modal').close();if(userId)await connectCloud();else render();}}
- if(e.key===KEY && !cloud.getSession()){state=readState();teardownStudySession();contextPractice.reset();session=null;$('#modal').close();render();toast('Latest guest progress loaded from another tab.');}
+ if(e.key===AUTH_STORAGE_KEY){const userId=cloud.getSession()?.user.id;if(userId!==sync.state.profile?.id){resetAllSessions();sync.reset(userId||null);$('#modal').close();if(userId)await connectCloud();else render();}}
+ if(e.key===KEY && !cloud.getSession()){state=readState();resetAllSessions();$('#modal').close();render();toast('Latest guest progress loaded from another tab.');}
 });
 window.addEventListener('focus',()=>{if(state&&cloud.getSession()&&!activeStudyView()&&!activeContextView()&&!busy&&!sync.state.error)connectCloud();});
 window.addEventListener('beforeunload',e=>{const sv=activeStudyView();const cv=activeContextView();if((sv&&sv.phase!=='done')||(cv&&cv.phase!=='done')){e.preventDefault();e.returnValue='';}});
