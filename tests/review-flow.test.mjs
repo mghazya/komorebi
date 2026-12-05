@@ -2,31 +2,59 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {buildQuizQueue,feedbackSummary,hintBanners,toggleReviewWrapUp} from '../quiz.mjs';
-import {scorePlacement, checkAnswer, subjectKindLabel, meaningPrompt, meaningSubtext, answerInputLabel, readingPrompt, readingSubtext, readingTypeLabel} from '../engine.mjs';
+import {feedbackSummary,hintBanners} from '../quiz.mjs';
+import {checkAnswer, subjectKindLabel, meaningPrompt, meaningSubtext, answerInputLabel, readingPrompt, readingSubtext, readingTypeLabel, subjectInfo, newProfile} from '../engine.mjs';
+import {renderBuildingBlocks, renderSubjectInfoDrawer} from '../subject-view.mjs';
+import {createStudySession} from '../study-session.mjs';
+import {renderStudySessionMarkup} from './render-study-session-helper.mjs';
 const app=fs.readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
-function fn(name){const start=app.indexOf(`function ${name}(`);assert.ok(start>=0);const tail=app.slice(start);const end=name==='renderSession'?tail.search(/\n(async\s+)?function submitAnswer/):tail.indexOf('\nfunction ',1);return end<0?tail:tail.slice(0,end);}
+function fn(name){const start=app.indexOf(`function ${name}(`);assert.ok(start>=0);const tail=app.slice(start);const end=tail.indexOf('\nfunction ',1);return end<0?tail:tail.slice(0,end);}
 import {KANJI_READINGS} from '../kanji-readings.mjs';
 const item={id:'kanji:test',type:'kanji',character:'去',meaning:'Past',meanings:['Past'],readings:['きょ','こ'],otherReadings:['さ'],meaningMnemonic:'meaning-story',readingMnemonic:'reading-story',sentences:[{japanese:'context-secret',english:'context-translation'}]};
-function renderer(kind,remaining,feedback={correct:true,answer:'answer'}){
- const session={phase:'quiz',mode:'placement',selected:[item],finished:[],queue:[{id:item.id,kind},...remaining],totalQuestions:2,infoOpen:true,feedback};
- const c=vm.createContext({session,getItem:()=>item,subjectKindLabel,meaningPrompt,meaningSubtext,answerInputLabel,readingPrompt,readingSubtext,readingTypeLabel,feedbackSummary,hintBanners,esc:String,readingsOf:i=>i.readings,icon:()=>'',glyph:i=>i.character,charLenClass:i=>'char-len-1',KANJI_READINGS,renderKanjiReadings:(it)=>{
-  const d=KANJI_READINGS[it.character];
-  return `<div class="kanji-readings-grid"><div class="reading-column is-primary"><span class="reading-column-title">On’yomi</span><p class="reading-column-items">${d.onyomi.join(', ')}</p></div><div class="reading-column"><span class="reading-column-title">Kun’yomi</span><p class="reading-column-items">${d.kunyomi.join(', ')}</p></div><div class="reading-column"><span class="reading-column-title">Nanori</span><p class="reading-column-items is-none">None</p></div></div>`;
- }});
- vm.runInContext(fn('renderSession'),c);
- return {c,html:()=>vm.runInContext('renderSession()',c)};
+function renderer(kind,remaining,feedback={correct:true,answer:'answer'},{subject=item,infoOpen=true}={}){
+ const isRetry=Boolean(feedback?.retry);
+ const hasRemaining=remaining.some(q=>q.id===subject.id);
+ const revealable={
+  meaning:Boolean(feedback&&!isRetry&&(kind==='meaning'||!hasRemaining)),
+  reading:Boolean(feedback&&!isRetry&&(kind==='reading'||!hasRemaining)),
+ };
+ const studyView={
+  phase:'quiz',mode:'placement',item:subject,kind,position:0,
+  progress:{selectedCount:1,finishedCount:0},
+  subjectKindLabel:subjectKindLabel(subject,kind),
+  prompt:kind==='meaning'?meaningPrompt(subject):readingPrompt(subject),
+  subtext:kind==='meaning'?meaningSubtext(subject):readingSubtext(subject),
+  inputLabel:answerInputLabel(subject,kind),
+  inputLang:kind==='reading'?'ja':'en',
+  placeholder:kind==='meaning'?'Your answer…':'かな or romaji…',
+  feedback:feedback?{...feedback,summary:feedbackSummary(subject,kind,feedback,remaining)}:null,
+  infoOpen,
+  canShowInfo:Boolean(feedback&&!isRetry),
+  hints:feedback?hintBanners(subject,kind,feedback):[],
+  revealable,
+  subjectInfo:feedback&&!isRetry?subjectInfo(subject,{revealMeaning:revealable.meaning,revealReading:revealable.reading}):null,
+  wrapUp:{available:false,active:false},
+  milestone:null,
+ };
+ const html = () => renderStudySessionMarkup(studyView);
+ return {html};
 }
 for(const kind of ['meaning','reading'])for(const correct of [true,false]){
  test(`Item info is available after answering: ${kind}, correct=${correct}`,()=>{
   const other=kind==='meaning'?'reading':'meaning';
   const {html}=renderer(kind,[{id:item.id,kind:other}],{correct,answer:'answer'});
-  assert.match(html(),/Item Info/);
-  assert.match(html(),/meaning-story/);
-  assert.match(html(),/reading-story/);
-  assert.match(html(),/On’yomi/);
-  assert.match(html(),/Kun’yomi/);
-  assert.match(html(),/Nanori/);
+  const out=html();
+  assert.match(out,/Item Info/);
+  if(kind==='meaning'){
+   assert.match(out,/meaning-story/);
+   assert.doesNotMatch(out,/reading-story/);
+  }else{
+   assert.match(out,/reading-story/);
+   assert.match(out,/On’yomi/);
+   assert.match(out,/Kun’yomi/);
+   assert.match(out,/Nanori/);
+   assert.doesNotMatch(out,/meaning-story/);
+  }
  });
 }
 test('Full item info remains available after all queue parts tested',()=>{
@@ -36,13 +64,11 @@ test('Retry does not expose item info',()=>{
  const {html}=renderer('reading',[],{retry:true,answer:'other'});assert.doesNotMatch(html(),/Item Info|reading-story/);
 });
 test('Hint banner rendered as interactive button with toggle-info action',()=>{
- const multiItem = { ...item, meanings: ['Past', 'Previous'] };
- const session={phase:'quiz',mode:'placement',selected:[multiItem],finished:[],queue:[{id:multiItem.id,kind:'meaning'}],totalQuestions:1,infoOpen:false,feedback:{correct:true,answer:'Past'}};
- const c=vm.createContext({session,getItem:()=>multiItem,subjectKindLabel,meaningPrompt,meaningSubtext,answerInputLabel,readingPrompt,readingSubtext,readingTypeLabel,feedbackSummary,hintBanners,esc:String,readingsOf:i=>i.readings,icon:()=>'',glyph:i=>i.character,charLenClass:i=>'char-len-1',KANJI_READINGS,renderKanjiReadings:()=>''});
- vm.runInContext(fn('renderSession'),c);
- const html = vm.runInContext('renderSession()',c);
- assert.match(html, /class="hint-banner"[^>]*data-action="toggle-info"/);
- assert.match(html, /Did you know this item has multiple possible meanings\?/);
+ const multiSubject = { ...item, meanings: ['Past', 'Previous'] };
+ const { html } = renderer('meaning', [], { correct: true, answer: 'Past' }, { subject: multiSubject, infoOpen: false });
+ const out = html();
+ assert.match(out, /class="hint-banner"[^>]*data-action="toggle-info"/);
+ assert.match(out, /Did you know this item has multiple possible meanings\?/);
 });
 test('Kanji readings dataset accurately maps On’yomi, Kun’yomi, and Nanori for sample kanji',()=>{
  assert.deepEqual(KANJI_READINGS['去'], { onyomi: ['きょ', 'こ'], kunyomi: ['さ'], nanori: [], primaryType: 'onyomi' });
@@ -58,21 +84,57 @@ test('Kanji readings dataset accurately maps On’yomi, Kun’yomi, and Nanori f
  assert.deepEqual(KANJI_READINGS['椎'], { onyomi: ['つい'], kunyomi: ['しい'], nanori: [], primaryType: 'onyomi' });
 });
 test('Wrap up preserves all unstarted subjects and can be cancelled repeatedly',()=>{
- const selected=Array.from({length:25},(_,n)=>({id:String(n)}));
- const s={mode:'review',phase:'quiz',selected:[...selected],unstarted:selected.slice(10),queue:[{id:'0',kind:'meaning'}],finished:[],wrappingUp:false};
+ const subjects=Array.from({length:25},(_,n)=>({id:`radical:${n}`,type:'radical',level:1,character:'一',meaning:`Item ${n}`,meanings:[`Item ${n}`]}));
+ const subjectsById=new Map(subjects.map(s=>[s.id,s]));
+ let profile=newProfile('Test');
+ for(const s of subjects) profile.progress[s.id]={stage:1,availableAt:0,mistakes:0};
+ const studySession=createStudySession({
+  getItems:()=>subjects,
+  getItem:id=>subjectsById.get(id)||null,
+  getProfile:()=>profile,
+  saveProfile:next=>{profile=next;return true;},
+  getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
+  now:()=>1000,
+ });
+ assert.equal(studySession.start({mode:'review'}).ok,true);
+ const initialSubjectId=studySession.view().item.id;
  for(let n=0;n<3;n++){
-  toggleReviewWrapUp(s);assert.equal(s.selected.length,10);assert.equal(s.unstarted.length,0);assert.equal(s.wrappingUp,true);
-  toggleReviewWrapUp(s);assert.deepEqual(s.selected,selected);assert.deepEqual(s.unstarted,selected.slice(10));
+  assert.equal(studySession.toggleWrapUp().ok,true);
+  assert.equal(studySession.view().wrapUp.active,true);
+  assert.equal(studySession.view().wrapUp.pausedCount,15);
+  assert.equal(studySession.view().progress.selectedCount,10);
+  assert.equal(studySession.toggleWrapUp().ok,true);
+  assert.equal(studySession.view().wrapUp.active,false);
+  assert.equal(studySession.view().wrapUp.pausedCount,0);
+  assert.equal(studySession.view().progress.selectedCount,25);
  }
- assert.deepEqual(s.queue,[{id:'0',kind:'meaning'}]);assert.deepEqual(s.finished,[]);
+ assert.equal(studySession.view().item.id,initialSubjectId);
+ assert.equal(studySession.view().progress.finishedCount,0);
 });
-test('Milestone dismissal preserves the input node, draft and focus without rendering',()=>{
- const input={value:'partially typed',focused:true};let removed=0,cleared=0;
- const session={levelUpEvent:{},levelUpTimer:7};
- const c=vm.createContext({session,clearTimeout:()=>cleared++,$:selector=>selector==='.levelup-tooltip'?{remove:()=>removed++}:input,render:()=>assert.fail('must not redraw')});
- vm.runInContext(fn('dismissLevelUp'),c);vm.runInContext('dismissLevelUp()',c);
- assert.equal(removed,1);assert.equal(cleared,1);assert.equal(input.value,'partially typed');assert.equal(input.focused,true);
- assert.match(app,/if \(session === s && session.levelUpEvent\) dismissLevelUp\(\)/);
+test('Milestone dismissal clears milestone silently without firing onChange',async()=>{
+ const rad={id:'radical:test',type:'radical',level:1,character:'一',meaning:'Ground',meanings:['Ground']};
+ let profile=newProfile('Test');
+ profile.progress[rad.id]={stage:4,availableAt:0,mistakes:0};
+ let changes=0;
+ const studySession=createStudySession({
+  getItems:()=>[rad],
+  getItem:id=>(id===rad.id?rad:null),
+  getProfile:()=>profile,
+  saveProfile:next=>{profile=next;return true;},
+  getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
+  onChange:()=>{changes++;},
+  now:()=>1000,
+ });
+ assert.equal(studySession.start({mode:'review'}).ok,true);
+ const res=await studySession.submitAnswer({answer:'Ground'});
+ assert.equal(res.ok,true);
+ assert.equal(studySession.view().milestone?.stageAfter,5);
+ const changesBefore=changes;
+ studySession.dismissMilestone();
+ assert.equal(studySession.view().milestone,null);
+ assert.equal(changes,changesBefore);
+ assert.equal(studySession.view().phase,'quiz');
+ assert.equal(studySession.view().feedback?.correct,true);
 });
 test('Wrap-up redraw preserves the current input and cursor',()=>{
  let input={value:'にほn',selectionStart:3,selectionEnd:3,disabled:false};let focused=false;
@@ -80,15 +142,57 @@ test('Wrap-up redraw preserves the current input and cursor',()=>{
  vm.runInContext(fn('renderPreservingAnswer'),c);vm.runInContext('renderPreservingAnswer()',c);
  assert.equal(input.value,'にほn');assert.equal(input.selectionStart,3);assert.ok(focused);
 });
-test('Random queues retain all parts and placement never grants an incomplete subject',()=>{
- const items=Array.from({length:15},(_,n)=>({...item,id:String(n)}));
- const expected=items.flatMap(i=>['meaning','reading'].map(kind=>`${i.id}:${kind}`)).sort();
- for(let run=0;run<100;run++){
-  const queue=buildQuizQueue(items);assert.deepEqual(queue.map(q=>`${q.id}:${q.kind}`).sort(),expected);
-  for(let count=1;count<queue.length;count++){
-   const answers=queue.slice(0,count).map(q=>({...q,correct:true}));
-   const score=scorePlacement(answers,{expected:queue});
-   for(const id of score.grantIds)assert.ok(['meaning','reading'].every(kind=>answers.some(q=>q.id===id&&q.kind===kind)));
+test('Random queues retain all parts and placement never grants an incomplete subject',async()=>{
+ const subjects=Array.from({length:15},(_,n)=>({...item,id:`kanji:${n}`,level:1,dependencies:[]}));
+ const subjectsById=new Map(subjects.map(s=>[s.id,s]));
+ const expected=subjects.flatMap(s=>['meaning','reading'].map(kind=>`${s.id}:${kind}`)).sort();
+
+ // Free Practice builds a full shuffled queue retaining every meaning + reading part.
+ for(let run=0;run<10;run++){
+  const practice=createStudySession({
+   getItems:()=>subjects,
+   getItem:id=>subjectsById.get(id)||null,
+   getProfile:()=>newProfile('Test'),
+   saveProfile:()=>true,
+   getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
+  });
+  assert.equal(practice.start({mode:'practice',items:subjects,limit:15}).ok,true);
+  const seen=[];
+  while(practice.view().phase==='quiz'){
+   const v=practice.view();
+   seen.push(`${v.item.id}:${v.kind}`);
+   const ans=v.kind==='meaning'?v.item.meaning:v.item.readings[0];
+   await practice.submitAnswer({answer:ans});
+   await practice.continueAnswer();
+  }
+  assert.deepEqual(seen.sort(),expected);
+ }
+
+ // Placement early 8-streak finish never grants Guru I to a subject with an unanswered part.
+ for(let run=0;run<10;run++){
+  let profile=newProfile('Test');
+  const placement=createStudySession({
+   getItems:()=>subjects,
+   getItem:id=>subjectsById.get(id)||null,
+   getProfile:()=>profile,
+   saveProfile:next=>{profile=next;return true;},
+   getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
+   now:()=>1000,
+  });
+  assert.equal(placement.start({mode:'placement'}).ok,true);
+  const answeredBySubject=new Map();
+  while(placement.view().phase==='quiz'){
+   const v=placement.view();
+   if(!answeredBySubject.has(v.item.id)) answeredBySubject.set(v.item.id,new Set());
+   answeredBySubject.get(v.item.id).add(v.kind);
+   const ans=v.kind==='meaning'?v.item.meaning:v.item.readings[0];
+   await placement.submitAnswer({answer:ans});
+   await placement.continueAnswer();
+  }
+  assert.equal(placement.view().phase,'done');
+  for(const id of placement.view().completion.placementGranted){
+   const parts=answeredBySubject.get(id);
+   assert.ok(parts?.has('meaning')&&parts?.has('reading'),`${id} must not be granted without both meaning and reading`);
   }
  }
 });
@@ -155,55 +259,58 @@ test('Kanji alternative reading retry returns specific on’yomi/kun’yomi/nano
  assert.equal(resOneNanori.message, 'We’re looking for the on’yomi reading. No mistake counted.');
 });
 
-test('Review session persistence saves and resumes queue preserving partially completed items', () => {
+test('Review session persistence saves and resumes queue preserving partially completed items', async () => {
  const store = new Map();
  const mockLocalStorage = {
-  getItem: (k) => store.get(k) || null,
+  getItem: (k) => (store.has(k) ? store.get(k) : null),
   setItem: (k, v) => store.set(k, String(v)),
   removeItem: (k) => store.delete(k),
  };
- const item1 = { id: 'kanji:1', type: 'kanji', character: '一' };
- const item2 = { id: 'kanji:2', type: 'kanji', character: '二' };
- const mockItemsById = new Map([['kanji:1', item1], ['kanji:2', item2]]);
+ const subject1 = { id: 'kanji:1', type: 'kanji', level: 1, character: '一', meaning: 'One', meanings: ['One'], readings: ['いち'] };
+ const subject2 = { id: 'kanji:2', type: 'kanji', level: 1, character: '二', meaning: 'Two', meanings: ['Two'], readings: ['に'] };
+ const subjects = [subject1, subject2];
+ const subjectsById = new Map(subjects.map((subject) => [subject.id, subject]));
+ let profile = newProfile('Learner');
+ profile.id = 'user-123';
+ profile.progress[subject1.id] = { stage: 1, availableAt: 0, mistakes: 0 };
+ profile.progress[subject2.id] = { stage: 1, availableAt: 0, mistakes: 0 };
 
- const c = vm.createContext({
-  localStorage: mockLocalStorage,
-  profile: () => ({ id: 'user-123' }),
-  getItem: (id) => mockItemsById.get(id),
+ const makeSession = () => createStudySession({
+  getItems: () => subjects,
+  getItem: (id) => subjectsById.get(id) || null,
+  getProfile: () => profile,
+  saveProfile: (next) => { profile = next; return true; },
+  getLevelOptions: () => ({ levels: [1], loadedLevels: [1] }),
+  reviewStore: mockLocalStorage,
+  now: () => 1000,
  });
 
- const helpersCode = `
-  const SESSION_KEY = (profileId) => 'komorebi.review-session.' + profileId;
-  ${app.slice(app.indexOf('function saveReviewSession('), app.indexOf('function showRetryTooltip('))}
- `;
- vm.runInContext(helpersCode, c);
+ const first = makeSession();
+ assert.equal(first.start({ mode: 'review' }).ok, true);
+ const firstSubject = first.view().item;
+ const firstKind = first.view().kind;
+ const firstAnswer = firstKind === 'meaning' ? firstSubject.meaning : firstSubject.readings[0];
+ await first.submitAnswer({ answer: firstAnswer });
+ await first.continueAnswer();
+ first.leave({ force: true });
 
- // Simulate session with item1 (meaning answered, reading pending) and item2 (both pending)
- const activeSession = {
-  mode: 'review',
-  phase: 'quiz',
-  selected: [item1, item2],
-  unstarted: [],
-  activeIds: ['kanji:1', 'kanji:2'],
-  queue: [{ id: 'kanji:1', kind: 'reading' }, { id: 'kanji:2', kind: 'meaning' }, { id: 'kanji:2', kind: 'reading' }],
-  mistakes: { 'kanji:1': 0 },
-  finished: [],
-  answers: 1,
-  correct: 1,
-  startedAt: 1000,
-  wrappingUp: false,
- };
-
- c.activeSession = activeSession;
- vm.runInContext('saveReviewSession(activeSession)', c);
- const restored = vm.runInContext('loadReviewSession("user-123")', c);
-
- assert.ok(restored);
- assert.equal(restored.queue.length, 3);
- assert.equal(restored.queue[0].id, 'kanji:1');
- assert.equal(restored.queue[0].kind, 'reading');
- // Notice: meaning for kanji:1 is NOT in the queue because it was already completed before exit!
- assert.ok(!restored.queue.some(q => q.id === 'kanji:1' && q.kind === 'meaning'));
+ const second = makeSession();
+ const resumed = second.start({ mode: 'review' });
+ assert.equal(resumed.ok, true);
+ assert.equal(second.view().progress.remaining, 3);
+ assert.equal(second.view().progress.answers, 1);
+ assert.equal(second.view().progress.correct, 1);
+ assert.equal(second.view().progress.finishedCount, 0);
+ // Answering the remaining 3 prompts finishes the session without re-asking the completed part.
+ for (let step = 0; step < 3; step++) {
+  const view = second.view();
+  assert.ok(!(view.item.id === firstSubject.id && view.kind === firstKind), 'already-completed part must not be re-asked');
+  const ans = view.kind === 'meaning' ? view.item.meaning : view.item.readings[0];
+  await second.submitAnswer({ answer: ans });
+  await second.continueAnswer();
+ }
+ assert.equal(second.view().phase, 'done');
+ assert.equal(second.view().completion.finishedCount, 2);
 });
 
 test('Building blocks render clickable chips with data-action view-subject', () => {
@@ -220,16 +327,11 @@ test('Building blocks render clickable chips with data-action view-subject', () 
   ],
  };
  const mockMap = new Map([['radical:ground', comp1], ['radical:toe', comp2]]);
- const c = vm.createContext({
-  getItem: (id) => mockMap.get(id),
+ const html = renderBuildingBlocks(kanjiWithComps.components, {
+  resolveSubject: (id) => mockMap.get(id),
   glyph: (i) => i.character,
   esc: String,
  });
-
- const renderCompCode = app.slice(app.indexOf('function renderComponents('), app.indexOf('function subjectDetails('));
- vm.runInContext(renderCompCode, c);
- c.kanjiWithComps = kanjiWithComps;
- const html = vm.runInContext('renderComponents(kanjiWithComps)', c);
 
  assert.match(html, /class="component-chip radical"/);
  assert.match(html, /data-action="view-subject"/);
@@ -264,7 +366,101 @@ test('hintBanners only suggests other readings if multiple readings exist for th
  const vocabJapan = { id: 'vocabulary:日本', type: 'vocabulary', character: '日本', readings: ['にほん', 'にっぽん'] };
  const bannersVocab = hintBanners(vocabJapan, 'reading', { correct: true });
  assert.deepEqual(bannersVocab, ['This vocabulary has other readings you may encounter.']);
+
+ // Single nanori kanji (叔: nanori お)
+ const kanjiUncle = { id: 'kanji:叔', type: 'kanji', character: '叔', readings: ['お'] };
+ assert.deepEqual(hintBanners(kanjiUncle, 'reading', { correct: true }), []);
+
+ // Multi nanori kanji (瑛: nanori あき, あきら)
+ const kanjiCrystal = { id: 'kanji:瑛', type: 'kanji', character: '瑛', readings: [{ reading: 'あき' }] };
+ assert.deepEqual(
+  hintBanners(kanjiCrystal, 'reading', { correct: true }),
+  ['This kanji has other nanori readings you may encounter.']
+ );
+
+ // Near-miss Levenshtein check preserves 3-letter word detection
+ const shortWord = { id: 'kanji:車', type: 'kanji', character: '車', meaning: 'Car', meanings: ['Car'] };
+ assert.deepEqual(
+  hintBanners(shortWord, 'meaning', { correct: false, answer: 'cat' }),
+  ['Almost! Did you mean “car”?', 'Need help? View the correct meaning and mnemonic.']
+ );
 });
+
+test('Study Session view() -> renderSubjectInfoDrawer enforces revealability end-to-end', async () => {
+ const radical = { id: 'radical:earth', type: 'radical', level: 1, character: '土', meaning: 'Dirt', meanings: ['Dirt'] };
+ const kanji = {
+  id: 'kanji:去',
+  type: 'kanji',
+  level: 1,
+  character: '去',
+  meaning: 'Past',
+  meanings: ['Past'],
+  readings: ['きょ', 'こ'],
+  meaningMnemonic: 'meaning-story',
+  readingMnemonic: 'reading-story',
+  components: [{ id: 'radical:earth', name: 'Dirt', character: '土' }],
+  sentences: [{ japanese: 'context-secret', english: 'context-translation' }],
+  sourceUrl: 'https://www.wanikani.com/kanji/去',
+ };
+ const subjects = [radical, kanji];
+ const byId = new Map(subjects.map((s) => [s.id, s]));
+ let profile = newProfile('Test');
+ const session = createStudySession({
+  getItems: () => subjects,
+  getItem: (id) => byId.get(id) || null,
+  getProfile: () => profile,
+  saveProfile: (next) => { profile = next; return true; },
+  getLevelOptions: () => ({ levels: [1], loadedLevels: [1] }),
+  random: () => 0,
+ });
+ const drawerOpts = {
+  resolveSubject: (id) => byId.get(id) || null,
+  glyph: (s) => s.character,
+  esc: String,
+  safeHref: (u) => u,
+ };
+
+ session.start({ mode: 'practice', pool: [kanji] });
+ assert.equal(renderSubjectInfoDrawer(session.view(), drawerOpts), '');
+
+ const firstKind = session.view().kind;
+ if (firstKind === 'reading') {
+  await session.submitAnswer({ answer: 'さ' }); // kun'yomi alternative -> Retry
+  assert.equal(session.view().feedback?.retry, true);
+  assert.equal(renderSubjectInfoDrawer(session.view(), drawerOpts), '');
+  await session.submitAnswer({ answer: 'きょ' });
+ } else {
+  await session.submitAnswer({ answer: 'Past' });
+ }
+
+ session.toggleInfo();
+ const partialHtml = renderSubjectInfoDrawer(session.view(), drawerOpts);
+ assert.match(partialHtml, /Hide Item Info/);
+ assert.doesNotMatch(partialHtml, /context-secret/);
+ if (firstKind === 'meaning') {
+  assert.match(partialHtml, /meaning-story/);
+  assert.doesNotMatch(partialHtml, /reading-story/);
+ } else {
+  assert.match(partialHtml, /reading-story/);
+  assert.match(partialHtml, /On’yomi/);
+  assert.doesNotMatch(partialHtml, /meaning-story/);
+ }
+
+ await session.continueAnswer();
+ if (session.view().kind === 'reading') {
+  await session.submitAnswer({ answer: 'きょ' });
+ } else {
+  await session.submitAnswer({ answer: 'Past' });
+ }
+ session.toggleInfo();
+ const fullHtml = renderSubjectInfoDrawer(session.view(), drawerOpts);
+ assert.match(fullHtml, /meaning-story/);
+ assert.match(fullHtml, /reading-story/);
+ assert.match(fullHtml, /On’yomi/);
+ assert.match(fullHtml, /context-secret/);
+ assert.match(fullHtml, /data-item="radical:earth"/);
+});
+
 
 
 

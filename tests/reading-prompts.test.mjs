@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {checkAnswer,subjectKindLabel,meaningPrompt,meaningSubtext,answerInputLabel,readingPrompt,readingSubtext,readingTypeLabel,toHiragana} from '../engine.mjs';
+import {checkAnswer,subjectKindLabel,meaningPrompt,meaningSubtext,answerInputLabel,readingPrompt,readingSubtext,readingTypeLabel,readingsOf,classifyKanjiReadings,subjectInfo,newProfile} from '../engine.mjs';
 import {KANJI_READINGS} from '../kanji-readings.mjs';
-import {feedbackSummary,hintBanners} from '../quiz.mjs';
+import {createStudySession} from '../study-session.mjs';
+import {renderStudySessionMarkup} from './render-study-session-helper.mjs';
 const subjects=Array.from({length:60},(_,n)=>JSON.parse(fs.readFileSync(new URL(`../data/level-${n+1}.json`,import.meta.url)))).flat();
 const kanji=c=>subjects.find(i=>i.type==='kanji'&&i.character===c);
 const radical=id=>subjects.find(i=>i.id===id);
@@ -41,23 +42,25 @@ test('Meaning prompts, visible labels, and accessible input labels distinguish r
  assert.match(answerInputLabel(vTen, 'reading'), /Vocabulary · Reading.*How do you read this word\?/);
 
  // Render the three Level 1 十 cards before answering and verify visible labels and no early answer leak
- const app=fs.readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
- const start=app.indexOf('function renderSession(');
- const tail=app.slice(start);
- const renderCode=tail.slice(0,tail.search(/\n(async\s+)?function submitAnswer/));
- for (const [it, expectedKind, expectedPrompt, forbiddenAnswer] of [
+ for (const [subject, expectedKind, expectedPrompt, forbiddenAnswer] of [
   [rTen, 'Radical · Meaning', 'What is this radical’s name?', 'Cross'],
   [kTen, 'Kanji · Meaning', 'What does this kanji mean?', 'Ten'],
   [vTen, 'Vocabulary · Meaning', 'What does this word mean?', 'Ten'],
  ]) {
-  const session={phase:'quiz',mode:'practice',selected:[it],finished:[],queue:[{id:it.id,kind:'meaning'}],totalQuestions:1,infoOpen:false,feedback:null};
-  const c=vm.createContext({session,getItem:()=>it,subjectKindLabel,meaningPrompt,meaningSubtext,answerInputLabel,readingPrompt,readingSubtext,readingTypeLabel,feedbackSummary,hintBanners,esc:String,readingsOf:i=>i.readings,icon:()=>'',glyph:i=>i.character,charLenClass:()=>'char-len-1',KANJI_READINGS,renderKanjiReadings:()=>''});
-  vm.runInContext(renderCode,c);
-  const html=vm.runInContext('renderSession()',c);
+  const studyView={
+   phase:'quiz',mode:'practice',item:subject,kind:'meaning',position:0,
+   progress:{selectedCount:1,finishedCount:0},
+   subjectKindLabel:subjectKindLabel(subject,'meaning'),
+   prompt:meaningPrompt(subject),subtext:meaningSubtext(subject),
+   inputLabel:answerInputLabel(subject,'meaning'),inputLang:'en',placeholder:'Your answer…',
+   feedback:null,infoOpen:false,canShowInfo:false,hints:[],
+   revealable:{meaning:false,reading:false},wrapUp:{available:false,active:false},milestone:null,
+  };
+  const html=renderStudySessionMarkup(studyView);
   assert.match(html, new RegExp(`<span class="subject-kind">${expectedKind}</span>`));
   assert.match(html, new RegExp(`<h1>${expectedPrompt.replace('?','\\?')}</h1>`));
   const textOnly = html.replace(/<[^>]+>/g, ' ');
-  assert.doesNotMatch(textOnly, new RegExp(`\\b${forbiddenAnswer}\\b`, 'i'), `${it.id} must not reveal ${forbiddenAnswer} before answering`);
+  assert.doesNotMatch(textOnly, new RegExp(`\\b${forbiddenAnswer}\\b`, 'i'), `${subject.id} must not reveal ${forbiddenAnswer} before answering`);
  }
 
  // Grader behavior unchanged for the three Level 1 十 cards
@@ -97,14 +100,210 @@ test('All taught course readings remain accepted and every mapped alternative pe
   }
  }
 });
-test('Actual submit handler leaves scores, placement answers and progress untouched on retry',async()=>{
- const app=fs.readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
- const code=app.slice(app.indexOf('async function submitAnswer('),app.indexOf('async function continueAnswer('));
+test('Study Session submitAnswer leaves scores, placement answers and progress untouched on retry',async()=>{
+ const subject={...kanji('一'),dependencies:[]};
  for(const mode of ['review','lesson','practice','placement']){
-  const item=kanji('一');const session={phase:'quiz',mode,queue:[{id:item.id,kind:'reading'}],answers:2,correct:1,mistakes:{},placementAnswers:[],finished:[]};
-  const input={value:'kazu'};
-  const c=vm.createContext({session,getItem:()=>item,$:()=>input,toHiragana,checkAnswer,render:()=>{},requestAnimationFrame:()=>{},updateProfile:()=>assert.fail('retry must not save progress')});
-  vm.runInContext(code,c);await vm.runInContext('submitAnswer()',c);
-  assert.equal(session.feedback.retry,true);assert.equal(session.answers,2);assert.equal(session.correct,1);assert.deepEqual(session.mistakes,{});assert.deepEqual(session.placementAnswers,[]);assert.equal(session.queue.length,1);
+  let saveCalls=0;
+  const profile=newProfile('Test');
+  if(mode==='review'){
+   profile.progress[subject.id]={stage:1,availableAt:0,mistakes:0};
+  }
+  const studySession=createStudySession({
+   getItems:()=>[subject],
+   getItem:id=>(id===subject.id?subject:null),
+   getProfile:()=>profile,
+   saveProfile:()=>{saveCalls++;return true;},
+   getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
+   now:()=>1000,
+  });
+  const startOut=studySession.start(mode==='practice'?{mode,items:[subject]}:{mode});
+  assert.equal(startOut.ok,true,mode);
+  if(mode==='lesson'){
+   assert.equal(studySession.stepLesson('next').ok,true);
+  }
+  if(studySession.view().kind==='meaning'){
+   await studySession.submitAnswer({answer:subject.meaning});
+   await studySession.continueAnswer();
+  }
+  assert.equal(studySession.view().kind,'reading',mode);
+  const before=studySession.view().progress;
+  const res=await studySession.submitAnswer({answer:'kazu'});
+  assert.equal(res.ok,true,mode);
+  assert.equal(res.retry,true,mode);
+  assert.equal(studySession.view().feedback?.retry,true,mode);
+  assert.equal(studySession.view().progress.answers,before.answers,mode);
+  assert.equal(studySession.view().progress.correct,before.correct,mode);
+  assert.equal(studySession.view().progress.completed,before.completed,mode);
+  assert.equal(studySession.view().progress.finishedCount,before.finishedCount,mode);
+  assert.equal(studySession.view().progress.remaining,before.remaining,mode);
+  assert.equal(studySession.view().kind,'reading',mode);
+  assert.equal(saveCalls,0,mode);
  }
+});
+
+test('readingsOf extracts plain strings and { reading, text } objects while filtering empty values', () => {
+ assert.deepEqual(readingsOf({ readings: ['やま', { reading: 'さん' }, { text: 'せん' }, '', { reading: '' }, null, undefined] }), ['やま', 'さん', 'せん']);
+ assert.deepEqual(readingsOf({}), []);
+ assert.deepEqual(readingsOf(null), []);
+});
+
+test('classifyKanjiReadings returns null for non-kanji and classifies real, nanori multi-reading, and unmapped kanji', () => {
+ assert.equal(classifyKanjiReadings(null), null);
+ assert.equal(classifyKanjiReadings(radical('radical:cross')), null);
+ assert.equal(classifyKanjiReadings(vocab('十')), null);
+
+ assert.deepEqual(classifyKanjiReadings(kanji('山')), {
+  onyomi: ['さん'],
+  kunyomi: ['やま'],
+  nanori: [],
+  hasDataset: true,
+  primaryType: 'onyomi',
+  taughtCategory: 'onyomi',
+  hasOtherInTaughtCategory: false,
+ });
+
+ assert.deepEqual(classifyKanjiReadings(kanji('去')), {
+  onyomi: ['きょ', 'こ'],
+  kunyomi: ['さ'],
+  nanori: [],
+  hasDataset: true,
+  primaryType: 'onyomi',
+  taughtCategory: 'onyomi',
+  hasOtherInTaughtCategory: true,
+ });
+
+ assert.deepEqual(classifyKanjiReadings(kanji('川')), {
+  onyomi: ['せん'],
+  kunyomi: ['かわ'],
+  nanori: [],
+  hasDataset: true,
+  primaryType: 'kunyomi',
+  taughtCategory: 'kunyomi',
+  hasOtherInTaughtCategory: false,
+ });
+
+ assert.deepEqual(classifyKanjiReadings({ ...kanji('上'), readings: ['うえ'] }), {
+  onyomi: ['じょう'],
+  kunyomi: ['うえ', 'あ', 'のぼ', 'うわ', 'かみ'],
+  nanori: [],
+  hasDataset: true,
+  primaryType: 'onyomi',
+  taughtCategory: 'kunyomi',
+  hasOtherInTaughtCategory: true,
+ });
+
+ assert.deepEqual(classifyKanjiReadings(kanji('叔')), {
+  onyomi: ['しゅく'],
+  kunyomi: [],
+  nanori: ['お'],
+  hasDataset: true,
+  primaryType: 'nanori',
+  taughtCategory: 'nanori',
+  hasOtherInTaughtCategory: false,
+ });
+
+ const nanoriMultiFixture = { id: 'kanji:瑛', type: 'kanji', character: '瑛', readings: [{ reading: 'あき' }] };
+ assert.deepEqual(classifyKanjiReadings(nanoriMultiFixture), {
+  onyomi: ['えい'],
+  kunyomi: [],
+  nanori: ['あき', 'あきら'],
+  hasDataset: true,
+  primaryType: 'onyomi',
+  taughtCategory: 'nanori',
+  hasOtherInTaughtCategory: true,
+ });
+
+ assert.deepEqual(classifyKanjiReadings({ type: 'kanji', character: '?', readings: ['あ'] }), {
+  onyomi: [],
+  kunyomi: [],
+  nanori: [],
+  hasDataset: false,
+  primaryType: null,
+  taughtCategory: null,
+  hasOtherInTaughtCategory: false,
+ });
+});
+
+test('subjectInfo projects full kanji details without HTML and omits otherReadings on kanji', () => {
+ const kanjiSubject = {
+  ...kanji('上'),
+  meaningMnemonic: '',
+  sentences: [{ japanese: '上にあります。', english: 'It is above.', extra: 'ignored' }],
+ };
+ const info = subjectInfo(kanjiSubject);
+ assert.deepEqual(info, {
+  id: 'kanji:上',
+  type: 'kanji',
+  level: 1,
+  meaning: 'Above',
+  readings: ['じょう'],
+  meaningSection: {
+   meanings: ['Above', 'Up', 'Over'],
+   mnemonic: 'Look closely at the character and connect its shape with its meaning.',
+  },
+  readingSection: {
+   isKanji: true,
+   kanjiReadings: classifyKanjiReadings(kanjiSubject),
+   readings: ['じょう'],
+   mnemonic: kanjiSubject.readingMnemonic,
+   otherReadings: [],
+  },
+  components: [
+   { id: 'radical:toe', name: 'Toe', character: 'ト', fallbackType: 'radical' },
+   { id: 'radical:ground', name: 'Ground', character: '一', fallbackType: 'radical' },
+  ],
+  sentences: [{ japanese: '上にあります。', english: 'It is above.' }],
+  sourceUrl: 'https://www.wanikani.com/kanji/%E4%B8%8A',
+ });
+});
+
+test('subjectInfo gates meaning/reading/sentences, handles unmapped kanji, non-kanji otherReadings, radicals, and building blocks', () => {
+ const vocabSubject = {
+  id: 'vocab:山',
+  type: 'vocabulary',
+  level: 1,
+  meaning: 'Mountain',
+  readings: [{ reading: 'やま' }],
+  otherReadings: ['さん'],
+  meaningMnemonic: 'It is a mountain.',
+  readingMnemonic: 'Yama is mountain.',
+  components: [{ id: 'kanji:山', name: 'Mountain', character: '山' }, { id: 'radical:missing' }],
+  sentences: [{ japanese: '山に登る。', english: 'Climb a mountain.' }],
+ };
+
+ const meaningOnly = subjectInfo(vocabSubject, { revealMeaning: true, revealReading: false });
+ assert.deepEqual(meaningOnly.meaningSection, { meanings: ['Mountain'], mnemonic: 'It is a mountain.' });
+ assert.equal(meaningOnly.readingSection, null);
+ assert.deepEqual(meaningOnly.sentences, []);
+ assert.equal(meaningOnly.sourceUrl, null);
+ assert.deepEqual(meaningOnly.components, [
+  { id: 'kanji:山', name: 'Mountain', character: '山', fallbackType: 'kanji' },
+  { id: 'radical:missing', name: '', character: '', fallbackType: 'radical' },
+ ]);
+
+ const readingOnly = subjectInfo(vocabSubject, { revealMeaning: false, revealReading: true });
+ assert.equal(readingOnly.meaningSection, null);
+ assert.deepEqual(readingOnly.readingSection, {
+  isKanji: false,
+  kanjiReadings: null,
+  readings: ['やま'],
+  mnemonic: 'Yama is mountain.',
+  otherReadings: ['さん'],
+ });
+ assert.deepEqual(readingOnly.sentences, []);
+
+ const unmappedKanji = subjectInfo({
+  id: 'kanji:?',
+  type: 'kanji',
+  level: 1,
+  meaning: 'Unknown',
+  readings: ['あ'],
+ });
+ assert.equal(unmappedKanji.readingSection.isKanji, true);
+ assert.equal(unmappedKanji.readingSection.kanjiReadings, null);
+ assert.deepEqual(unmappedKanji.readingSection.readings, ['あ']);
+
+ const radicalInfo = subjectInfo(radical('radical:cross'));
+ assert.equal(radicalInfo.readingSection, null);
+ assert.ok(radicalInfo.meaningSection);
 });

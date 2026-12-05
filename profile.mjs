@@ -101,3 +101,171 @@ export async function readBackupFile(file) {
   catch { throw new ProfileError('That backup could not be imported. Your progress is unchanged.'); }
   return parseBackupDocument(data);
 }
+
+export const GUEST_STORAGE_KEY = 'komorebi.study.v1';
+
+function defaultRandomId() {
+  if (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') {
+    return globalThis.crypto.randomUUID();
+  }
+  return `guest-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function defaultStorage() {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Create a Guest Profile store backed by an injected storage adapter.
+ * Owns komorebi.study.v1 persistence, lossless loading, degraded-storage fallback,
+ * and cross-tab optimistic concurrency checks without touching DOM globals.
+ */
+export function createGuestStore(adapters = {}) {
+  const storage = adapters.storage !== undefined ? adapters.storage : defaultStorage();
+  const randomId = adapters.randomId || defaultRandomId;
+  const createProfile = adapters.createProfile || ((name) => ({
+    id: randomId(),
+    name,
+    unlockedLevel: 1,
+    progress: {},
+    settings: { batchSize: 5, reviewBatchSize: 0, dailyLessonTarget: 15 },
+  }));
+  const hooks = adapters.hooks || {};
+
+  let state = null;
+  let savedRaw = null;
+  let isStorageOK = true;
+
+  function readState() {
+    isStorageOK = true;
+    try {
+      if (!storage || typeof storage.getItem !== 'function') {
+        throw new Error('Storage unavailable');
+      }
+      savedRaw = storage.getItem(GUEST_STORAGE_KEY);
+      if (savedRaw) {
+        const data = JSON.parse(savedRaw);
+        if (!isPlainObject(data) || data.version !== 1 || !Array.isArray(data.profiles) || !data.profiles.length) {
+          throw new Error('Invalid saved data');
+        }
+        data.profiles = data.profiles.map(validateProfile);
+        if (!data.profiles.some((p) => p.id === data.activeProfileId)) {
+          data.activeProfileId = data.profiles[0].id;
+        }
+        return data;
+      }
+    } catch {
+      isStorageOK = false;
+    }
+    const fallback = createProfile('Learner 1');
+    return { version: 1, activeProfileId: fallback.id, profiles: [fallback] };
+  }
+
+  function ensureLoaded() {
+    if (!state) state = readState();
+    return state;
+  }
+
+  function load() {
+    state = readState();
+    return state;
+  }
+
+  function reload() {
+    state = readState();
+    hooks.onChange?.(state);
+    return state;
+  }
+
+  function persistDegraded(next, message) {
+    isStorageOK = false;
+    state = next;
+    hooks.onStorageWarning?.(message);
+    hooks.onChange?.(state);
+    return true;
+  }
+
+  function persist(next) {
+    if (!isStorageOK) {
+      return persistDegraded(next, 'Saving is unavailable. Export a backup before you close this tab.');
+    }
+    try {
+      const current = storage.getItem(GUEST_STORAGE_KEY);
+      if (current !== savedRaw) {
+        state = readState();
+        hooks.onConflict?.();
+        hooks.onChange?.(state);
+        return false;
+      }
+      const raw = JSON.stringify(next);
+      storage.setItem(GUEST_STORAGE_KEY, raw);
+      savedRaw = raw;
+      state = next;
+      hooks.onChange?.(state);
+      return true;
+    } catch {
+      return persistDegraded(next, 'Your browser could not save. Export a backup before closing.');
+    }
+  }
+
+  function saveProfile(profile) {
+    const current = ensureLoaded();
+    return persist({
+      ...current,
+      profiles: current.profiles.map((p) => (p.id === profile.id ? profile : p)),
+    });
+  }
+
+  function selectProfile(profileId) {
+    const current = ensureLoaded();
+    if (!current.profiles.some((p) => p.id === profileId)) return false;
+    return persist({ ...current, activeProfileId: profileId });
+  }
+
+  function addProfile(name) {
+    const trimmed = typeof name === 'string' ? name.trim() : '';
+    if (!trimmed) return false;
+    const current = ensureLoaded();
+    const profile = createProfile(trimmed);
+    return persist({
+      ...current,
+      activeProfileId: profile.id,
+      profiles: [...current.profiles, profile],
+    });
+  }
+
+  function importProfile(validatedProfile) {
+    const current = ensureLoaded();
+    const imported = deepCopy(validatedProfile);
+    imported.id = randomId();
+    imported.name = `${imported.name.slice(0, 38)} (imported)`;
+    return persist({
+      ...current,
+      activeProfileId: imported.id,
+      profiles: [...current.profiles, imported],
+    });
+  }
+
+  return {
+    load,
+    reload,
+    activeProfile() {
+      const current = ensureLoaded();
+      return current.profiles.find((p) => p.id === current.activeProfileId) || current.profiles[0];
+    },
+    profiles() {
+      return ensureLoaded().profiles;
+    },
+    storageOK() {
+      return isStorageOK;
+    },
+    saveProfile,
+    selectProfile,
+    addProfile,
+    importProfile,
+  };
+}

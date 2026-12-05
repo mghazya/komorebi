@@ -371,7 +371,7 @@ export async function loadContextPack({
   return validateContextPack(raw);
 }
 
-export function createContextSession(pack) {
+function buildContextSessionState(pack, startedAt = Date.now()) {
   const validated = validateContextPack(pack);
   const questions = [];
   validated.patterns.forEach((pattern, pIdx) => {
@@ -401,7 +401,7 @@ export function createContextSession(pack) {
     awaitingFollowUp: {},
     followUpResults: {},
     resolved: {},
-    startedAt: Date.now(),
+    startedAt,
   };
 }
 
@@ -418,16 +418,21 @@ export function createContextSession(pack) {
  *   - If wrong: explains why the follow-up choice doesn't work, attaches the prewritten
  *     `workedExample`, and marks `resolved[q.id] = true` so the learner can continue.
  */
-export function selectContextChoice(session, choiceId) {
-  if (!session || session.mode !== 'context' || session.phase !== 'quiz') return session;
+function selectContextChoice(session, choiceId) {
+  if (!session || session.mode !== 'context' || session.phase !== 'quiz') {
+    return { session, blocked: false };
+  }
   const q = session.questions?.[session.position];
-  if (!q) return session;
-  if (session.resolved?.[q.id]) return session;
+  if (!q || session.resolved?.[q.id]) {
+    return { session, blocked: false };
+  }
 
   if (!session.inFollowUp) {
-    if (session.awaitingFollowUp?.[q.id]) return session;
+    if (session.awaitingFollowUp?.[q.id]) {
+      return { session, blocked: true };
+    }
     const choice = q.choices.find((c) => c.id === choiceId);
-    if (!choice) return session;
+    if (!choice) return { session, blocked: false };
 
     const isCorrect = choice.id === q.correctChoice;
     const firstAttempts = { ...(session.firstAttempts || {}), [q.id]: isCorrect };
@@ -442,30 +447,33 @@ export function selectContextChoice(session, choiceId) {
     }
 
     return {
-      ...session,
-      selectedChoice: choice.id,
-      triedChoices,
-      firstAttempts,
-      awaitingFollowUp,
-      resolved,
-      feedback: {
-        stage: 'primary',
-        questionId: q.id,
-        choiceId: choice.id,
-        text: choice.text,
-        lang: choice.lang || 'en',
-        correct: isCorrect,
-        explanation: choice.explanation,
-        workedExample: null,
+      blocked: false,
+      session: {
+        ...session,
+        selectedChoice: choice.id,
+        triedChoices,
+        firstAttempts,
+        awaitingFollowUp,
+        resolved,
+        feedback: {
+          stage: 'primary',
+          questionId: q.id,
+          choiceId: choice.id,
+          text: choice.text,
+          lang: choice.lang || 'en',
+          correct: isCorrect,
+          explanation: choice.explanation,
+          workedExample: null,
+        },
       },
     };
   }
 
   // Follow-up stage for a missed original question
   const fu = q.followUp;
-  if (!fu) return session;
+  if (!fu) return { session, blocked: false };
   const choice = fu.choices.find((c) => c.id === choiceId);
-  if (!choice) return session;
+  if (!choice) return { session, blocked: false };
 
   const isCorrect = choice.id === fu.correctChoice;
   const triedChoices = { ...(session.triedChoices || {}), [fu.id]: [choice.id] };
@@ -482,21 +490,24 @@ export function selectContextChoice(session, choiceId) {
   const resolved = { ...(session.resolved || {}), [q.id]: true };
 
   return {
-    ...session,
-    selectedChoice: choice.id,
-    triedChoices,
-    followUpResults,
-    resolved,
-    feedback: {
-      stage: 'followup',
-      questionId: q.id,
-      followUpId: fu.id,
-      choiceId: choice.id,
-      text: choice.text,
-      lang: choice.lang || 'en',
-      correct: isCorrect,
-      explanation: choice.explanation,
-      workedExample: isCorrect ? null : deepCopy(fu.workedExample),
+    blocked: false,
+    session: {
+      ...session,
+      selectedChoice: choice.id,
+      triedChoices,
+      followUpResults,
+      resolved,
+      feedback: {
+        stage: 'followup',
+        questionId: q.id,
+        followUpId: fu.id,
+        choiceId: choice.id,
+        text: choice.text,
+        lang: choice.lang || 'en',
+        correct: isCorrect,
+        explanation: choice.explanation,
+        workedExample: isCorrect ? null : deepCopy(fu.workedExample),
+      },
     },
   };
 }
@@ -505,7 +516,7 @@ export function selectContextChoice(session, choiceId) {
  * Transitions from a missed original question's misunderstanding explanation
  * to its fresh, prewritten follow-up question testing the same grammar point.
  */
-export function startContextFollowUp(session) {
+function startContextFollowUp(session) {
   if (!session || session.mode !== 'context' || session.phase !== 'quiz') return session;
   const q = session.questions?.[session.position];
   if (!q || session.inFollowUp || !session.awaitingFollowUp?.[q.id] || session.resolved?.[q.id]) {
@@ -521,25 +532,7 @@ export function startContextFollowUp(session) {
   };
 }
 
-/**
- * Sets or toggles the active word help index.
- * Calling with the currently active index or null toggles it off.
- * This is an optional, unscored assistance feature that never alters
- * score, answers, or kanji review schedules.
- */
-export function setContextWordHelp(session, wordIndexOrNull) {
-  if (!session || session.mode !== 'context' || session.phase !== 'quiz') return session;
-  const current = session.activeWordHelp;
-  const next = (wordIndexOrNull === null || wordIndexOrNull === undefined || current === wordIndexOrNull)
-    ? null
-    : wordIndexOrNull;
-  return {
-    ...session,
-    activeWordHelp: next,
-  };
-}
-
-export function scoreContextSession(session) {
+function scoreContextSession(session) {
   const questions = session?.questions || [];
   const total = questions.length;
   const correct = questions.filter((q) => session?.firstAttempts?.[q.id] === true).length;
@@ -587,7 +580,7 @@ export function scoreContextSession(session) {
  * follow-up outcomes (`followUp`). Refuses to mark an unfinished pack complete, and never
  * modifies `profile.progress`, `profile.unlockedLevel`, or `profile.history`.
  */
-export function recordContextCompletion(profile, pack, score, now = Date.now()) {
+function recordContextCompletion(profile, pack, score, now = Date.now()) {
   if (!isPlainObject(profile) || !isPlainObject(pack) || typeof pack.id !== 'string') {
     throw new ContextPackError('Cannot record completion without a valid learner profile and pack.', 'INVALID_ARGS');
   }
@@ -632,4 +625,592 @@ export function recordContextCompletion(profile, pack, score, now = Date.now()) 
     attempts: prevAttempts + 1,
   };
   return next;
+}
+
+function formatEnglishQuote(text, { allowSpeakerPrefix = false } = {}) {
+  if (typeof text !== 'string') return '';
+  const trimmed = text.trim();
+  if (!trimmed) return '';
+  const pattern = allowSpeakerPrefix ? /^(?:[“"]|A:\s)/ : /^[“"]/;
+  return pattern.test(trimmed) ? trimmed : `“${trimmed}”`;
+}
+
+const TRAILING_PUNCT_RE = /^[。、！？.,!?]$/;
+
+function resolveActiveWords(activeQ) {
+  if (!activeQ) return null;
+  if (Array.isArray(activeQ.words) && activeQ.words.length) return activeQ.words;
+  if (Array.isArray(activeQ.dialogue) && activeQ.dialogue.length >= 2) {
+    const flat = activeQ.dialogue.flatMap((t) => (Array.isArray(t.words) ? t.words : []));
+    return flat.length ? flat : null;
+  }
+  return null;
+}
+
+function buildContextTokens(tokenList, startIdx = 0, activeWordHelp = null) {
+  if (!Array.isArray(tokenList) || !tokenList.length) return [];
+  const tokens = [];
+  for (let localIdx = 0; localIdx < tokenList.length; localIdx += 1) {
+    const w = tokenList[localIdx];
+    const wordIndex = startIdx + localIdx;
+    if (w.punctuation) {
+      const prev = localIdx > 0 ? tokenList[localIdx - 1] : null;
+      if (prev && (prev.blank || !prev.punctuation) && TRAILING_PUNCT_RE.test(w.text)) {
+        continue;
+      }
+      tokens.push({
+        kind: 'punct',
+        text: w.text,
+        wordIndex,
+        active: false,
+        trailingPunct: null,
+      });
+      continue;
+    }
+    const nextToken = tokenList[localIdx + 1];
+    const trailingPunct = (nextToken && nextToken.punctuation && TRAILING_PUNCT_RE.test(nextToken.text))
+      ? nextToken.text
+      : null;
+    if (w.blank) {
+      tokens.push({
+        kind: 'blank',
+        text: '（　）',
+        wordIndex,
+        active: false,
+        trailingPunct,
+      });
+      continue;
+    }
+    tokens.push({
+      kind: 'word',
+      text: w.text,
+      wordIndex,
+      active: activeWordHelp === wordIndex,
+      trailingPunct,
+    });
+  }
+  return tokens;
+}
+
+/**
+ * Create a Practice in Context controller behind an HTML-free seam.
+ * @param {object} adapters
+ */
+export function createContextPractice(adapters = {}) {
+  const fetchAdapter = adapters.fetch ?? globalThis.fetch?.bind(globalThis);
+  const getProfile = typeof adapters.getProfile === 'function' ? adapters.getProfile : () => null;
+  const saveProfile = typeof adapters.saveProfile === 'function' ? adapters.saveProfile : async () => true;
+  const getItem = typeof adapters.getItem === 'function' ? adapters.getItem : () => null;
+  const onChange = typeof adapters.onChange === 'function' ? adapters.onChange : null;
+  const onBusy = typeof adapters.onBusy === 'function' ? adapters.onBusy : null;
+  const now = typeof adapters.now === 'function' ? adapters.now : () => Date.now();
+
+  let session = null;
+  let busy = false;
+  let saving = false;
+  let busyMessage = null;
+  let asyncToken = 0;
+
+  function setBusyState(value, message = null) {
+    busy = Boolean(value);
+    busyMessage = busy ? message : null;
+    onBusy?.(busy, busy ? busyMessage : undefined);
+  }
+
+  function projectFeedback(feedback) {
+    if (!feedback) return null;
+    if (!feedback.workedExample) return feedback;
+    return {
+      ...feedback,
+      workedExample: {
+        ...feedback.workedExample,
+        englishText: formatEnglishQuote(feedback.workedExample.english),
+      },
+    };
+  }
+
+  function view() {
+    const isBusy = Boolean(busy || saving);
+    if (!session) {
+      return {
+        active: false,
+        busy: isBusy,
+        busyMessage,
+      };
+    }
+    const resolvedCount = Object.keys(session.resolved || {}).length;
+    const totalQuestions = session.questions.length;
+    const progressPct = totalQuestions > 0 ? Math.round((resolvedCount / totalQuestions) * 100) : 0;
+    const base = {
+      active: true,
+      busy: isBusy,
+      busyMessage,
+      mode: 'context',
+      phase: session.phase,
+      pack: session.pack,
+      questions: session.questions,
+      position: session.position,
+      totalQuestions,
+      resolvedCount,
+      progressPct,
+      inFollowUp: session.inFollowUp,
+      showReading: session.showReading,
+      activeWordHelp: session.activeWordHelp,
+      selectedChoice: session.selectedChoice,
+      saveFailed: Boolean(session.saveFailed),
+    };
+
+    if (session.phase === 'saving') {
+      return {
+        ...base,
+        score: session.score || null,
+        eyebrow: 'PRACTICE IN CONTEXT',
+        feedback: null,
+        canStartFollowUp: false,
+        canAdvance: false,
+        nextActionLabel: null,
+      };
+    }
+
+    if (session.phase === 'done') {
+      const score = session.score || scoreContextSession(session);
+      const recap = session.questions.map((qItem, idx) => {
+        const pat = session.pack.patterns[qItem.patternIndex];
+        const firstCorrect = session.firstAttempts?.[qItem.id] === true;
+        const followUpResult = session.followUpResults?.[qItem.id] || score.followUp?.items?.[qItem.id] || null;
+        return {
+          questionId: qItem.id,
+          index: idx,
+          pattern: pat.pattern,
+          japanese: qItem.japanese,
+          firstCorrect,
+          followUpResult: followUpResult ? deepCopy(followUpResult) : null,
+        };
+      });
+      const curPackIdx = CONTEXT_PACKS.findIndex((pItem) => pItem.id === session.pack.id);
+      const nextPack = curPackIdx >= 0 && curPackIdx < CONTEXT_PACKS.length - 1 ? CONTEXT_PACKS[curPackIdx + 1] : null;
+      return {
+        ...base,
+        score,
+        eyebrow: `PRACTICE IN CONTEXT · ${session.pack.title.toUpperCase()}`,
+        recap,
+        nextPack,
+        feedback: null,
+        canStartFollowUp: false,
+        canAdvance: false,
+        nextActionLabel: null,
+      };
+    }
+
+    const q = session.questions[session.position];
+    const pat = session.pack.patterns[q.patternIndex];
+    const activeQ = session.inFollowUp ? q.followUp : q;
+    const isResolved = Boolean(session.resolved?.[q.id]);
+    const isAwaitingFollowUp = !session.inFollowUp && Boolean(session.awaitingFollowUp?.[q.id]);
+    const choicesLocked = isResolved || isAwaitingFollowUp;
+    const tried = session.triedChoices?.[activeQ.id] || [];
+    const choices = activeQ.choices.map((c) => {
+      const isSelected = session.selectedChoice === c.id;
+      const wasTried = tried.includes(c.id);
+      const stateClass = isSelected
+        ? (c.id === activeQ.correctChoice ? 'is-correct' : 'is-incorrect')
+        : (wasTried ? (c.id === activeQ.correctChoice ? 'is-correct' : 'is-tried-wrong') : '');
+      return {
+        ...c,
+        isSelected,
+        wasTried,
+        stateClass,
+        disabled: choicesLocked,
+      };
+    });
+
+    const dialogueTurns = Array.isArray(activeQ.dialogue) && activeQ.dialogue.length >= 2 ? activeQ.dialogue : null;
+    const hasDialogueReading = Boolean(dialogueTurns && dialogueTurns.some((t) => t.reading));
+    const reading = session.showReading && activeQ.reading && !hasDialogueReading ? activeQ.reading : null;
+    let wordOffset = 0;
+    const dialogue = dialogueTurns
+      ? dialogueTurns.map((turn) => {
+          const turnWords = Array.isArray(turn.words) && turn.words.length ? turn.words : [];
+          const turnTokens = turnWords.length
+            ? buildContextTokens(turnWords, wordOffset, session.activeWordHelp)
+            : [];
+          wordOffset += turnWords.length;
+          return {
+            speaker: turn.speaker,
+            japanese: turn.japanese,
+            reading: session.showReading && turn.reading ? turn.reading : null,
+            tokens: turnTokens,
+          };
+        })
+      : null;
+    const tokens = !dialogueTurns && Array.isArray(activeQ.words) && activeQ.words.length
+      ? buildContextTokens(activeQ.words, 0, session.activeWordHelp)
+      : null;
+    const activeWords = resolveActiveWords(activeQ);
+    const rawActiveWord = activeWords && typeof session.activeWordHelp === 'number'
+      ? activeWords[session.activeWordHelp]
+      : null;
+    const activeWord = rawActiveWord && !rawActiveWord.blank && !rawActiveWord.punctuation
+      ? {
+          wordIndex: session.activeWordHelp,
+          text: rawActiveWord.text,
+          kana: rawActiveWord.kana,
+          romaji: rawActiveWord.romaji,
+          meaning: rawActiveWord.meaning,
+        }
+      : null;
+    const wordHelp = {
+      available: Boolean(activeWords && activeWords.length),
+      activeWord,
+    };
+
+    return {
+      ...base,
+      eyebrow: session.inFollowUp
+        ? `FOLLOW-UP FOR QUESTION ${session.position + 1} · SAME GRAMMAR POINT`
+        : `QUESTION ${session.position + 1} OF ${totalQuestions} · ${q.isFreshSentence ? 'FRESH UNSEEN SENTENCE' : 'EXAMPLE CHECK'}`,
+      pattern: {
+        ...pat,
+        index: q.patternIndex,
+        total: session.pack.patterns.length,
+        examples: pat.examples.map((ex) => ({
+          ...ex,
+          reading: session.showReading && ex.reading ? ex.reading : null,
+        })),
+        linkedSubjects: (pat.subjectIds || []).map((id) => getItem(id)).filter(Boolean),
+      },
+      question: q,
+      activeQuestion: activeQ,
+      reading,
+      dialogue,
+      tokens,
+      wordHelp,
+      targetMeaningText: formatEnglishQuote(activeQ.targetMeaning, { allowSpeakerPrefix: true }),
+      choices,
+      choicesLocked,
+      isResolved,
+      isAwaitingFollowUp,
+      canStartFollowUp: isAwaitingFollowUp,
+      canAdvance: isResolved,
+      nextActionLabel: isResolved
+        ? (session.position < totalQuestions - 1
+          ? `Next question (${session.position + 2} of ${totalQuestions})`
+          : 'Finish practice')
+        : null,
+      feedback: projectFeedback(session.feedback),
+    };
+  }
+
+  function makeOutcome(overrides = {}) {
+    return {
+      ok: true,
+      view: view(),
+      notice: null,
+      blocked: false,
+      stale: false,
+      loadFailed: false,
+      saveFailed: false,
+      advanced: false,
+      completed: false,
+      ...overrides,
+    };
+  }
+
+  function catalog(profile = getProfile()) {
+    const practiceMap = isPlainObject(profile?.contextPractice) ? profile.contextPractice : {};
+    const packs = CONTEXT_PACKS.map((meta) => {
+      const record = isPlainObject(practiceMap[meta.id]) ? deepCopy(practiceMap[meta.id]) : null;
+      return {
+        ...meta,
+        completed: Boolean(record),
+        record,
+      };
+    });
+    const totalPacks = packs.length;
+    const completedCount = packs.filter((p) => p.completed).length;
+    const allCompleted = totalPacks > 0 && completedCount === totalPacks;
+    const nextPack = packs.find((p) => !p.completed) || packs[0] || null;
+    return {
+      totalPacks,
+      completedCount,
+      allCompleted,
+      nextPack,
+      packs,
+    };
+  }
+
+  function captureAsyncGuard(ownerId = getProfile()?.id ?? null) {
+    return {
+      ownerId,
+      asyncToken: ++asyncToken,
+    };
+  }
+
+  function isStaleAsync(guard, { clearSessionOnOwnerChange = false } = {}) {
+    const currentOwnerId = getProfile()?.id ?? null;
+    const isStale = guard.asyncToken !== asyncToken || currentOwnerId !== guard.ownerId;
+    if (!isStale) return false;
+    if (guard.asyncToken === asyncToken) {
+      if (busy) setBusyState(false);
+      saving = false;
+      if (clearSessionOnOwnerChange && currentOwnerId !== guard.ownerId) {
+        session = null;
+      }
+    }
+    return true;
+  }
+
+  async function open(packId = CONTEXT_PACK_META.id) {
+    if (busy || saving) {
+      return makeOutcome({ ok: false, blocked: true });
+    }
+    const targetPackId = packId || CONTEXT_PACK_META.id;
+    const meta = getContextPackMeta(targetPackId);
+    const guard = captureAsyncGuard();
+
+    setBusyState(true, 'Opening practice pack…');
+    let pack;
+    try {
+      pack = await loadContextPack({
+        fetch: fetchAdapter,
+        packId: targetPackId,
+        path: meta?.path,
+      });
+    } catch (error) {
+      if (isStaleAsync(guard)) {
+        return makeOutcome({ ok: false, stale: true });
+      }
+      setBusyState(false);
+      return makeOutcome({
+        ok: false,
+        loadFailed: true,
+        notice: error?.message || 'Practice pack could not be loaded right now. Your lessons and reviews are still ready.',
+      });
+    }
+
+    if (isStaleAsync(guard)) {
+      return makeOutcome({ ok: false, stale: true });
+    }
+
+    setBusyState(false);
+    session = buildContextSessionState(pack, now());
+    onChange?.(view());
+    return makeOutcome({ ok: true });
+  }
+
+  function requireActiveQuiz() {
+    if (busy || saving) {
+      return makeOutcome({ ok: false, blocked: true });
+    }
+    if (!session || session.phase !== 'quiz') {
+      return makeOutcome({ ok: false });
+    }
+    return null;
+  }
+
+  function choose(choiceId) {
+    const blockedOutcome = requireActiveQuiz();
+    if (blockedOutcome) return blockedOutcome;
+    const { session: nextSession, blocked } = selectContextChoice(session, choiceId);
+    if (blocked) {
+      return makeOutcome({ ok: false, blocked: true });
+    }
+    if (nextSession === session) {
+      return makeOutcome({ ok: false });
+    }
+    session = nextSession;
+    onChange?.(view());
+    return makeOutcome({ ok: true });
+  }
+
+  function startFollowUp() {
+    const blockedOutcome = requireActiveQuiz();
+    if (blockedOutcome) return blockedOutcome;
+    const nextSession = startContextFollowUp(session);
+    if (nextSession === session) {
+      return makeOutcome({ ok: false });
+    }
+    session = nextSession;
+    onChange?.(view());
+    return makeOutcome({ ok: true });
+  }
+
+  function toggleReading() {
+    const blockedOutcome = requireActiveQuiz();
+    if (blockedOutcome) return blockedOutcome;
+    session = {
+      ...session,
+      showReading: !session.showReading,
+    };
+    onChange?.(view());
+    return makeOutcome({ ok: true });
+  }
+
+  function setWordHelp(wordIndexOrNull) {
+    const blockedOutcome = requireActiveQuiz();
+    if (blockedOutcome) return blockedOutcome;
+    if (wordIndexOrNull === null || wordIndexOrNull === undefined) {
+      session = {
+        ...session,
+        activeWordHelp: null,
+      };
+      onChange?.(view());
+      return makeOutcome({ ok: true });
+    }
+    if (!Number.isInteger(wordIndexOrNull) || wordIndexOrNull < 0) {
+      return makeOutcome({ ok: false });
+    }
+    const q = session.questions?.[session.position];
+    const activeQ = session.inFollowUp ? q?.followUp : q;
+    const words = resolveActiveWords(activeQ);
+    if (!words || wordIndexOrNull >= words.length) {
+      return makeOutcome({ ok: false });
+    }
+    const token = words[wordIndexOrNull];
+    if (!token || token.blank || token.punctuation) {
+      return makeOutcome({ ok: false });
+    }
+    const nextIndex = session.activeWordHelp === wordIndexOrNull ? null : wordIndexOrNull;
+    session = {
+      ...session,
+      activeWordHelp: nextIndex,
+    };
+    onChange?.(view());
+    return makeOutcome({ ok: true });
+  }
+
+  async function next() {
+    const blockedOutcome = requireActiveQuiz();
+    if (blockedOutcome) return blockedOutcome;
+    const q = session.questions?.[session.position];
+    if (!q || !session.resolved?.[q.id]) {
+      const notice = q && session.awaitingFollowUp?.[q.id] && !session.inFollowUp
+        ? 'Try the follow-up question for this grammar point before moving on.'
+        : 'Choose an answer and read the explanation before moving on.';
+      return makeOutcome({ ok: false, blocked: true, notice });
+    }
+
+    if (session.position < session.questions.length - 1) {
+      session = {
+        ...session,
+        position: session.position + 1,
+        inFollowUp: false,
+        showReading: false,
+        activeWordHelp: null,
+        selectedChoice: null,
+        feedback: null,
+      };
+      onChange?.(view());
+      return makeOutcome({ ok: true, advanced: true });
+    }
+
+    const score = scoreContextSession(session);
+    if (!score.complete) {
+      return makeOutcome({ ok: false, blocked: true });
+    }
+
+    const failSave = (notice = 'Your completion could not be saved right now, so your profile is unchanged.') => {
+      session = {
+        ...session,
+        score,
+        phase: 'done',
+        feedback: null,
+        saveFailed: true,
+      };
+      onChange?.(view());
+      return makeOutcome({
+        ok: false,
+        saveFailed: true,
+        completed: true,
+        notice,
+      });
+    };
+
+    const currentProfile = getProfile();
+    if (!isPlainObject(currentProfile)) {
+      return failSave();
+    }
+
+    const guard = captureAsyncGuard(currentProfile.id ?? null);
+    const nextProfile = recordContextCompletion(currentProfile, session.pack, score, now());
+
+    saving = true;
+    session = {
+      ...session,
+      score,
+      phase: 'saving',
+      feedback: null,
+      saveFailed: false,
+    };
+    onChange?.(view());
+
+    let result;
+    try {
+      result = await saveProfile(nextProfile);
+    } catch {
+      result = false;
+    }
+
+    if (isStaleAsync(guard, { clearSessionOnOwnerChange: true })) {
+      return makeOutcome({ ok: false, stale: true });
+    }
+
+    saving = false;
+    if (result !== true) {
+      return failSave(
+        result === 'blocked'
+          ? 'Resolve the cloud connection before making more changes.'
+          : undefined
+      );
+    }
+
+    session = {
+      ...session,
+      phase: 'done',
+      saveFailed: false,
+    };
+    onChange?.(view());
+    return makeOutcome({
+      ok: true,
+      completed: true,
+    });
+  }
+
+  function leave({ force = false } = {}) {
+    if ((busy || saving) && !force) {
+      return makeOutcome({ ok: false, blocked: true });
+    }
+    asyncToken += 1;
+    if (force && (busy || saving)) {
+      saving = false;
+      if (busy) setBusyState(false);
+    }
+    session = null;
+    return makeOutcome({ ok: true });
+  }
+
+  function reset() {
+    asyncToken += 1;
+    saving = false;
+    if (busy) {
+      setBusyState(false);
+    } else {
+      busyMessage = null;
+    }
+    session = null;
+    return makeOutcome({ ok: true });
+  }
+
+  return {
+    catalog,
+    view,
+    open,
+    choose,
+    startFollowUp,
+    toggleReading,
+    setWordHelp,
+    next,
+    leave,
+    reset,
+  };
 }

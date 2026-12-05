@@ -4,31 +4,22 @@
  * longer waiting in the queue. This keeps a correct meaning from giving away the reading that is
  * asked next (and vice versa if the order is ever randomized).
  */
-import { KANJI_READINGS } from './kanji-readings.mjs?v=20261105-reading-categories';
+import { readingsOf, classifyKanjiReadings } from './engine.mjs?v=20261205-subject-view';
 
-const readingsOf = (item) => (item.readings || []).map((r) => typeof r === 'string' ? r : r?.reading || r?.text || '').filter(Boolean);
+const READING_CATEGORY_NAMES = {
+  onyomi: 'on’yomi',
+  kunyomi: 'kun’yomi',
+  nanori: 'nanori',
+};
 
-export const hasReadingQuestion = (item) => item.type !== 'radical' && readingsOf(item).length > 0;
+const hasReadingQuestion = (item) => item.type !== 'radical' && readingsOf(item).length > 0;
 export const ACTIVE_REVIEW_POOL_SIZE = 10;
-
-export function shuffle(arr) {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
-}
 
 export function questionsForItem(item) {
   return [
     { id: item.id, kind: 'meaning' },
     ...(hasReadingQuestion(item) ? [{ id: item.id, kind: 'reading' }] : []),
   ];
-}
-
-export function buildQuizQueue(selected) {
-  const queue = selected.flatMap((item) => questionsForItem(item));
-  return shuffle(queue);
 }
 
 /** queue[0] is the question being answered. Returns which parts may be shown now. */
@@ -106,20 +97,10 @@ export function hintBanners(item, kind, feedback) {
     }
     if (kind === 'reading') {
       if (item.type === 'kanji') {
-        const kd = KANJI_READINGS?.[item.character];
-        const accepted = readingsOf(item).map(r => r.trim());
-        const onyomi = kd?.onyomi || [];
-        const kunyomi = kd?.kunyomi || [];
-        const taughtIsOnyomi = accepted.some(r => onyomi.includes(r)) || kd?.primaryType === 'onyomi';
-        const taughtIsKunyomi = accepted.some(r => kunyomi.includes(r)) || kd?.primaryType === 'kunyomi';
-
-        const hasOtherOnyomi = taughtIsOnyomi && (onyomi.length > 1 || (item.readings?.length > 1));
-        const hasOtherKunyomi = taughtIsKunyomi && (kunyomi.length > 1 || (item.readings?.length > 1));
-
-        if (hasOtherOnyomi) {
-          banners.push('This kanji has other on’yomi readings you may encounter.');
-        } else if (hasOtherKunyomi) {
-          banners.push('This kanji has other kun’yomi readings you may encounter.');
+        const classification = classifyKanjiReadings(item);
+        const categoryName = READING_CATEGORY_NAMES[classification?.taughtCategory];
+        if (classification?.hasOtherInTaughtCategory && categoryName) {
+          banners.push(`This kanji has other ${categoryName} readings you may encounter.`);
         }
       } else if (item.type === 'vocabulary' && readingsOf(item).length > 1) {
         banners.push('This vocabulary has other readings you may encounter.');
@@ -137,20 +118,4 @@ export function hintBanners(item, kind, feedback) {
   }
 
   return banners;
-}
-
-/** Pause unstarted reviews without discarding them, so wrap-up remains reversible. */
-export function toggleReviewWrapUp(session) {
- if(session.mode!=='review'||session.phase!=='quiz')return;
- session.wrappingUp=!session.wrappingUp;
- if(session.wrappingUp){
-  session.pausedReviewItems=session.unstarted||[];
-  const paused=new Set(session.pausedReviewItems.map(item=>item.id));
-  session.selected=session.selected.filter(item=>!paused.has(item.id));
-  session.unstarted=[];
- }else{
-  session.unstarted=session.pausedReviewItems||[];
-  session.selected=session.selected.concat(session.unstarted);
-  session.pausedReviewItems=[];
- }
 }
