@@ -402,11 +402,11 @@ test('Study Session view() -> renderSubjectInfoDrawer enforces revealability end
   sentences: [{ japanese: 'context-secret', english: 'context-translation' }],
   sourceUrl: 'https://www.wanikani.com/kanji/去',
  };
- const items = [radical, kanji];
- const byId = new Map(items.map((s) => [s.id, s]));
+ const subjects = [radical, kanji];
+ const byId = new Map(subjects.map((s) => [s.id, s]));
  let profile = newProfile('Test');
  const session = createStudySession({
-  getItems: () => items,
+  getItems: () => subjects,
   getItem: (id) => byId.get(id) || null,
   getProfile: () => profile,
   saveProfile: (next) => { profile = next; return true; },

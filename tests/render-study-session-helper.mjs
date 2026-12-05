@@ -7,14 +7,14 @@ const start = appSource.indexOf('function renderStudySession(');
 const end = appSource.indexOf('\nfunction ', start + 1);
 const renderStudySessionCode = appSource.slice(start, end);
 
-export function renderStudySessionMarkup(studyView, { getItem = () => null } = {}) {
+export function renderStudySessionMarkup(studyView, { resolveSubject = () => null } = {}) {
   const context = vm.createContext({
     sv: studyView,
     esc: String,
     icon: () => '',
     glyph: (subject) => subject.character,
     charLenClass: () => 'char-len-1',
-    getItem,
+    getItem: resolveSubject,
     renderSubjectInfoDrawer,
     subjectDetails: () => '',
     renderLevelUpTooltip: () => '',
