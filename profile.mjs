@@ -181,12 +181,17 @@ export function createGuestStore(adapters = {}) {
     return state;
   }
 
+  function persistDegraded(next, message) {
+    isStorageOK = false;
+    state = next;
+    hooks.onStorageWarning?.(message);
+    hooks.onChange?.(state);
+    return true;
+  }
+
   function persist(next) {
     if (!isStorageOK) {
-      state = next;
-      hooks.onStorageWarning?.('Saving is unavailable. Export a backup before you close this tab.');
-      hooks.onChange?.(state);
-      return true;
+      return persistDegraded(next, 'Saving is unavailable. Export a backup before you close this tab.');
     }
     try {
       const current = storage.getItem(GUEST_STORAGE_KEY);
@@ -203,11 +208,7 @@ export function createGuestStore(adapters = {}) {
       hooks.onChange?.(state);
       return true;
     } catch {
-      isStorageOK = false;
-      state = next;
-      hooks.onStorageWarning?.('Your browser could not save. Export a backup before closing.');
-      hooks.onChange?.(state);
-      return true;
+      return persistDegraded(next, 'Your browser could not save. Export a backup before closing.');
     }
   }
 

@@ -185,9 +185,17 @@ test('createGuestStore mutating operations degrade gracefully when storageOK() i
   assert.equal(store1.saveProfile(updated1), true);
   assert.equal(store1.storageOK(), false);
   assert.deepEqual(store1.activeProfile().progress['rad-1'], { stage: 1, availableAt: 2000 });
+  assert.equal(store1.addProfile('Sora'), true);
+  assert.equal(store1.activeProfile().name, 'Sora');
+  assert.equal(store1.selectProfile(updated1.id), true);
+  assert.equal(store1.activeProfile().id, updated1.id);
   assert.equal(corruptedStorage.writes.length, 0);
   assert.equal(corruptedStorage.raw(), corruptedRaw);
-  assert.deepEqual(warnings1, ['Saving is unavailable. Export a backup before you close this tab.']);
+  assert.deepEqual(warnings1, [
+    'Saving is unavailable. Export a backup before you close this tab.',
+    'Saving is unavailable. Export a backup before you close this tab.',
+    'Saving is unavailable. Export a backup before you close this tab.',
+  ]);
 
   // Case 2: storage.setItem throws on write (e.g. quota exceeded)
   const quotaStorage = {
