@@ -516,31 +516,11 @@ async function markKnown(itemId) {
 }
 
 function beginPlacement() {
-  if (busy || (sync.state.profile && sync.state.error)) { toast('Resolve cloud sync first so your progress can be saved safely.'); return; }
-  if (session && session.phase !== 'done' && !window.confirm(LEAVE_MESSAGE)) return;
-  // The level tested is fixed here; graduation offers and labels use it even if passing
-  // the quiz unlocks the next level.
-  const level = currentLevel(profile());
-  const sample = selectPlacementSample(items, profile(), { maxLevel: level, size: PLACEMENT_SAMPLE_SIZE });
-  if (!sample.length) { toast('Everything up to your level is already Guru or higher.'); return; }
-  const queue = buildQuizQueue(sample);
-  session = {
-    mode: 'placement',
-    phase: 'quiz',
-    placementLevel: level,
-    placementExpected: queue.map((q) => ({ ...q })),
-    selected: sample,
-    queue,
-    position: 0,
-    finished: [],
-    mistakes: {},
-    answers: 0,
-    correct: 0,
-    placementAnswers: [],
-    feedback: null,
-  };
-  render();
-  window.scrollTo(0, 0);
+  const sv = activeStudyView();
+  if ((sv && sv.phase !== 'done') || (session && session.phase !== 'done')) {
+    if (!window.confirm(LEAVE_MESSAGE)) return;
+  }
+  startStudySession({ mode: 'placement' });
 }
 
 async function finishPlacement(from = session) {
@@ -588,17 +568,17 @@ async function finishPlacement(from = session) {
 }
 
 async function graduatePlacementLevel() {
-  const s = session;
-  if (!s?.graduateCandidates?.length) return;
-  const ids = s.graduateCandidates.map((i) => i.id);
-  const level = s.graduateLevel;
-  if (!window.confirm(`Also mark ${ids.length} more unlocked subject${ids.length===1?'':'s'} on Level ${level} as Guru I?`)) return;
-  let next = markAsGuruMany(profile(), ids, levelOf, Date.now());
-  next = withLevelRecord(next);
-  if (!await updateProfile(next)) return;
-  session = { ...s, graduateCandidates: [], placementExtra: ids.length };
-  render();
-  toast(`Marked ${ids.length} more Level ${level} subject${ids.length===1?'':'s'} Guru I.`);
+  const sv = activeStudyView();
+  const cands = sv ? sv.completion?.graduateCandidates : session?.graduateCandidates;
+  const level = sv ? sv.completion?.graduateLevel : session?.graduateLevel;
+  if (!cands?.length) return;
+  if (!window.confirm(`Also mark ${cands.length} more unlocked subject${cands.length === 1 ? '' : 's'} on Level ${level} as Guru I?`)) return;
+  if (sv) {
+    const out = await studySession.graduatePlacement();
+    notifyLevelUnlocked(out.levelUnlocked);
+    if (out.ok) render();
+    if (out.notice) toast(out.notice);
+  }
 }
 
 async function beginContextPractice(packId = CONTEXT_PACK_META.id) {

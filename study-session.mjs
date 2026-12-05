@@ -4,21 +4,27 @@
  * stale-owner/session protection, and resumable Review storage.
  */
 import {
+  PLACEMENT_SAMPLE_SIZE,
   STAGE_NAMES,
   answerInputLabel,
   availableLessons,
   checkAnswer,
   completeReview,
   dueReviews,
+  graduateLevelCandidates,
   hasPassed,
   learnerLevel,
   markAsGuru,
+  markAsGuruMany,
   meaningPrompt,
   meaningSubtext,
+  placementShouldFinish,
   practicePool,
   readingPrompt,
   readingSubtext,
   recordLevelUnlock,
+  scorePlacement,
+  selectPlacementSample,
   startLearning,
   subjectKindLabel,
   toHiragana,
@@ -228,6 +234,7 @@ export function createStudySession(adapters = {}) {
       mode: session.mode,
       phase: session.phase,
       savingReason: session.savingReason || null,
+      placementLevel: session.placementLevel ?? null,
       selected: [...session.selected],
       position: session.position,
       tray: session.mode === 'lesson'
@@ -284,6 +291,7 @@ export function createStudySession(adapters = {}) {
             placementScore: session.placementScore || null,
             placementGranted: session.placementGranted ? [...session.placementGranted] : null,
             placementExtra: session.placementExtra || 0,
+            extraGraduated: session.placementExtra || 0,
             graduateCandidates: session.graduateCandidates ? [...session.graduateCandidates] : null,
             graduateLevel: session.graduateLevel ?? null,
           }
@@ -421,7 +429,7 @@ export function createStudySession(adapters = {}) {
     }
 
     const mode = options.mode;
-    if (mode !== 'practice' && mode !== 'lesson' && mode !== 'review') {
+    if (mode !== 'practice' && mode !== 'lesson' && mode !== 'review' && mode !== 'placement') {
       return makeOutcome({ ok: false, notice: `Mode "${mode}" is not migrated yet.` });
     }
 
@@ -454,6 +462,7 @@ export function createStudySession(adapters = {}) {
     const sourceItems = Array.isArray(options.items) ? options.items : getItems();
     let selected = [];
     let phase = 'quiz';
+    let placementLevel = null;
 
     if (mode === 'lesson') {
       const currentProfile = getProfile();
@@ -474,6 +483,15 @@ export function createStudySession(adapters = {}) {
           : dueReviews(sourceItems, currentProfile, now());
         selected = reviewBatch > 0 ? allDue.slice(0, reviewBatch) : allDue;
       }
+    } else if (mode === 'placement') {
+      const currentProfile = getProfile();
+      if (currentProfile) {
+        placementLevel = learnerLevel(sourceItems, currentProfile, getLevelOptions());
+        const size = Number.isInteger(options.batchSize) ? options.batchSize : PLACEMENT_SAMPLE_SIZE;
+        selected = Array.isArray(options.pool)
+          ? options.pool
+          : selectPlacementSample(sourceItems, currentProfile, { maxLevel: placementLevel, size, random });
+      }
     } else {
       selected = Array.isArray(options.pool)
         ? options.pool
@@ -485,7 +503,9 @@ export function createStudySession(adapters = {}) {
         ok: false,
         notice: mode === 'review'
           ? 'You’re all caught up. Come back when reviews are due.'
-          : 'No subjects are available for this session.',
+          : mode === 'placement'
+            ? 'Everything up to your level is already Guru or higher.'
+            : 'No subjects are available for this session.',
       });
     }
 
@@ -503,6 +523,12 @@ export function createStudySession(adapters = {}) {
       queue = shuffleWithRandom(queueSubjects.flatMap((subject) => questionsForItem(subject)), random);
     }
     session = createSessionState({ mode, phase, selected, unstarted, activeIds, queue });
+    if (mode === 'placement') {
+      session.placementLevel = placementLevel;
+      session.placementExpected = queue.map((q) => ({ id: q.id, kind: q.kind }));
+      session.placementAnswers = [];
+      session.graduateLevel = placementLevel;
+    }
     if (mode === 'review') {
       writeReviewCheckpoint();
     }
@@ -587,6 +613,11 @@ export function createStudySession(adapters = {}) {
     } else {
       session.mistakes[item.id] = (session.mistakes[item.id] || 0) + 1;
     }
+    if (session.mode === 'placement') {
+      session.placementAnswers = (session.placementAnswers || []).concat([
+        { id: item.id, kind: q.kind, correct: Boolean(result.correct) },
+      ]);
+    }
 
     session.feedback = {
       ...result,
@@ -663,6 +694,46 @@ export function createStudySession(adapters = {}) {
     }
 
     session.feedback = null;
+    if (session.mode === 'placement') {
+      if (placementShouldFinish(session.placementAnswers || [], session.queue)) {
+        const level = Number.isInteger(session.placementLevel)
+          ? session.placementLevel
+          : learnerLevel(getItems(), getProfile(), getLevelOptions());
+        const scored = scorePlacement(session.placementAnswers || [], { expected: session.placementExpected });
+        if (!scored.passed) {
+          session.phase = 'done';
+          session.queue = [];
+          session.placementScore = scored;
+          session.placementGranted = [];
+          session.graduateLevel = level;
+          session.graduateCandidates = [];
+          return makeOutcome({ ok: true });
+        }
+        return runGuardedSave({
+          snapshot: preContinueSnapshot,
+          savingPhase: true,
+          savingReason: 'placement',
+          buildNextProfile: (prof) => markAsGuruMany(
+            prof,
+            scored.grantIds,
+            (id) => getItem(id)?.level,
+            now(),
+          ),
+          onSuccess: (nextProfile) => {
+            const nextMaxLevel = learnerLevel(getItems(), nextProfile, getLevelOptions());
+            const cands = graduateLevelCandidates(getItems(), nextProfile, level, { maxLevel: nextMaxLevel });
+            session.phase = 'done';
+            session.savingReason = null;
+            session.queue = [];
+            session.placementScore = scored;
+            session.placementGranted = [...scored.grantIds];
+            session.graduateLevel = level;
+            session.graduateCandidates = cands;
+          },
+        });
+      }
+      return makeOutcome({ ok: true });
+    }
     if (!session.queue.length) {
       if (session.mode === 'lesson') {
         const subjectIds = session.selected.map((s) => s.id);
@@ -773,8 +844,29 @@ export function createStudySession(adapters = {}) {
   }
 
   async function graduatePlacement() {
-    if (busy) return makeOutcome({ ok: false, blocked: true });
-    return makeOutcome({ ok: false });
+    if (busy) {
+      return makeOutcome({ ok: false, blocked: true, notice: 'A save is already in progress.' });
+    }
+    if (
+      !session ||
+      session.mode !== 'placement' ||
+      session.phase !== 'done' ||
+      !session.graduateCandidates?.length
+    ) {
+      return makeOutcome({ ok: false });
+    }
+    const ids = session.graduateCandidates.map((item) => item.id);
+    const level = session.graduateLevel;
+    return runGuardedSave({
+      buildNextProfile: (prof) => markAsGuruMany(prof, ids, (id) => getItem(id)?.level, now()),
+      onSuccess: () => {
+        session.graduateCandidates = [];
+        session.placementExtra = (session.placementExtra || 0) + ids.length;
+        return {
+          notice: `Marked ${ids.length} more Level ${level} subject${ids.length === 1 ? '' : 's'} Guru I.`,
+        };
+      },
+    });
   }
 
   function checkpoint() {
