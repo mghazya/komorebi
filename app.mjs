@@ -304,20 +304,7 @@ function dashboard(s) {
   const reviewCardHtml = savedRemaining > 0
    ? `<button class="action-card reviews-card is-resume" data-action="resume-reviews"><div class="action-icon">${icon('clock')}</div><div class="action-text"><span>In-progress review</span><strong>${savedRemaining}<small>subjects left · tap to resume</small></strong></div><span class="round-arrow">${icon('arrow')}</span></button>`
    : `<button class="action-card reviews-card" data-action="reviews" ${s.reviews?'':'disabled'}><div class="action-icon">${icon('clock')}</div><div class="action-text"><span>Your reviews</span><strong>${s.reviews}<small>${s.reviews?'ready to remember':next?`next ${timeUntil(next)}`:'start with a lesson'}</small></strong></div><span class="round-arrow">${icon('arrow')}</span></button>`;
-  const packCatalog = typeof CONTEXT_PACKS !== 'undefined' && Array.isArray(CONTEXT_PACKS) ? CONTEXT_PACKS : [CONTEXT_PACK_META];
-  const contextCatalog = typeof contextPractice !== 'undefined'
-    ? contextPractice.catalog(p)
-    : {
-        totalPacks: packCatalog.length,
-        completedCount: packCatalog.filter((meta) => p.contextPractice?.[meta.id]).length,
-        allCompleted: false,
-        nextPack: packCatalog[0] || CONTEXT_PACK_META,
-        packs: packCatalog.map((meta) => ({
-          ...meta,
-          completed: Boolean(p.contextPractice?.[meta.id]),
-          record: p.contextPractice?.[meta.id] || null,
-        })),
-      };
+  const contextCatalog = contextPractice.catalog(p);
   const contextCardsHtml = contextCatalog.packs.map((meta) => {
    const rec = meta.record || null;
    return `<div class="context-pack-card ${rec ? 'is-completed' : ''}"><div class="context-pack-card-head"><div><strong>${esc(meta.title)}</strong>${meta.subtitle ? `<small>${esc(meta.subtitle)}</small>` : ''}</div><span class="context-pack-badge">${esc(meta.label)}</span></div>${meta.patternsSummary ? `<p class="context-pack-patterns" lang="ja">${esc(meta.patternsSummary)}</p>` : ''}${rec ? `<div class="context-pack-status"><span class="context-status-pill is-done">${icon('check')} Completed · ${rec.lastScore.correct}/${rec.lastScore.total} first try${rec.followUp?.attempted ? ` · ${rec.followUp.correct}/${rec.followUp.attempted} follow-up` : ''}</span></div>` : ''}<button class="button secondary full-width" type="button" data-action="context-practice" data-pack="${esc(meta.id)}">${rec ? `Practice ${esc(meta.title)} again` : `Open ${esc(meta.title)}`} · ${esc(meta.label)} ${icon('arrow')}</button></div>`;

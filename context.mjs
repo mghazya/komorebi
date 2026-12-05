@@ -739,6 +739,19 @@ export function createContextPractice(adapters = {}) {
     const capturedRunToken = ++runToken;
     const capturedAsyncToken = ++asyncToken;
 
+    function isStaleOpen(ownerId, capturedEpoch, capturedRunToken, capturedAsyncToken) {
+      const currentOwnerId = getProfile()?.id ?? null;
+      const isStale = capturedEpoch !== epoch ||
+        capturedRunToken !== runToken ||
+        capturedAsyncToken !== asyncToken ||
+        currentOwnerId !== ownerId;
+      if (!isStale) return false;
+      if (capturedAsyncToken === asyncToken && busy) {
+        setBusyState(false);
+      }
+      return true;
+    }
+
     setBusyState(true, 'Opening practice pack…');
     let pack;
     try {
@@ -748,15 +761,7 @@ export function createContextPractice(adapters = {}) {
         path: meta?.path,
       });
     } catch (error) {
-      const currentOwnerId = getProfile()?.id ?? null;
-      const isStale = capturedEpoch !== epoch ||
-        capturedRunToken !== runToken ||
-        capturedAsyncToken !== asyncToken ||
-        currentOwnerId !== ownerId;
-      if (isStale) {
-        if (capturedAsyncToken === asyncToken && busy) {
-          setBusyState(false);
-        }
+      if (isStaleOpen(ownerId, capturedEpoch, capturedRunToken, capturedAsyncToken)) {
         return makeOutcome({ ok: false, stale: true });
       }
       setBusyState(false);
@@ -767,15 +772,7 @@ export function createContextPractice(adapters = {}) {
       });
     }
 
-    const currentOwnerId = getProfile()?.id ?? null;
-    const isStale = capturedEpoch !== epoch ||
-      capturedRunToken !== runToken ||
-      capturedAsyncToken !== asyncToken ||
-      currentOwnerId !== ownerId;
-    if (isStale) {
-      if (capturedAsyncToken === asyncToken && busy) {
-        setBusyState(false);
-      }
+    if (isStaleOpen(ownerId, capturedEpoch, capturedRunToken, capturedAsyncToken)) {
       return makeOutcome({ ok: false, stale: true });
     }
 
