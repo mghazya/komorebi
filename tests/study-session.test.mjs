@@ -1152,7 +1152,7 @@ test('Review clears reviewStore on completion only after final save succeeds', a
 });
 
 test('Placement start captures placementLevel, selects not-yet-Guru subjects, and returns notice when none eligible', () => {
-  const items = [
+  const subjects = [
     { id: 'rad-1', type: 'radical', level: 1, character: '一', meaning: 'Ground', meanings: ['Ground'] },
     { id: 'kan-1', type: 'kanji', level: 1, character: '一', meaning: 'One', meanings: ['One'], readings: ['いち'] },
     { id: 'rad-2', type: 'radical', level: 2, character: '二', meaning: 'Two', meanings: ['Two'] },
@@ -1163,7 +1163,7 @@ test('Placement start captures placementLevel, selects not-yet-Guru subjects, an
   profile.progress['rad-1'] = { stage: 5, nextReviewAt: null };
   profile.progress['kan-1'] = { stage: 5, nextReviewAt: null };
 
-  const h = makeHarness({ items, profile });
+  const h = makeHarness({ items: subjects, profile });
   const startOut = h.controller.start({ mode: 'placement' });
   assertUniformOutcome(startOut);
   assert.equal(startOut.ok, true);
@@ -1178,7 +1178,7 @@ test('Placement start captures placementLevel, selects not-yet-Guru subjects, an
   guruAllProfile.progress['kan-1'] = { stage: 5, nextReviewAt: null };
   guruAllProfile.progress['rad-2'] = { stage: 5, nextReviewAt: null };
   // Level 2 has only rad-2, which is Guru, and no level 2 kanji exist so learnerLevel is 2
-  const h2 = makeHarness({ items, profile: guruAllProfile });
+  const h2 = makeHarness({ items: subjects, profile: guruAllProfile });
   const emptyOut = h2.controller.start({ mode: 'placement' });
   assertUniformOutcome(emptyOut);
   assert.equal(emptyOut.ok, false);
@@ -1188,12 +1188,12 @@ test('Placement start captures placementLevel, selects not-yet-Guru subjects, an
 
 test('Placement never re-queues misses, ignores Retry, and enforces incomplete-Subject 8-streak guard', async () => {
   // 1. Misses are not re-queued and failing placement finishes without saving
-  const missItems = [
+  const missSubjects = [
     { id: 'rad-m1', type: 'radical', level: 1, character: '一', meaning: 'Ground', meanings: ['Ground'] },
     { id: 'rad-m2', type: 'radical', level: 1, character: '二', meaning: 'Two', meanings: ['Two'] },
   ];
-  const hMiss = makeHarness({ items: missItems, random: () => 0 });
-  hMiss.controller.start({ mode: 'placement', pool: missItems });
+  const hMiss = makeHarness({ items: missSubjects, random: () => 0 });
+  hMiss.controller.start({ mode: 'placement', pool: missSubjects });
   const initialRemaining = hMiss.controller.view().progress.remaining;
   assert.equal(initialRemaining, 2);
 
@@ -1215,7 +1215,7 @@ test('Placement never re-queues misses, ignores Retry, and enforces incomplete-S
   // 2. Retry leaves placementAnswers/counters/queue untouched + 8-streak incomplete-Subject guard
   // Build 10 subjects (8 radicals + 1 kanji + 1 extra radical) where kanji meaning is answered
   // inside the first 8 questions, leaving kanji reading still queued at streak 8.
-  const streakItems = [
+  const streakSubjects = [
     { id: 'kan-s', type: 'kanji', level: 1, character: '一', meaning: 'One', meanings: ['One'], readings: ['いち', 'いつ'] },
     ...Array.from({ length: 8 }, (_, idx) => ({
       id: `rad-s${idx + 1}`,
@@ -1226,21 +1226,8 @@ test('Placement never re-queues misses, ignores Retry, and enforces incomplete-S
       meanings: [`Rad${idx + 1}`],
     })),
   ];
-  // With random: () => 0, shuffleWithRandom shifts elements deterministically; let's use pool order
-  // or check the current question dynamically. Even better, use random that keeps kan-s meaning early
-  // and kan-s reading later, OR answer whatever is queued:
-  // Actually, if we have 8 radicals + 1 kanji = 10 questions. With random: () => 0.99, shuffle is identity!
-  // Wait: shuffleWithRandom swaps i with floor(0.99 * (i + 1)) = i, so random: () => 0.99 preserves exact order!
-  // Order with identity shuffle: kan-s(meaning), kan-s(reading)? Wait: questionsForItem(kanji) gives [meaning, reading].
-  // Let's put kan-s first, then 8 radicals! If kan-s(reading) is after 8 radicals? No, questionsForItem(kan-s) puts them adjacent.
-  // With random: () => 0, Fisher-Yates rotates index 0 to the end!
-  // Let's trace random: () => 0 on [kM, kR, r1, r2, r3, r4, r5, r6, r7, r8] (length 10):
-  // i=9: j=0 -> [r8, kR, r1..r7, kM]
-  // i=8: j=0 -> [r7, kR, r1..r6, r8, kM] ...
-  // So kR stays at index 1 and kM moves to index 9!
-  // Wait: then kR is answered at step 2 (streak=2), and kM is still at index 9 when streak=8 is reached at step 8!
-  const hStreak = makeHarness({ items: streakItems, random: () => 0 });
-  hStreak.controller.start({ mode: 'placement', pool: streakItems });
+  const hStreak = makeHarness({ items: streakSubjects, random: () => 0 });
+  hStreak.controller.start({ mode: 'placement', pool: streakSubjects });
 
   // Answer 8 questions in a row, triggering a Retry on the kanji reading first
   let answeredCount = 0;
@@ -1286,7 +1273,7 @@ test('Placement never re-queues misses, ignores Retry, and enforces incomplete-S
 test('Passing Placement enters saving phase synchronously, rolls back on failure, discards stale owner, and computes graduateCandidates', async () => {
   // Level 1 has kan-1 (in placement sample) and rad-extra (also level 1, not in pool -> graduateCandidate!).
   // Passing kan-1 unlocks Level 2 (rad-2), while graduateLevel stays 1 (start level).
-  const items = [
+  const subjects = [
     { id: 'kan-1', type: 'kanji', level: 1, character: '一', meaning: 'One', meanings: ['One'], readings: ['いち'] },
     { id: 'rad-extra', type: 'radical', level: 1, character: '丨', meaning: 'Stick', meanings: ['Stick'] },
     { id: 'rad-2', type: 'radical', level: 2, character: '二', meaning: 'Two', meanings: ['Two'] },
@@ -1296,7 +1283,7 @@ test('Passing Placement enters saving phase synchronously, rolls back on failure
   let resolveSave = null;
   const savedProfiles = [];
   const h = makeHarness({
-    items,
+    items: subjects,
     random: () => 0.99,
     saveProfile: async (next) => {
       if (saveBehavior === 'fail') return false;
@@ -1318,7 +1305,7 @@ test('Passing Placement enters saving phase synchronously, rolls back on failure
   });
 
   // Start placement with only kan-1 in the pool so rad-extra remains a graduateCandidate on Level 1
-  h.controller.start({ mode: 'placement', pool: [items[0]] });
+  h.controller.start({ mode: 'placement', pool: [subjects[0]] });
   assert.equal(h.controller.view().placementLevel, 1);
 
   // Answer meaning and reading of kan-1
@@ -1357,13 +1344,13 @@ test('Passing Placement enters saving phase synchronously, rolls back on failure
 
   // 3. Stale-owner discard mid-save
   const hStale = makeHarness({
-    items,
+    items: subjects,
     random: () => 0.99,
     saveProfile: async () => new Promise((resolve) => {
       resolveSave = resolve;
     }),
   });
-  hStale.controller.start({ mode: 'placement', pool: [items[0]] });
+  hStale.controller.start({ mode: 'placement', pool: [subjects[0]] });
   const v1 = hStale.controller.view();
   await hStale.controller.submitAnswer({ answer: v1.kind === 'meaning' ? v1.item.meaning : v1.item.readings[0] });
   await hStale.controller.continueAnswer();
@@ -1384,7 +1371,7 @@ test('Passing Placement enters saving phase synchronously, rolls back on failure
 test('graduatePlacement marks remaining graduateCandidates Guru I, reports levelUnlocked, and clears candidates only on success', async () => {
   // Level 1 has rad-1 (in placement) and kan-1 (not in placement -> graduateCandidate).
   // Graduating kan-1 unlocks Level 2 (rad-2).
-  const items = [
+  const subjects = [
     { id: 'rad-1', type: 'radical', level: 1, character: '一', meaning: 'Ground', meanings: ['Ground'] },
     { id: 'kan-1', type: 'kanji', level: 1, character: '一', meaning: 'One', meanings: ['One'], readings: ['いち'] },
     { id: 'rad-2', type: 'radical', level: 2, character: '二', meaning: 'Two', meanings: ['Two'] },
@@ -1392,7 +1379,7 @@ test('graduatePlacement marks remaining graduateCandidates Guru I, reports level
 
   let shouldFail = false;
   const h = makeHarness({
-    items,
+    items: subjects,
     saveProfile: async (next) => {
       if (shouldFail) return false;
       h.setProfile(next);
@@ -1404,7 +1391,7 @@ test('graduatePlacement marks remaining graduateCandidates Guru I, reports level
   const idleGrad = await h.controller.graduatePlacement();
   assert.equal(idleGrad.ok, false);
 
-  h.controller.start({ mode: 'placement', pool: [items[0]] });
+  h.controller.start({ mode: 'placement', pool: [subjects[0]] });
   await h.controller.submitAnswer({ answer: 'Ground' });
   const doneOut = await h.controller.continueAnswer();
   assert.equal(doneOut.ok, true);

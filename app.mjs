@@ -569,16 +569,14 @@ async function finishPlacement(from = session) {
 
 async function graduatePlacementLevel() {
   const sv = activeStudyView();
-  const cands = sv ? sv.completion?.graduateCandidates : session?.graduateCandidates;
-  const level = sv ? sv.completion?.graduateLevel : session?.graduateLevel;
-  if (!cands?.length) return;
-  if (!window.confirm(`Also mark ${cands.length} more unlocked subject${cands.length === 1 ? '' : 's'} on Level ${level} as Guru I?`)) return;
-  if (sv) {
-    const out = await studySession.graduatePlacement();
-    notifyLevelUnlocked(out.levelUnlocked);
-    if (out.ok) render();
-    if (out.notice) toast(out.notice);
-  }
+  const candidates = sv?.completion?.graduateCandidates;
+  const level = sv?.completion?.graduateLevel;
+  if (!candidates?.length) return;
+  if (!window.confirm(`Also mark ${candidates.length} more unlocked subject${candidates.length === 1 ? '' : 's'} on Level ${level} as Guru I?`)) return;
+  const out = await studySession.graduatePlacement();
+  notifyLevelUnlocked(out.levelUnlocked);
+  if (out.ok) render();
+  if (out.notice) toast(out.notice);
 }
 
 async function beginContextPractice(packId = CONTEXT_PACK_META.id) {

@@ -700,13 +700,17 @@ export function createStudySession(adapters = {}) {
           ? session.placementLevel
           : learnerLevel(getItems(), getProfile(), getLevelOptions());
         const scored = scorePlacement(session.placementAnswers || [], { expected: session.placementExpected });
-        if (!scored.passed) {
+        const applyPlacementDone = (grantedIds, candidates) => {
           session.phase = 'done';
+          session.savingReason = null;
           session.queue = [];
           session.placementScore = scored;
-          session.placementGranted = [];
+          session.placementGranted = [...grantedIds];
           session.graduateLevel = level;
-          session.graduateCandidates = [];
+          session.graduateCandidates = candidates;
+        };
+        if (!scored.passed) {
+          applyPlacementDone([], []);
           return makeOutcome({ ok: true });
         }
         return runGuardedSave({
@@ -721,14 +725,8 @@ export function createStudySession(adapters = {}) {
           ),
           onSuccess: (nextProfile) => {
             const nextMaxLevel = learnerLevel(getItems(), nextProfile, getLevelOptions());
-            const cands = graduateLevelCandidates(getItems(), nextProfile, level, { maxLevel: nextMaxLevel });
-            session.phase = 'done';
-            session.savingReason = null;
-            session.queue = [];
-            session.placementScore = scored;
-            session.placementGranted = [...scored.grantIds];
-            session.graduateLevel = level;
-            session.graduateCandidates = cands;
+            const candidates = graduateLevelCandidates(getItems(), nextProfile, level, { maxLevel: nextMaxLevel });
+            applyPlacementDone(scored.grantIds, candidates);
           },
         });
       }
@@ -855,7 +853,7 @@ export function createStudySession(adapters = {}) {
     ) {
       return makeOutcome({ ok: false });
     }
-    const ids = session.graduateCandidates.map((item) => item.id);
+    const ids = session.graduateCandidates.map((subject) => subject.id);
     const level = session.graduateLevel;
     return runGuardedSave({
       buildNextProfile: (prof) => markAsGuruMany(prof, ids, (id) => getItem(id)?.level, now()),
