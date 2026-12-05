@@ -24,7 +24,6 @@ import { fileURLToPath } from 'node:url';
 import {
   CONTEXT_PACKS,
   validateContextPack,
-  createContextSession,
 } from '../context.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -181,10 +180,10 @@ export function runMechanicalChecks({ rootDir = ROOT } = {}) {
     }
 
     // Verify answer key position variety across the 6 primary and 6 follow-up questions in the pack
-    const session = createContextSession(pack);
+    const questions = pack.patterns.flatMap((p) => p.questions);
     const primaryKeyCounts = { A: 0, B: 0, C: 0 };
     const followUpKeyCounts = { A: 0, B: 0, C: 0 };
-    for (const q of session.questions) {
+    for (const q of questions) {
       primaryKeyCounts[q.correctChoice] = (primaryKeyCounts[q.correctChoice] || 0) + 1;
       followUpKeyCounts[q.followUp.correctChoice] = (followUpKeyCounts[q.followUp.correctChoice] || 0) + 1;
     }
@@ -206,7 +205,7 @@ export function runMechanicalChecks({ rootDir = ROOT } = {}) {
       patterns: Array.from(packPatternIds),
       primaryKeyDistribution: primaryKeyCounts,
       followUpKeyDistribution: followUpKeyCounts,
-      questionsCount: session.questions.length,
+      questionsCount: questions.length,
     });
   }
 

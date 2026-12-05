@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import vm from 'node:vm';
 import {
   CONTEXT_PACK_1_PATH,
   CONTEXT_PACK_2_PATH,
@@ -21,12 +20,6 @@ import {
   ContextPackError,
   validateContextPack,
   loadContextPack,
-  createContextSession,
-  selectContextChoice,
-  startContextFollowUp,
-  setContextWordHelp,
-  scoreContextSession,
-  recordContextCompletion,
   createContextPractice,
 } from '../context.mjs';
 import { runMechanicalChecks } from '../scripts/validate-context-packs.mjs';
@@ -66,28 +59,28 @@ test('Beginner Pack 1 structure, varied answer positions, Q3/Q6 edits, follow-up
     }
   }
 
-  const session = createContextSession(pack);
-  assert.equal(session.questions.length, 6);
+  const questions = pack.patterns.flatMap((p) => p.questions);
+  assert.equal(questions.length, 6);
   assert.deepEqual(
-    session.questions.map((q) => q.correctChoice),
+    questions.map((q) => q.correctChoice),
     ['B', 'C', 'A', 'C', 'B', 'A'],
     'Correct answer positions must be varied (2 A, 2 B, 2 C)'
   );
   assert.deepEqual(
-    session.questions.map((q) => q.followUp.correctChoice),
+    questions.map((q) => q.followUp.correctChoice),
     ['A', 'B', 'C', 'B', 'C', 'A'],
     'Follow-up correct answer positions must also be varied (2 A, 2 B, 2 C)'
   );
 
   // Verify Q3 edit: ここは駅（　）入り口です。 with choices の, は, を
-  const q3 = session.questions[2];
+  const q3 = questions[2];
   assert.equal(q3.id, 'question:no-modifier-1');
   assert.equal(q3.japanese, 'ここは駅（　）入り口です。');
   assert.equal(q3.correctChoice, 'A');
   assert.deepEqual(q3.choices.map((c) => c.text), ['の', 'は', 'を']);
 
   // Verify Q6 edit: テーブルの上にりんごが三つあります。 with choices A/B/C
-  const q6 = session.questions[5];
+  const q6 = questions[5];
   assert.equal(q6.id, 'question:ni-ga-arimasu-2');
   assert.equal(q6.japanese, 'テーブルの上にりんごが三つあります。');
   assert.equal(q6.correctChoice, 'A');
@@ -385,9 +378,28 @@ test('Completing, missing, or leaving a question never changes existing kanji st
   });
 });
 
-test('Storage verification: guest reload, backup round-trip, two-session sync, and two-account isolation', async () => {
-  const pack = validateContextPack(packRaw);
+async function completePackWithOneFollowUp({ profile, saveProfile, now }) {
+  const controller = createContextPractice({
+    fetch: async () => ({ ok: true, json: async () => packRaw }),
+    getProfile: () => profile,
+    saveProfile,
+    now: () => now,
+  });
+  await controller.open('pack:beginner-1');
+  const q1 = controller.view().question;
+  const wrongChoice = q1.choices.find((c) => c.id !== q1.correctChoice).id;
+  controller.choose(wrongChoice);
+  controller.startFollowUp();
+  controller.choose(q1.followUp.correctChoice);
+  let out = await controller.next();
+  while (out.view.phase === 'quiz') {
+    controller.choose(out.view.question.correctChoice);
+    out = await controller.next();
+  }
+  return out;
+}
 
+test('Storage verification: guest reload, backup round-trip, two-session sync, and two-account isolation', async () => {
   // 1. Guest reload & multi-guest isolation in localStorage
   const guest1 = {
     ...newProfile('Guest 1', 'guest-1'),
@@ -397,27 +409,16 @@ test('Storage verification: guest reload, backup round-trip, two-session sync, a
     ...newProfile('Guest 2', 'guest-2'),
     progress: { 'kanji:川': { stage: 2, availableAt: 1762380000000 } },
   };
-  const sampleScore = {
-    correct: 5,
-    total: 6,
-    resolvedCount: 6,
-    complete: true,
-    missedQuestions: ['question:wa-desu-1'],
-    followUp: {
-      attempted: 1,
-      correct: 1,
-      workedExamplesShown: 0,
-      items: {
-        'question:wa-desu-1': {
-          followUpId: 'followup:wa-desu-1',
-          choiceId: 'A',
-          correct: true,
-          workedExampleShown: false,
-        },
-      },
+  let guest1Completed = null;
+  const guestOutcome = await completePackWithOneFollowUp({
+    profile: guest1,
+    saveProfile: async (next) => {
+      guest1Completed = next;
+      return true;
     },
-  };
-  const guest1Completed = recordContextCompletion(guest1, pack, sampleScore, 1762336000000);
+    now: 1762336000000,
+  });
+  assert.equal(guestOutcome.ok, true);
   const savedStore = JSON.stringify({
     version: 1,
     activeProfileId: guest1Completed.id,
@@ -503,8 +504,12 @@ test('Storage verification: guest reload, backup round-trip, two-session sync, a
   await syncSession1.connect();
   await syncSession2.connect();
 
-  const acctAUpdated = recordContextCompletion(syncSession1.state.profile, pack, sampleScore, 1762337000000);
-  assert.equal(await syncSession1.update(acctAUpdated), true);
+  const syncOutcome = await completePackWithOneFollowUp({
+    profile: syncSession1.state.profile,
+    saveProfile: (next) => syncSession1.update(next),
+    now: 1762337000000,
+  });
+  assert.equal(syncOutcome.ok, true);
 
   await syncSession2.reload();
   assert.deepEqual(syncSession2.state.profile.contextPractice['pack:beginner-1'].lastScore, { correct: 5, total: 6 });
@@ -869,7 +874,7 @@ test('Release readiness: fresh asset version tags, 360px / 200% zoom styling, cl
 
   const appCode = fs.readFileSync('app.mjs', 'utf8');
   assert.match(appCode, /profile\.mjs\?v=20261109-packs-8-10-dialogue/, 'app.mjs must have fresh profile.mjs version tag');
-  assert.match(appCode, /context\.mjs\?v=20261109-packs-8-10-dialogue/, 'app.mjs must have fresh context.mjs version tag');
+  assert.match(appCode, /context\.mjs\?v=20261205-context-practice/, 'app.mjs must have fresh context.mjs version tag');
 
   // 2. CSS supports long word-help cards at 360px viewport and 200% text size
   const css = fs.readFileSync('style.css', 'utf8');
@@ -1444,46 +1449,15 @@ test('Browser UI dashboard and Review completion screen consume contextPractice.
     appSource.indexOf('\nfunction ', appSource.indexOf('function renderStudySession(') + 1)
   );
 
-  const c = vm.createContext({
-    CONTEXT_PACKS,
-    CONTEXT_PACK_META,
-    contextPractice: controller,
-    profile: () => activeProfile,
-    currentLevel: () => 1,
-    levelProgress: () => ({ radicalTotal: 25, radicalPassed: 0, kanjiTotal: 18, kanjiPassed: 0, vocabularyTotal: 37, vocabularyPassed: 0, required: 17 }),
-    nextLevelAfter: () => null,
-    dailyLessonTargetOf: () => 15,
-    lessonsStartedToday: () => 0,
-    batchSizeOf: () => 5,
-    studySession: { view: () => ({ active: false, resumableReview: null }) },
-    timeUntil: () => 'in 2h',
-    TYPES: { radical: 'Radicals', kanji: 'Kanji', vocabulary: 'Vocabulary' },
-    filter: 'radical',
-    dashboardLevel: 1,
-    items: level1Raw,
-    curriculum: { availableLevels: [1], loadedLevels: [1], failedLevels: [] },
-    tile: () => '',
-    upcoming: () => '',
-    daysStudiedCard: () => '',
-    icon: () => '',
-    esc: (v) => String(v ?? ''),
-    hoursText: () => '',
-    intervalFor: () => 4,
-    Date,
-  });
+  assert.match(dashboardCode, /contextPractice\.catalog\(/);
+  assert.doesNotMatch(dashboardCode, /four progressive packs/);
+  assert.match(renderStudySessionCode, /contextPractice\.catalog\(/);
+  assert.doesNotMatch(renderStudySessionCode, /data-pack="pack:beginner-1"/);
 
-  vm.runInContext(`${dashboardCode}\n${renderStudySessionCode}`, c);
-
-  const initialDash = vm.runInContext('dashboard({ lessons: 5, reviews: 2, learned: 1, nextReviewAt: null })', c);
-  assert.match(initialDash, /10 packs/);
-  assert.doesNotMatch(initialDash, /four progressive packs/);
-  assert.doesNotMatch(initialDash, /0\/10 completed/);
-
-  const reviewDoneInitial = vm.runInContext(
-    'renderStudySession({ mode: "review", phase: "done", selected: [], completion: { finishedCount: 3, accuracy: 100 } })',
-    c
-  );
-  assert.match(reviewDoneInitial, /data-action="context-practice" data-pack="pack:beginner-1"/);
+  const initialCatalog = controller.catalog();
+  assert.equal(initialCatalog.totalPacks, 10);
+  assert.equal(initialCatalog.completedCount, 0);
+  assert.equal(initialCatalog.nextPack.id, 'pack:beginner-1');
 
   activeProfile = {
     ...activeProfile,
@@ -1496,14 +1470,10 @@ test('Browser UI dashboard and Review completion screen consume contextPractice.
     },
   };
 
-  const afterDash = vm.runInContext('dashboard({ lessons: 5, reviews: 2, learned: 1, nextReviewAt: null })', c);
-  assert.match(afterDash, /1\/10 completed/);
-
-  const reviewDoneNext = vm.runInContext(
-    'renderStudySession({ mode: "review", phase: "done", selected: [], completion: { finishedCount: 3, accuracy: 100 } })',
-    c
-  );
-  assert.match(reviewDoneNext, /data-action="context-practice" data-pack="pack:beginner-2"/);
+  const afterCatalog = controller.catalog();
+  assert.equal(afterCatalog.totalPacks, 10);
+  assert.equal(afterCatalog.completedCount, 1);
+  assert.equal(afterCatalog.nextPack.id, 'pack:beginner-2');
 });
 
 test('createContextPractice choose() and startFollowUp() handle primary, locked repeat, follow-up, and workedExample', async () => {

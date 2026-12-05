@@ -8,7 +8,7 @@ import { loadCurriculum, sanitizeSvg, svgDataUrl, isSafeImagePath } from './curr
 import { createStudySession } from './study-session.mjs?v=20261205-study-session';
 import { createCloudSync } from './sync.mjs?v=20261028-reading-prompts';
 import { KANJI_READINGS } from './kanji-readings.mjs?v=20261105-reading-categories';
-import { CONTEXT_PACK_META, CONTEXT_PACKS, getContextPackMeta, loadContextPack, createContextSession, selectContextChoice, startContextFollowUp, setContextWordHelp, scoreContextSession, recordContextCompletion, createContextPractice } from './context.mjs?v=20261109-packs-8-10-dialogue';
+import { CONTEXT_PACK_META, createContextPractice } from './context.mjs?v=20261205-context-practice';
 
 import { createCloudClient, AUTH_STORAGE_KEY, validateNewPassword, validatePasswordChange, MIN_PASSWORD_LENGTH } from './cloud.mjs?v=20261028-reading-prompts';
 import { CLOUD_CONFIG } from './config.js?v=20261028-reading-prompts';
@@ -50,7 +50,7 @@ const icons = {
  eyeOff:'<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/>'
 };
 const icon = (name, extra='') => `<svg class="icon ${extra}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || icons.leaf}</svg>`;
-let items = [], itemsById = new Map(), curriculum = null, state, savedRaw = null, storageOK = true, view = 'dashboard', filter = 'radical', search = '', session = null, toastTimer;
+let items = [], itemsById = new Map(), curriculum = null, state, savedRaw = null, storageOK = true, view = 'dashboard', filter = 'radical', search = '', toastTimer;
 let dashboardLevel = null;
 let libraryLevel = null, libraryPage = 0;
 const LIBRARY_PAGE_SIZE = 48;
@@ -106,12 +106,10 @@ function teardownStudySession() {
 function teardownAllSessions() {
   teardownStudySession();
   contextPractice.leave({ force: true });
-  session = null;
 }
 function resetAllSessions() {
   teardownStudySession();
   contextPractice.reset();
-  session = null;
 }
 function notifyLevelUnlocked(level) {
   if (level) {

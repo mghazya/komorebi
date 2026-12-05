@@ -405,10 +405,6 @@ function buildContextSessionState(pack, startedAt = Date.now()) {
   };
 }
 
-export function createContextSession(pack) {
-  return buildContextSessionState(pack, Date.now());
-}
-
 /**
  * Evaluates a learner's selected choice in Practice in context:
  * - On the original question (`!session.inFollowUp`):
@@ -422,7 +418,7 @@ export function createContextSession(pack) {
  *   - If wrong: explains why the follow-up choice doesn't work, attaches the prewritten
  *     `workedExample`, and marks `resolved[q.id] = true` so the learner can continue.
  */
-export function selectContextChoice(session, choiceId) {
+function selectContextChoice(session, choiceId) {
   if (!session || session.mode !== 'context' || session.phase !== 'quiz') return session;
   const q = session.questions?.[session.position];
   if (!q) return session;
@@ -509,7 +505,7 @@ export function selectContextChoice(session, choiceId) {
  * Transitions from a missed original question's misunderstanding explanation
  * to its fresh, prewritten follow-up question testing the same grammar point.
  */
-export function startContextFollowUp(session) {
+function startContextFollowUp(session) {
   if (!session || session.mode !== 'context' || session.phase !== 'quiz') return session;
   const q = session.questions?.[session.position];
   if (!q || session.inFollowUp || !session.awaitingFollowUp?.[q.id] || session.resolved?.[q.id]) {
@@ -525,25 +521,7 @@ export function startContextFollowUp(session) {
   };
 }
 
-/**
- * Sets or toggles the active word help index.
- * Calling with the currently active index or null toggles it off.
- * This is an optional, unscored assistance feature that never alters
- * score, answers, or kanji review schedules.
- */
-export function setContextWordHelp(session, wordIndexOrNull) {
-  if (!session || session.mode !== 'context' || session.phase !== 'quiz') return session;
-  const current = session.activeWordHelp;
-  const next = (wordIndexOrNull === null || wordIndexOrNull === undefined || current === wordIndexOrNull)
-    ? null
-    : wordIndexOrNull;
-  return {
-    ...session,
-    activeWordHelp: next,
-  };
-}
-
-export function scoreContextSession(session) {
+function scoreContextSession(session) {
   const questions = session?.questions || [];
   const total = questions.length;
   const correct = questions.filter((q) => session?.firstAttempts?.[q.id] === true).length;
@@ -591,7 +569,7 @@ export function scoreContextSession(session) {
  * follow-up outcomes (`followUp`). Refuses to mark an unfinished pack complete, and never
  * modifies `profile.progress`, `profile.unlockedLevel`, or `profile.history`.
  */
-export function recordContextCompletion(profile, pack, score, now = Date.now()) {
+function recordContextCompletion(profile, pack, score, now = Date.now()) {
   if (!isPlainObject(profile) || !isPlainObject(pack) || typeof pack.id !== 'string') {
     throw new ContextPackError('Cannot record completion without a valid learner profile and pack.', 'INVALID_ARGS');
   }
