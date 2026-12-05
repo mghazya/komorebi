@@ -889,6 +889,268 @@ test('Review detects milestones (stages 5, 7, 8, 9 up or down) on view() and Out
   assert.deepEqual(downOut.view.milestone, downOut.milestone);
 });
 
+test('toggleWrapUp reversibly pauses unstarted Review subjects and restores them on cancel', async () => {
+  const nowVal = 1_700_000_000_000;
+  const items = Array.from({ length: 14 }, (_, idx) => ({
+    id: `rad-${idx + 1}`,
+    type: 'radical',
+    level: 1,
+    character: String.fromCharCode(0x4e00 + idx),
+    meaning: `Rad${idx + 1}`,
+    meanings: [`Rad${idx + 1}`],
+    meaningMnemonic: 'Mnemonic',
+  }));
+  const profile = newProfile('Wrap', 'prof-wrap');
+  for (const item of items) {
+    profile.progress[item.id] = makeDueProgress(1, 1000, nowVal);
+  }
+  const h = makeHarness({ items, profile, nowValue: nowVal });
+
+  // Idle toggleWrapUp fails cleanly
+  const idleOut = h.controller.toggleWrapUp();
+  assertUniformOutcome(idleOut);
+  assert.equal(idleOut.ok, false);
+
+  const started = h.controller.start({ mode: 'review', batchSize: 0 });
+  assert.equal(started.ok, true);
+  assert.equal(started.view.selected.length, 14);
+  assert.equal(started.view.wrapUp.available, true);
+  assert.equal(started.view.wrapUp.active, false);
+  assert.equal(started.view.wrapUp.pausedCount, 0);
+
+  // Toggle on -> 4 unstarted moved to paused, selected shrinks to 10
+  const wrapOn = h.controller.toggleWrapUp();
+  assertUniformOutcome(wrapOn);
+  assert.equal(wrapOn.ok, true);
+  assert.equal(wrapOn.view.wrapUp.active, true);
+  assert.equal(wrapOn.view.wrapUp.available, true);
+  assert.equal(wrapOn.view.wrapUp.pausedCount, 4);
+  assert.equal(wrapOn.view.selected.length, 10);
+
+  // Toggle off -> restores all 14
+  const wrapOff = h.controller.toggleWrapUp();
+  assert.equal(wrapOff.ok, true);
+  assert.equal(wrapOff.view.wrapUp.active, false);
+  assert.equal(wrapOff.view.wrapUp.pausedCount, 0);
+  assert.equal(wrapOff.view.selected.length, 14);
+
+  // Toggle on again and finish the 10 active subjects -> session completes without refilling the 4 paused
+  h.controller.toggleWrapUp();
+  for (let i = 0; i < 10; i++) {
+    const cur = h.controller.view().item;
+    await h.controller.submitAnswer({ answer: cur.meaning });
+    await h.controller.continueAnswer();
+  }
+  const doneView = h.controller.view();
+  assert.equal(doneView.phase, 'done');
+  assert.equal(doneView.completion.finishedCount, 10);
+});
+
+test('reviewStore checkpoint, resumableReview summary, and corrupt/invalid record eviction', () => {
+  const nowVal = 1_700_000_000_000;
+  const items = Array.from({ length: 12 }, (_, idx) => ({
+    id: `rad-${idx + 1}`,
+    type: 'radical',
+    level: 1,
+    character: String.fromCharCode(0x4e00 + idx),
+    meaning: `Rad${idx + 1}`,
+    meanings: [`Rad${idx + 1}`],
+    meaningMnemonic: 'Mnemonic',
+  }));
+  const profile = newProfile('Store', 'prof-store');
+  for (const item of items) {
+    profile.progress[item.id] = makeDueProgress(1, 1000, nowVal);
+  }
+
+  // 1. Corrupt / empty / wrong-profile / missing-subject records are silently evicted on read
+  const key = 'komorebi.review-session.prof-store';
+  const badRecords = [
+    '{not-valid-json',
+    '',
+    JSON.stringify({ profileId: 'other-prof', selectedIds: ['rad-1'], queue: [{ id: 'rad-1', kind: 'meaning' }] }),
+    JSON.stringify({ profileId: 'prof-store', selectedIds: ['rad-1'], queue: [] }),
+    JSON.stringify({ profileId: 'prof-store', selectedIds: ['missing-id'], queue: [{ id: 'missing-id', kind: 'meaning' }] }),
+  ];
+
+  for (const bad of badRecords) {
+    const store = createMemoryReviewStore({ [key]: bad });
+    const hBad = makeHarness({ items, profile, reviewStore: store, nowValue: nowVal });
+    const idle = hBad.controller.view();
+    assert.equal(idle.active, false);
+    assert.equal(idle.resumableReview, null);
+    assert.equal(store.getItem(key), null, `Expected invalid record to be evicted: ${bad}`);
+  }
+
+  // 2. Active review checkpoints schema with pausedIds when wrapping up, and idle view exposes resumableReview
+  const store = createMemoryReviewStore();
+  const h = makeHarness({ items, profile, reviewStore: store, nowValue: nowVal });
+
+  // Idle checkpoint returns ok: false
+  assert.equal(h.controller.checkpoint().ok, false);
+
+  h.controller.start({ mode: 'review', batchSize: 0 });
+  h.controller.toggleWrapUp();
+  const cpOut = h.controller.checkpoint();
+  assertUniformOutcome(cpOut);
+  assert.equal(cpOut.ok, true);
+
+  const savedRaw = store.getItem(key);
+  assert.ok(savedRaw, 'Expected checkpoint to persist to reviewStore');
+  const saved = JSON.parse(savedRaw);
+  assert.equal(saved.profileId, 'prof-store');
+  assert.equal(saved.wrappingUp, true);
+  assert.equal(saved.selectedIds.length, 10);
+  assert.equal(saved.unstartedIds.length, 0);
+  assert.equal(saved.pausedIds.length, 2);
+  assert.equal(saved.queue.length, 10);
+  assert.equal(saved.totalQuestions, 10);
+  assert.equal(saved.startedAt, nowVal);
+
+  // Forced leave leaves reviewStore intact and idle view exposes resumableReview
+  h.controller.leave({ force: true });
+  const idle = h.controller.view();
+  assert.equal(idle.active, false);
+  assert.deepEqual(idle.resumableReview, {
+    remainingCount: 10,
+    startedAt: nowVal,
+    wrappingUp: true,
+  });
+});
+
+test('Review auto-resumes legacy records without pausedIds and round-trips pausedIds across leave/resume', async () => {
+  const nowVal = 1_700_000_000_000;
+  const items = Array.from({ length: 13 }, (_, idx) => ({
+    id: `rad-${idx + 1}`,
+    type: 'radical',
+    level: 1,
+    character: String.fromCharCode(0x4e00 + idx),
+    meaning: `Rad${idx + 1}`,
+    meanings: [`Rad${idx + 1}`],
+    meaningMnemonic: 'Mnemonic',
+  }));
+  const profile = newProfile('Resume', 'prof-resume');
+  for (const item of items) {
+    profile.progress[item.id] = makeDueProgress(1, 1000, nowVal);
+  }
+  const key = 'komorebi.review-session.prof-resume';
+
+  // 1. Legacy record without pausedIds hydrates cleanly
+  const legacyRecord = {
+    profileId: 'prof-resume',
+    selectedIds: ['rad-1', 'rad-2', 'rad-3'],
+    unstartedIds: ['rad-3'],
+    activeIds: ['rad-1', 'rad-2'],
+    queue: [{ id: 'rad-2', kind: 'meaning' }],
+    mistakes: { 'rad-1': 1 },
+    finished: ['rad-1'],
+    answers: 2,
+    correct: 1,
+    startedAt: nowVal - 5000,
+    wrappingUp: false,
+    totalQuestions: 3,
+  };
+  const legacyStore = createMemoryReviewStore({ [key]: JSON.stringify(legacyRecord) });
+  const hLegacy = makeHarness({ items, profile, reviewStore: legacyStore, nowValue: nowVal });
+  const resumedLegacy = hLegacy.controller.start({ mode: 'review' });
+  assert.equal(resumedLegacy.ok, true);
+  assert.equal(resumedLegacy.view.item.id, 'rad-2');
+  assert.equal(resumedLegacy.view.progress.finishedCount, 1);
+  assert.equal(resumedLegacy.view.progress.answers, 2);
+  assert.equal(resumedLegacy.view.progress.correct, 1);
+  assert.equal(resumedLegacy.view.wrapUp.pausedCount, 0);
+  assert.equal(resumedLegacy.view.wrapUp.available, true);
+
+  // Starting with resume: false ignores stored record and starts fresh
+  hLegacy.controller.leave();
+  const fresh = hLegacy.controller.start({ mode: 'review', resume: false, batchSize: 0 });
+  assert.equal(fresh.ok, true);
+  assert.equal(fresh.view.selected.length, 13);
+
+  // 2. Full pausedIds round-trip across leave() and resume
+  const store = createMemoryReviewStore();
+  const h = makeHarness({ items, profile, reviewStore: store, nowValue: nowVal });
+  h.controller.start({ mode: 'review', batchSize: 0 });
+  h.controller.toggleWrapUp();
+  const firstItem = h.controller.view().item;
+  await h.controller.submitAnswer({ answer: firstItem.meaning });
+  await h.controller.continueAnswer();
+
+  // leave() checkpoints active review state
+  const left = h.controller.leave();
+  assert.equal(left.ok, true);
+  assert.equal(h.controller.view().active, false);
+  assert.equal(h.controller.view().resumableReview.wrappingUp, true);
+  assert.equal(h.controller.view().resumableReview.remainingCount, 9);
+
+  // New controller instance resumes exact queue, finished, and pausedIds Wrap-up state
+  const h2 = makeHarness({ items, profile: h.getProfile(), reviewStore: store, nowValue: nowVal + 1000 });
+  const resumed = h2.controller.start({ mode: 'review' });
+  assert.equal(resumed.ok, true);
+  assert.equal(resumed.view.wrapUp.active, true);
+  assert.equal(resumed.view.wrapUp.pausedCount, 3);
+  assert.equal(resumed.view.progress.finishedCount, 1);
+  assert.equal(resumed.view.progress.remaining, 9);
+
+  // Cancelling wrap-up after resume restores the 3 paused subjects
+  const cancelled = h2.controller.toggleWrapUp();
+  assert.equal(cancelled.ok, true);
+  assert.equal(cancelled.view.wrapUp.active, false);
+  assert.equal(cancelled.view.wrapUp.pausedCount, 0);
+  assert.equal(cancelled.view.selected.length, 13);
+});
+
+test('Review clears reviewStore on completion only after final save succeeds', async () => {
+  const nowVal = 1_700_000_000_000;
+  const items = [
+    {
+      id: 'rad-1',
+      type: 'radical',
+      level: 1,
+      character: '一',
+      meaning: 'Ground',
+      meanings: ['Ground'],
+      meaningMnemonic: 'Mnemonic',
+    },
+  ];
+  let profile = newProfile('Clear', 'prof-clear');
+  profile.progress['rad-1'] = makeDueProgress(1, 1000, nowVal);
+  const store = createMemoryReviewStore();
+  const key = 'komorebi.review-session.prof-clear';
+
+  let shouldFail = true;
+  const h = makeHarness({
+    items,
+    profile,
+    reviewStore: store,
+    nowValue: nowVal,
+    saveProfile: async (next) => {
+      if (shouldFail) return false;
+      profile = next;
+      return true;
+    },
+  });
+
+  h.controller.start({ mode: 'review' });
+  assert.ok(store.getItem(key), 'Active review should be checkpointed in reviewStore');
+
+  // Final save fails -> reviewStore must remain intact
+  const failedOut = await h.controller.submitAnswer({ answer: 'Ground' });
+  assert.equal(failedOut.ok, false);
+  assert.equal(failedOut.saveFailed, true);
+  assert.ok(store.getItem(key), 'reviewStore must not be cleared when final save fails');
+
+  // Retry succeeds, then continueAnswer completes review and clears reviewStore
+  shouldFail = false;
+  const okOut = await h.controller.submitAnswer({ answer: 'Ground' });
+  assert.equal(okOut.ok, true);
+  assert.ok(store.getItem(key), 'reviewStore still present until continueAnswer finishes');
+
+  const doneOut = await h.controller.continueAnswer();
+  assert.equal(doneOut.ok, true);
+  assert.equal(doneOut.view.phase, 'done');
+  assert.equal(store.getItem(key), null, 'reviewStore must be cleared after completion');
+});
+
 
 
 

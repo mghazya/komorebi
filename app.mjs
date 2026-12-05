@@ -290,9 +290,9 @@ function dashboard(s) {
       ? `${Math.min(batchSize, displayLessons)} small lessons now. ${remainingToday} left of daily goal (${s.lessons} in reserve).`
       : `${Math.min(batchSize, s.lessons)} small lessons. A little progress.`;
 
-  const savedReview = loadReviewSession(p.id);
-  const savedRemaining = savedReview ? ((savedReview.unstarted?.length || 0) + new Set(savedReview.queue.map(q => q.id)).size) : 0;
-  const reviewCardHtml = (savedReview && savedRemaining > 0)
+  const resumable = typeof studySession !== 'undefined' ? studySession.view().resumableReview : null;
+  const savedRemaining = resumable?.remainingCount || 0;
+  const reviewCardHtml = savedRemaining > 0
    ? `<button class="action-card reviews-card is-resume" data-action="resume-reviews"><div class="action-icon">${icon('clock')}</div><div class="action-text"><span>In-progress review</span><strong>${savedRemaining}<small>subjects left · tap to resume</small></strong></div><span class="round-arrow">${icon('arrow')}</span></button>`
    : `<button class="action-card reviews-card" data-action="reviews" ${s.reviews?'':'disabled'}><div class="action-icon">${icon('clock')}</div><div class="action-text"><span>Your reviews</span><strong>${s.reviews}<small>${s.reviews?'ready to remember':next?`next ${timeUntil(next)}`:'start with a lesson'}</small></strong></div><span class="round-arrow">${icon('arrow')}</span></button>`;
   const contextRecord = p.contextPractice?.[CONTEXT_PACK_META.id] || null;
@@ -897,6 +897,7 @@ function startStudySession(startOptions) {
   if (outcome.notice) toast(outcome.notice);
   return;
  }
+ if (outcome.notice) toast(outcome.notice);
  if (history.state?.session) historyCall('replaceState', { view, session: true }, urlForView(view));
  else historyCall('pushState', { view, session: true }, urlForView(view));
  render();
@@ -1149,8 +1150,11 @@ function renderStudySession(sv) {
     </div>` : ''}
   </div>` : ''}
  ` : '';
+ const wrapUpBtn = sv.wrapUp?.available
+  ? `<button class="text-button wrapup-btn ${sv.wrapUp.active ? 'active' : ''}" data-action="toggle-wrapup" type="button" title="${sv.wrapUp.active ? 'Cancel wrap up' : 'Finish current active items without adding more'}">${icon('clock')} ${sv.wrapUp.active ? 'Wrapping up…' : 'Wrap up'}</button>`
+  : '';
  const pct = sv.progress.selectedCount ? (learning ? (sv.position / sv.progress.selectedCount) * 100 : (sv.progress.finishedCount / sv.progress.selectedCount) * 100) : 0;
- return `<section class="session-header"><div class="session-header-left"><button class="text-button" data-action="exit-session">${icon('back')} Dashboard</button></div><span>${sv.mode==='lesson'?'New lessons':sv.mode==='review'?'Spaced reviews':sv.mode==='placement'?'Placement check':'Free practice'} <b>·</b> ${learning?`${sv.position+1} of ${sv.progress.selectedCount}`:`${sv.progress.finishedCount} of ${sv.progress.selectedCount} subjects`}</span></section><div class="session-progress"><span style="width:${pct}%"></span></div><section class="quiz-card"><div class="quiz-prompt ${item.type} ${charLenClass(item)}"><span class="subject-kind">${esc(sv.subjectKindLabel)}</span><div class="quiz-character ${charLenClass(item)}">${glyph(item,'radical image')}</div></div><div class="quiz-body"><h1>${esc(sv.prompt)}</h1><p>${esc(sv.subtext)}</p><form id="answer-form"><label class="sr-only" for="answer">${esc(sv.inputLabel)}</label><input id="answer" data-qid="${esc(item.id)}" data-qkind="${esc(kind)}" class="answer-input ${showFeedback?(sv.feedback.correct?'correct':'incorrect'):''}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" lang="${esc(sv.inputLang)}" enterkeyhint="done" placeholder="${esc(sv.placeholder)}" ${showFeedback?'disabled':''} value="${esc(showFeedback?sv.feedback.answer:preservedInputVal)}">${kind==='reading'?'':`<div id="kana-preview" class="kana-preview">Press Enter to check your answer.</div>`}${sv.milestone?renderLevelUpTooltip(sv.milestone):''}${showFeedback?`<div class="answer-feedback ${sv.feedback.correct?'correct':'incorrect'}" role="status"><strong>${sv.feedback.correct?(sv.feedback.typo?'Your answer had a slight typo':'That’s right!'):'Not quite. Let’s try it again.'}</strong><span>${esc(sv.feedback.summary)}</span></div>${hintHtml}${infoDrawerHtml}<button type="button" class="button primary full-width" data-action="continue-answer">Continue ${icon('arrow')}</button>${sv.canShowInfo&&!sv.feedback.correct&&((kind==='meaning'&&sv.revealable.meaning)||(kind==='reading'&&sv.revealable.reading))?`<details class="answer-explanation"><summary>Revisit the memory story</summary><p>${esc(kind==='meaning'?item.meaningMnemonic:item.readingMnemonic)}</p></details>`:''}`:`<button class="button primary full-width" type="submit">Check answer ${icon('arrow')}</button><button class="text-button dont-know" type="button" data-action="dont-know">I don’t remember yet</button>`}</form></div></section>${sv.mode==='practice'?'<p class="session-footnote">Just practice. Your spaced review progress will stay the same.</p>':''}`;
+ return `<section class="session-header"><div class="session-header-left"><button class="text-button" data-action="exit-session">${icon('back')} Dashboard</button>${wrapUpBtn}</div><span>${sv.mode==='lesson'?'New lessons':sv.mode==='review'?'Spaced reviews':sv.mode==='placement'?'Placement check':'Free practice'} <b>·</b> ${learning?`${sv.position+1} of ${sv.progress.selectedCount}`:`${sv.progress.finishedCount} of ${sv.progress.selectedCount} subjects`}</span></section><div class="session-progress"><span style="width:${pct}%"></span></div><section class="quiz-card"><div class="quiz-prompt ${item.type} ${charLenClass(item)}"><span class="subject-kind">${esc(sv.subjectKindLabel)}</span><div class="quiz-character ${charLenClass(item)}">${glyph(item,'radical image')}</div></div><div class="quiz-body"><h1>${esc(sv.prompt)}</h1><p>${esc(sv.subtext)}</p><form id="answer-form"><label class="sr-only" for="answer">${esc(sv.inputLabel)}</label><input id="answer" data-qid="${esc(item.id)}" data-qkind="${esc(kind)}" class="answer-input ${showFeedback?(sv.feedback.correct?'correct':'incorrect'):''}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" lang="${esc(sv.inputLang)}" enterkeyhint="done" placeholder="${esc(sv.placeholder)}" ${showFeedback?'disabled':''} value="${esc(showFeedback?sv.feedback.answer:preservedInputVal)}">${kind==='reading'?'':`<div id="kana-preview" class="kana-preview">Press Enter to check your answer.</div>`}${sv.milestone?renderLevelUpTooltip(sv.milestone):''}${showFeedback?`<div class="answer-feedback ${sv.feedback.correct?'correct':'incorrect'}" role="status"><strong>${sv.feedback.correct?(sv.feedback.typo?'Your answer had a slight typo':'That’s right!'):'Not quite. Let’s try it again.'}</strong><span>${esc(sv.feedback.summary)}</span></div>${hintHtml}${infoDrawerHtml}<button type="button" class="button primary full-width" data-action="continue-answer">Continue ${icon('arrow')}</button>${sv.canShowInfo&&!sv.feedback.correct&&((kind==='meaning'&&sv.revealable.meaning)||(kind==='reading'&&sv.revealable.reading))?`<details class="answer-explanation"><summary>Revisit the memory story</summary><p>${esc(kind==='meaning'?item.meaningMnemonic:item.readingMnemonic)}</p></details>`:''}`:`<button class="button primary full-width" type="submit">Check answer ${icon('arrow')}</button><button class="text-button dont-know" type="button" data-action="dont-know">I don’t remember yet</button>`}</form></div></section>${sv.mode==='practice'?'<p class="session-footnote">Just practice. Your spaced review progress will stay the same.</p>':''}`;
 }
 
 function renderSession() {
@@ -1368,11 +1372,21 @@ function bind(){
   const action=b.dataset.action;
   const sv=activeStudyView();
   if(busy||sv?.busy)return;
-  if(action==='toggle-wrapup'&&session?.mode==='review'){
-   toggleReviewWrapUp(session);
-   toast(session.wrappingUp?'Wrapping up: finishing your current items.':'Wrap up cancelled.');
-   renderPreservingAnswer();
-   return;
+  if(action==='toggle-wrapup'){
+   if(sv?.mode==='review'){
+    const out=studySession.toggleWrapUp();
+    if(out.ok){
+     if(out.notice)toast(out.notice);
+     renderPreservingAnswer();
+    }
+    return;
+   }
+   if(session?.mode==='review'){
+    toggleReviewWrapUp(session);
+    toast(session.wrappingUp?'Wrapping up: finishing your current items.':'Wrap up cancelled.');
+    renderPreservingAnswer();
+    return;
+   }
   }
   if(action==='account')openAccount();
   if(action==='change-password')openAccount('new-password');
@@ -1381,13 +1395,7 @@ function bind(){
   if(action==='upload-guest')uploadGuest();
   if(action==='profiles')openProfiles();
   if(action==='lessons'){beginLesson();return;}
-  if(action==='resume-reviews'){resumeReviewSession();return;}
-  if(action==='reviews'){
-   const saved=loadReviewSession();
-   if(saved){resumeReviewSession();return;}
-   beginReview();
-   return;
-  }
+  if(action==='resume-reviews'||action==='reviews'){beginReview();return;}
   if(action==='view-subject'){
    const id=b.dataset.item;
    if(id)openSubject(id);
@@ -1477,6 +1485,11 @@ function bind(){
  if($('#import-file'))$('#import-file').onchange=e=>importProgress(e.target.files[0]);
 }
 window.addEventListener('beforeunload', () => {
+  const sv = activeStudyView();
+  if (sv?.mode === 'review' && sv.phase === 'quiz') {
+    studySession.checkpoint();
+    return;
+  }
   if (session?.mode === 'review' && session.phase === 'quiz') {
     saveReviewSession();
   }
@@ -1564,7 +1577,7 @@ window.addEventListener('storage',async e=>{
  if(e.key===KEY && !cloud.getSession()){state=readState();session=null;$('#modal').close();render();toast('Latest guest progress loaded from another tab.');}
 });
 window.addEventListener('focus',()=>{if(state&&cloud.getSession()&&!session&&!busy&&!sync.state.error)connectCloud();});
-window.addEventListener('beforeunload',e=>{if(session && session.phase!=='done'){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{const sv=activeStudyView();if((sv&&sv.phase!=='done')||(session&&session.phase!=='done')){e.preventDefault();e.returnValue='';}});
 window.addEventListener('keydown',e=>{
  if(e.defaultPrevented||e.isComposing)return;
  const tag = e.target?.tagName?.toLowerCase();

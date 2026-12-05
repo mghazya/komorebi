@@ -101,31 +101,97 @@ export function createStudySession(adapters = {}) {
   let sessionToken = 0;
   let activeSaveToken = 0;
 
-  function readResumableReviewSummary() {
+  function evictReviewStore(profileId) {
+    if (!profileId) return;
+    try {
+      reviewStore.removeItem(REVIEW_SESSION_KEY(profileId));
+    } catch {}
+  }
+
+  function readValidReviewRecord() {
     const profileId = getProfile()?.id;
     if (!profileId) return null;
+    const key = REVIEW_SESSION_KEY(profileId);
+    let raw;
     try {
-      const raw = reviewStore.getItem(REVIEW_SESSION_KEY(profileId));
-      if (!raw) return null;
-      const data = JSON.parse(raw);
-      if (!data || data.profileId !== profileId || !Array.isArray(data.queue) || !data.queue.length) {
-        return null;
-      }
-      const selected = (data.selectedIds || []).map((id) => getItem(id)).filter(Boolean);
-      const validIds = new Set(selected.map((item) => item.id));
-      const queue = data.queue.filter((q) => validIds.has(q.id));
-      if (!selected.length || !queue.length) {
-        return null;
-      }
-      return {
-        profileId,
-        selectedCount: selected.length,
-        remainingQuestions: queue.length,
-        startedAt: data.startedAt || null,
-        wrappingUp: Boolean(data.wrappingUp),
-      };
+      raw = reviewStore.getItem(key);
     } catch {
       return null;
+    }
+    if (raw === null || raw === undefined) return null;
+    if (typeof raw !== 'string' || !raw) {
+      evictReviewStore(profileId);
+      return null;
+    }
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      evictReviewStore(profileId);
+      return null;
+    }
+    if (
+      !data ||
+      typeof data !== 'object' ||
+      data.profileId !== profileId ||
+      !Array.isArray(data.queue) ||
+      !data.queue.length
+    ) {
+      evictReviewStore(profileId);
+      return null;
+    }
+    const selected = (Array.isArray(data.selectedIds) ? data.selectedIds : [])
+      .map((id) => getItem(id))
+      .filter(Boolean);
+    const unstarted = (Array.isArray(data.unstartedIds) ? data.unstartedIds : [])
+      .map((id) => getItem(id))
+      .filter(Boolean);
+    const pausedReviewItems = (Array.isArray(data.pausedIds) ? data.pausedIds : [])
+      .map((id) => getItem(id))
+      .filter(Boolean);
+    const queue = data.queue.filter((q) => q && getItem(q.id));
+    if (!selected.length || !queue.length) {
+      evictReviewStore(profileId);
+      return null;
+    }
+    return { profileId, data, selected, unstarted, pausedReviewItems, queue };
+  }
+
+  function readResumableReviewSummary() {
+    const record = readValidReviewRecord();
+    if (!record) return null;
+    const remainingCount = record.unstarted.length + new Set(record.queue.map((q) => q.id)).size;
+    return {
+      remainingCount,
+      startedAt: record.data.startedAt || null,
+      wrappingUp: Boolean(record.data.wrappingUp),
+    };
+  }
+
+  function writeReviewCheckpoint() {
+    if (!session || session.mode !== 'review' || session.phase !== 'quiz') return false;
+    const profileId = getProfile()?.id;
+    if (!profileId) return false;
+    try {
+      const data = {
+        profileId,
+        selectedIds: (session.selected || []).map((item) => item.id),
+        unstartedIds: (session.unstarted || []).map((item) => item.id),
+        pausedIds: (session.pausedReviewItems || []).map((item) => item.id),
+        activeIds: [...(session.activeIds || [])],
+        queue: (session.queue || []).map((q) => ({ id: q.id, kind: q.kind })),
+        mistakes: { ...(session.mistakes || {}) },
+        finished: [...(session.finished || [])],
+        answers: session.answers || 0,
+        correct: session.correct || 0,
+        startedAt: session.startedAt || now(),
+        wrappingUp: Boolean(session.wrappingUp),
+        totalQuestions: session.totalQuestions || 0,
+      };
+      reviewStore.setItem(REVIEW_SESSION_KEY(profileId), JSON.stringify(data));
+      return true;
+    } catch {
+      return false;
     }
   }
 
@@ -364,6 +430,35 @@ export function createStudySession(adapters = {}) {
       return makeOutcome({ ok: false, notice: `Mode "${mode}" is not migrated yet.` });
     }
 
+    if (mode === 'review' && options.resume !== false && !Array.isArray(options.pool)) {
+      const saved = readValidReviewRecord();
+      if (saved) {
+        sessionToken += 1;
+        session = {
+          mode: 'review',
+          phase: 'quiz',
+          savingReason: null,
+          selected: saved.selected,
+          unstarted: saved.unstarted,
+          pausedReviewItems: saved.pausedReviewItems,
+          activeIds: Array.isArray(saved.data.activeIds) ? [...saved.data.activeIds] : [],
+          wrappingUp: Boolean(saved.data.wrappingUp),
+          position: 0,
+          queue: saved.queue.map((q) => ({ id: q.id, kind: q.kind })),
+          totalQuestions: saved.data.totalQuestions || saved.queue.length,
+          mistakes: saved.data.mistakes ? { ...saved.data.mistakes } : {},
+          finished: Array.isArray(saved.data.finished) ? [...saved.data.finished] : [],
+          feedback: null,
+          infoOpen: false,
+          milestone: null,
+          answers: saved.data.answers || 0,
+          correct: saved.data.correct || 0,
+          startedAt: saved.data.startedAt || now(),
+        };
+        return makeOutcome({ ok: true, notice: 'Resumed your in-progress review session.' });
+      }
+    }
+
     const sourceItems = Array.isArray(options.items) ? options.items : getItems();
     let selected = [];
     let phase = 'quiz';
@@ -416,6 +511,9 @@ export function createStudySession(adapters = {}) {
       queue = shuffleWithRandom(queueSubjects.flatMap((subject) => questionsForItem(subject)), random);
     }
     session = createSessionState({ mode, phase, selected, unstarted, activeIds, queue });
+    if (mode === 'review') {
+      writeReviewCheckpoint();
+    }
 
     return makeOutcome({ ok: true });
   }
@@ -528,11 +626,15 @@ export function createStudySession(adapters = {}) {
             session.milestone = milestone;
           }
           session.finished.push(q.id);
+          writeReviewCheckpoint();
           return milestone ? { milestone: { ...milestone } } : null;
         },
       });
     }
 
+    if (session.mode === 'review') {
+      writeReviewCheckpoint();
+    }
     return makeOutcome({ ok: true });
   }
 
@@ -584,6 +686,11 @@ export function createStudySession(adapters = {}) {
         });
       }
       session.phase = 'done';
+      if (session.mode === 'review') {
+        evictReviewStore(getProfile()?.id);
+      }
+    } else if (session.mode === 'review' && session.phase === 'quiz') {
+      writeReviewCheckpoint();
     }
 
     return makeOutcome({ ok: true });
@@ -591,7 +698,28 @@ export function createStudySession(adapters = {}) {
 
   function toggleWrapUp() {
     if (busy) return makeOutcome({ ok: false, blocked: true });
-    return makeOutcome({ ok: false });
+    if (!session || session.mode !== 'review' || session.phase !== 'quiz') {
+      return makeOutcome({ ok: false });
+    }
+    if (!session.wrappingUp && !(session.unstarted && session.unstarted.length)) {
+      return makeOutcome({ ok: false });
+    }
+    session.wrappingUp = !session.wrappingUp;
+    if (session.wrappingUp) {
+      session.pausedReviewItems = [...(session.unstarted || [])];
+      const paused = new Set(session.pausedReviewItems.map((item) => item.id));
+      session.selected = session.selected.filter((item) => !paused.has(item.id));
+      session.unstarted = [];
+    } else {
+      session.unstarted = [...(session.pausedReviewItems || [])];
+      session.selected = session.selected.concat(session.unstarted);
+      session.pausedReviewItems = [];
+    }
+    writeReviewCheckpoint();
+    return makeOutcome({
+      ok: true,
+      notice: session.wrappingUp ? 'Wrapping up: finishing your current items.' : 'Wrap up cancelled.',
+    });
   }
 
   function toggleInfo() {
@@ -658,7 +786,10 @@ export function createStudySession(adapters = {}) {
   }
 
   function checkpoint() {
-    return makeOutcome({ ok: false });
+    if (!writeReviewCheckpoint()) {
+      return makeOutcome({ ok: false });
+    }
+    return makeOutcome({ ok: true });
   }
 
   function leave({ force = false } = {}) {
@@ -669,6 +800,7 @@ export function createStudySession(adapters = {}) {
       activeSaveToken += 1;
       busy = false;
     }
+    writeReviewCheckpoint();
     sessionToken += 1;
     session = null;
     return makeOutcome({ ok: true });
