@@ -373,6 +373,24 @@ test('hintBanners only suggests other readings if multiple readings exist for th
  const vocabJapan = { id: 'vocabulary:日本', type: 'vocabulary', character: '日本', readings: ['にほん', 'にっぽん'] };
  const bannersVocab = hintBanners(vocabJapan, 'reading', { correct: true });
  assert.deepEqual(bannersVocab, ['This vocabulary has other readings you may encounter.']);
+
+ // Single nanori kanji (叔: nanori お)
+ const kanjiUncle = { id: 'kanji:叔', type: 'kanji', character: '叔', readings: ['お'] };
+ assert.deepEqual(hintBanners(kanjiUncle, 'reading', { correct: true }), []);
+
+ // Multi nanori kanji (瑛: nanori あき, あきら)
+ const kanjiCrystal = { id: 'kanji:瑛', type: 'kanji', character: '瑛', readings: [{ reading: 'あき' }] };
+ assert.deepEqual(
+  hintBanners(kanjiCrystal, 'reading', { correct: true }),
+  ['This kanji has other nanori readings you may encounter.']
+ );
+
+ // Near-miss Levenshtein check preserves 3-letter word detection
+ const shortWord = { id: 'kanji:車', type: 'kanji', character: '車', meaning: 'Car', meanings: ['Car'] };
+ assert.deepEqual(
+  hintBanners(shortWord, 'meaning', { correct: false, answer: 'cat' }),
+  ['Almost! Did you mean “car”?', 'Need help? View the correct meaning and mnemonic.']
+ );
 });
 
 

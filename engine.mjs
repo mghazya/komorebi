@@ -663,6 +663,11 @@ const normalizeReading = (value) => toHiragana(value).replace(/\s+/g, '').trim()
 const readingText = (value) => typeof value === 'string' ? value : value?.reading || value?.text || '';
 const meaningText = (value) => typeof value === 'string' ? value : value?.meaning || value?.text || '';
 
+/** Extract non-empty reading strings from a Subject (supports plain strings and { reading, text } objects). */
+export function readingsOf(item) {
+  return (item?.readings || []).map(readingText).filter(Boolean);
+}
+
 /** Standard Damerau-Levenshtein edit distance (supports transpositions) */
 export function damerauLevenshtein(a, b) {
   const m = a.length, n = b.length;
@@ -711,6 +716,45 @@ function findMeaningTypoMatch(normalizedInput, rawAccepted) {
 }
 
 const READING_LABELS = { onyomi: 'on’yomi', kunyomi: 'kun’yomi', nanori: 'nanori (name reading)' };
+const READING_CATEGORIES = Object.keys(READING_LABELS);
+const PRIMARY_FALLBACK_ORDER = ['kunyomi', 'nanori', 'onyomi'];
+
+/** Classify a kanji Subject's readings against the Kanji Readings dataset (returns null for non-kanji). */
+export function classifyKanjiReadings(item) {
+  if (!item || item.type !== 'kanji') return null;
+  const data = KANJI_READINGS[item.character] || null;
+  const categories = {
+    onyomi: [...(data?.onyomi || [])],
+    kunyomi: [...(data?.kunyomi || [])],
+    nanori: [...(data?.nanori || [])],
+  };
+  const normalizedByCategory = Object.fromEntries(
+    READING_CATEGORIES.map((type) => [type, categories[type].map(normalizeReading)])
+  );
+  const accepted = readingsOf(item).map(normalizeReading);
+  const primaryType = data?.primaryType
+    || (accepted.length
+      ? PRIMARY_FALLBACK_ORDER.find((type) => accepted.some((r) => normalizedByCategory[type].includes(r))) || null
+      : null);
+  const matchingCategories = data && accepted.length
+    ? READING_CATEGORIES.filter((type) => accepted.every((r) => normalizedByCategory[type].includes(r)))
+    : [];
+  const taughtCategory = matchingCategories.includes(primaryType)
+    ? primaryType
+    : matchingCategories.length === 1
+      ? matchingCategories[0]
+      : null;
+  const hasOtherInTaughtCategory = Boolean(
+    taughtCategory && (categories[taughtCategory].length > 1 || accepted.length > 1)
+  );
+  return {
+    ...categories,
+    hasDataset: Boolean(data),
+    primaryType,
+    taughtCategory,
+    hasOtherInTaughtCategory,
+  };
+}
 const SUBJECT_LABELS = { radical: 'Radical', kanji: 'Kanji', vocabulary: 'Vocabulary' };
 export function subjectKindLabel(item, kind) {
   const type = SUBJECT_LABELS[item?.type] || 'Subject';
@@ -730,13 +774,7 @@ export function meaningSubtext(item) {
   return 'Enter an English meaning.';
 }
 export function readingTypeLabel(item) {
-  if (item.type !== 'kanji') return '';
-  const data = KANJI_READINGS[item.character];
-  const accepted = (item.readings || []).map(readingText).map(normalizeReading);
-  if (!data || !accepted.length) return '';
-  const types = Object.keys(READING_LABELS).filter(type => accepted.every(r => (data[type] || []).map(normalizeReading).includes(r)));
-  const type = types.includes(data.primaryType) ? data.primaryType : types.length === 1 ? types[0] : null;
-  return READING_LABELS[type] || '';
+  return READING_LABELS[classifyKanjiReadings(item)?.taughtCategory] || '';
 }
 export function readingPrompt(item) {
   if (item.type !== 'kanji') return 'How do you read this word?';
@@ -789,12 +827,17 @@ export function checkAnswer(item, kind, answer) {
   if (!/^[\p{Script=Hiragana}ー]+$/u.test(normalized)) {
     return { correct: false, retry: true, message: 'Use kana or romaji for the reading.' };
   }
-  const accepted = (item.readings || []).map(readingText).map(normalizeReading);
+  const accepted = readingsOf(item).map(normalizeReading);
   if (accepted.includes(normalized)) return { correct: true };
-  const data = item.type === 'kanji' ? KANJI_READINGS[item.character] : null;
-  const alternatives = [...(item.otherReadings || []), ...(data?.onyomi || []), ...(data?.kunyomi || []), ...(data?.nanori || [])].map(readingText).map(normalizeReading);
-  if (item.type === 'kanji' && alternatives.includes(normalized)) {
-    const label = readingTypeLabel(item);
+  const classification = classifyKanjiReadings(item);
+  const alternatives = [
+    ...(item.otherReadings || []),
+    ...(classification?.onyomi || []),
+    ...(classification?.kunyomi || []),
+    ...(classification?.nanori || []),
+  ].map(readingText).map(normalizeReading);
+  if (classification && alternatives.includes(normalized)) {
+    const label = READING_LABELS[classification.taughtCategory] || '';
     const message = label === READING_LABELS.nanori
       ? 'This question asks for nanori (a name reading). No mistake counted.'
       : label
@@ -802,7 +845,7 @@ export function checkAnswer(item, kind, answer) {
         : 'That is another valid reading of this kanji. Try the kanji reading taught in this lesson. No mistake counted.';
     return { correct: false, retry: true, message };
   }
-  return { correct: false, message: `Reading: ${(item.readings || []).map(readingText).join(' / ')}` };
+  return { correct: false, message: `Reading: ${readingsOf(item).join(' / ')}` };
 }
 
 /** Library search: matches a character, any meaning, or any reading (case-insensitive). */

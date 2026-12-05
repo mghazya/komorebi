@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {checkAnswer,subjectKindLabel,meaningPrompt,meaningSubtext,answerInputLabel,readingPrompt,readingSubtext,readingTypeLabel,newProfile} from '../engine.mjs';
+import {checkAnswer,subjectKindLabel,meaningPrompt,meaningSubtext,answerInputLabel,readingPrompt,readingSubtext,readingTypeLabel,readingsOf,classifyKanjiReadings,newProfile} from '../engine.mjs';
 import {KANJI_READINGS} from '../kanji-readings.mjs';
 import {createStudySession} from '../study-session.mjs';
 import {renderStudySessionMarkup} from './render-study-session-helper.mjs';
@@ -139,4 +139,87 @@ test('Study Session submitAnswer leaves scores, placement answers and progress u
   assert.equal(studySession.view().kind,'reading',mode);
   assert.equal(saveCalls,0,mode);
  }
+});
+
+test('readingsOf normalizes plain strings and { reading, text } objects while filtering empty values', () => {
+ assert.deepEqual(readingsOf({ readings: ['やま', { reading: 'さん' }, { text: 'せん' }, '', { reading: '' }, null, undefined] }), ['やま', 'さん', 'せん']);
+ assert.deepEqual(readingsOf({}), []);
+ assert.deepEqual(readingsOf(null), []);
+});
+
+test('classifyKanjiReadings returns null for non-kanji and classifies real, nanori multi-reading, and unmapped kanji', () => {
+ assert.equal(classifyKanjiReadings(null), null);
+ assert.equal(classifyKanjiReadings(radical('radical:cross')), null);
+ assert.equal(classifyKanjiReadings(vocab('十')), null);
+
+ assert.deepEqual(classifyKanjiReadings(kanji('山')), {
+  onyomi: ['さん'],
+  kunyomi: ['やま'],
+  nanori: [],
+  hasDataset: true,
+  primaryType: 'onyomi',
+  taughtCategory: 'onyomi',
+  hasOtherInTaughtCategory: false,
+ });
+
+ assert.deepEqual(classifyKanjiReadings(kanji('去')), {
+  onyomi: ['きょ', 'こ'],
+  kunyomi: ['さ'],
+  nanori: [],
+  hasDataset: true,
+  primaryType: 'onyomi',
+  taughtCategory: 'onyomi',
+  hasOtherInTaughtCategory: true,
+ });
+
+ assert.deepEqual(classifyKanjiReadings(kanji('川')), {
+  onyomi: ['せん'],
+  kunyomi: ['かわ'],
+  nanori: [],
+  hasDataset: true,
+  primaryType: 'kunyomi',
+  taughtCategory: 'kunyomi',
+  hasOtherInTaughtCategory: false,
+ });
+
+ assert.deepEqual(classifyKanjiReadings({ ...kanji('上'), readings: ['うえ'] }), {
+  onyomi: ['じょう'],
+  kunyomi: ['うえ', 'あ', 'のぼ', 'うわ', 'かみ'],
+  nanori: [],
+  hasDataset: true,
+  primaryType: 'onyomi',
+  taughtCategory: 'kunyomi',
+  hasOtherInTaughtCategory: true,
+ });
+
+ assert.deepEqual(classifyKanjiReadings(kanji('叔')), {
+  onyomi: ['しゅく'],
+  kunyomi: [],
+  nanori: ['お'],
+  hasDataset: true,
+  primaryType: 'nanori',
+  taughtCategory: 'nanori',
+  hasOtherInTaughtCategory: false,
+ });
+
+ const nanoriMultiFixture = { id: 'kanji:瑛', type: 'kanji', character: '瑛', readings: [{ reading: 'あき' }] };
+ assert.deepEqual(classifyKanjiReadings(nanoriMultiFixture), {
+  onyomi: ['えい'],
+  kunyomi: [],
+  nanori: ['あき', 'あきら'],
+  hasDataset: true,
+  primaryType: 'onyomi',
+  taughtCategory: 'nanori',
+  hasOtherInTaughtCategory: true,
+ });
+
+ assert.deepEqual(classifyKanjiReadings({ type: 'kanji', character: '?', readings: ['あ'] }), {
+  onyomi: [],
+  kunyomi: [],
+  nanori: [],
+  hasDataset: false,
+  primaryType: null,
+  taughtCategory: null,
+  hasOtherInTaughtCategory: false,
+ });
 });
