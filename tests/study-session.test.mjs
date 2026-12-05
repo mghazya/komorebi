@@ -1389,7 +1389,6 @@ test('graduatePlacement marks remaining graduateCandidates Guru I, reports level
   assert.equal(okGrad.levelUnlocked, 2);
   assert.deepEqual(okGrad.view.completion.graduateCandidates, []);
   assert.equal(okGrad.view.completion.extraGraduated, 1);
-  assert.equal(okGrad.view.completion.placementExtra, 1);
   assert.equal(h.getProfile().progress['kan-1'].stage, 5);
   assert.match(okGrad.notice, /Marked 1 more Level 1 subject Guru I/i);
 

@@ -290,8 +290,7 @@ export function createStudySession(adapters = {}) {
             accuracy,
             placementScore: session.placementScore || null,
             placementGranted: session.placementGranted ? [...session.placementGranted] : null,
-            placementExtra: session.placementExtra || 0,
-            extraGraduated: session.placementExtra || 0,
+            extraGraduated: session.extraGraduated || 0,
             graduateCandidates: session.graduateCandidates ? [...session.graduateCandidates] : null,
             graduateLevel: session.graduateLevel ?? null,
           }
@@ -859,7 +858,7 @@ export function createStudySession(adapters = {}) {
       buildNextProfile: (prof) => markAsGuruMany(prof, ids, (id) => getItem(id)?.level, now()),
       onSuccess: () => {
         session.graduateCandidates = [];
-        session.placementExtra = (session.placementExtra || 0) + ids.length;
+        session.extraGraduated = (session.extraGraduated || 0) + ids.length;
         return {
           notice: `Marked ${ids.length} more Level ${level} subject${ids.length === 1 ? '' : 's'} Guru I.`,
         };
