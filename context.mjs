@@ -419,15 +419,20 @@ function buildContextSessionState(pack, startedAt = Date.now()) {
  *     `workedExample`, and marks `resolved[q.id] = true` so the learner can continue.
  */
 function selectContextChoice(session, choiceId) {
-  if (!session || session.mode !== 'context' || session.phase !== 'quiz') return session;
+  if (!session || session.mode !== 'context' || session.phase !== 'quiz') {
+    return { session, blocked: false };
+  }
   const q = session.questions?.[session.position];
-  if (!q) return session;
-  if (session.resolved?.[q.id]) return session;
+  if (!q || session.resolved?.[q.id]) {
+    return { session, blocked: false };
+  }
 
   if (!session.inFollowUp) {
-    if (session.awaitingFollowUp?.[q.id]) return session;
+    if (session.awaitingFollowUp?.[q.id]) {
+      return { session, blocked: true };
+    }
     const choice = q.choices.find((c) => c.id === choiceId);
-    if (!choice) return session;
+    if (!choice) return { session, blocked: false };
 
     const isCorrect = choice.id === q.correctChoice;
     const firstAttempts = { ...(session.firstAttempts || {}), [q.id]: isCorrect };
@@ -442,30 +447,33 @@ function selectContextChoice(session, choiceId) {
     }
 
     return {
-      ...session,
-      selectedChoice: choice.id,
-      triedChoices,
-      firstAttempts,
-      awaitingFollowUp,
-      resolved,
-      feedback: {
-        stage: 'primary',
-        questionId: q.id,
-        choiceId: choice.id,
-        text: choice.text,
-        lang: choice.lang || 'en',
-        correct: isCorrect,
-        explanation: choice.explanation,
-        workedExample: null,
+      blocked: false,
+      session: {
+        ...session,
+        selectedChoice: choice.id,
+        triedChoices,
+        firstAttempts,
+        awaitingFollowUp,
+        resolved,
+        feedback: {
+          stage: 'primary',
+          questionId: q.id,
+          choiceId: choice.id,
+          text: choice.text,
+          lang: choice.lang || 'en',
+          correct: isCorrect,
+          explanation: choice.explanation,
+          workedExample: null,
+        },
       },
     };
   }
 
   // Follow-up stage for a missed original question
   const fu = q.followUp;
-  if (!fu) return session;
+  if (!fu) return { session, blocked: false };
   const choice = fu.choices.find((c) => c.id === choiceId);
-  if (!choice) return session;
+  if (!choice) return { session, blocked: false };
 
   const isCorrect = choice.id === fu.correctChoice;
   const triedChoices = { ...(session.triedChoices || {}), [fu.id]: [choice.id] };
@@ -482,21 +490,24 @@ function selectContextChoice(session, choiceId) {
   const resolved = { ...(session.resolved || {}), [q.id]: true };
 
   return {
-    ...session,
-    selectedChoice: choice.id,
-    triedChoices,
-    followUpResults,
-    resolved,
-    feedback: {
-      stage: 'followup',
-      questionId: q.id,
-      followUpId: fu.id,
-      choiceId: choice.id,
-      text: choice.text,
-      lang: choice.lang || 'en',
-      correct: isCorrect,
-      explanation: choice.explanation,
-      workedExample: isCorrect ? null : deepCopy(fu.workedExample),
+    blocked: false,
+    session: {
+      ...session,
+      selectedChoice: choice.id,
+      triedChoices,
+      followUpResults,
+      resolved,
+      feedback: {
+        stage: 'followup',
+        questionId: q.id,
+        followUpId: fu.id,
+        choiceId: choice.id,
+        text: choice.text,
+        lang: choice.lang || 'en',
+        correct: isCorrect,
+        explanation: choice.explanation,
+        workedExample: isCorrect ? null : deepCopy(fu.workedExample),
+      },
     },
   };
 }
@@ -698,8 +709,6 @@ export function createContextPractice(adapters = {}) {
   let busy = false;
   let saving = false;
   let busyMessage = null;
-  let epoch = 0;
-  let runToken = 0;
   let asyncToken = 0;
 
   function setBusyState(value, message = null) {
@@ -721,10 +730,11 @@ export function createContextPractice(adapters = {}) {
   }
 
   function view() {
+    const isBusy = Boolean(busy || saving);
     if (!session) {
       return {
         active: false,
-        busy,
+        busy: isBusy,
         busyMessage,
       };
     }
@@ -733,7 +743,7 @@ export function createContextPractice(adapters = {}) {
     const progressPct = totalQuestions > 0 ? Math.round((resolvedCount / totalQuestions) * 100) : 0;
     const base = {
       active: true,
-      busy,
+      busy: isBusy,
       busyMessage,
       mode: 'context',
       phase: session.phase,
@@ -932,25 +942,20 @@ export function createContextPractice(adapters = {}) {
   function captureAsyncGuard(ownerId = getProfile()?.id ?? null) {
     return {
       ownerId,
-      epoch,
-      runToken,
       asyncToken: ++asyncToken,
     };
   }
 
   function isStaleAsync(guard, { clearSessionOnOwnerChange = false } = {}) {
     const currentOwnerId = getProfile()?.id ?? null;
-    const isStale = guard.epoch !== epoch ||
-      guard.runToken !== runToken ||
-      guard.asyncToken !== asyncToken ||
-      currentOwnerId !== guard.ownerId;
+    const isStale = guard.asyncToken !== asyncToken || currentOwnerId !== guard.ownerId;
     if (!isStale) return false;
     if (guard.asyncToken === asyncToken) {
       if (busy) setBusyState(false);
       saving = false;
-    }
-    if (clearSessionOnOwnerChange && currentOwnerId !== guard.ownerId && guard.runToken === runToken && guard.epoch === epoch) {
-      session = null;
+      if (clearSessionOnOwnerChange && currentOwnerId !== guard.ownerId) {
+        session = null;
+      }
     }
     return true;
   }
@@ -961,7 +966,6 @@ export function createContextPractice(adapters = {}) {
     }
     const targetPackId = packId || CONTEXT_PACK_META.id;
     const meta = getContextPackMeta(targetPackId);
-    runToken += 1;
     const guard = captureAsyncGuard();
 
     setBusyState(true, 'Opening practice pack…');
@@ -1007,14 +1011,10 @@ export function createContextPractice(adapters = {}) {
   function choose(choiceId) {
     const blockedOutcome = requireActiveQuiz();
     if (blockedOutcome) return blockedOutcome;
-    const q = session.questions?.[session.position];
-    if (!q || session.resolved?.[q.id]) {
-      return makeOutcome({ ok: false });
-    }
-    if (!session.inFollowUp && session.awaitingFollowUp?.[q.id]) {
+    const { session: nextSession, blocked } = selectContextChoice(session, choiceId);
+    if (blocked) {
       return makeOutcome({ ok: false, blocked: true });
     }
-    const nextSession = selectContextChoice(session, choiceId);
     if (nextSession === session) {
       return makeOutcome({ ok: false });
     }
@@ -1180,19 +1180,16 @@ export function createContextPractice(adapters = {}) {
     if ((busy || saving) && !force) {
       return makeOutcome({ ok: false, blocked: true });
     }
+    asyncToken += 1;
     if (force && (busy || saving)) {
-      asyncToken += 1;
       saving = false;
       if (busy) setBusyState(false);
     }
-    runToken += 1;
     session = null;
     return makeOutcome({ ok: true });
   }
 
   function reset() {
-    epoch += 1;
-    runToken += 1;
     asyncToken += 1;
     saving = false;
     if (busy) {

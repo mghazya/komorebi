@@ -1591,12 +1591,14 @@ test('createContextPractice next() gates unresolved questions, saves on completi
   saveBehavior = () => new Promise((resolve) => { resolveDeferred = resolve; });
   const pendingDone = controller.next();
   assert.equal(controller.view().phase, 'saving');
+  assert.equal(controller.view().busy, true);
   assert.equal(controller.view().eyebrow, 'PRACTICE IN CONTEXT');
   resolveDeferred(true);
   const doneOut = await pendingDone;
   assert.equal(doneOut.ok, true);
   assert.equal(doneOut.completed, true);
   assert.equal(doneOut.view.phase, 'done');
+  assert.equal(doneOut.view.busy, false);
   assert.equal(doneOut.view.saveFailed, false);
   assert.equal(doneOut.view.recap.length, 6);
   assert.equal(doneOut.view.nextPack.id, 'pack:beginner-2');
