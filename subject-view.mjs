@@ -90,30 +90,38 @@ function renderReadingSection(readingSection, isDrawer, esc) {
     : (isDrawer
       ? `<div class="info-text" lang="ja">${esc(readings.join(' ・ '))}</div>`
       : `<h3 lang="ja">${esc(readings.join(' ・ '))}</h3>`);
+  const otherReadingsHtml = !isKanji && otherReadings?.length
+    ? `<p class="${isDrawer ? 'info-small' : 'small-note'}">Other readings: <span lang="ja">${esc(otherReadings.join(' ・ '))}</span>${isDrawer ? '' : '.'}</p>`
+    : '';
 
   if (isDrawer) {
     return `<section class="info-section">
       <span class="info-eyebrow">${heading}</span>
       ${primaryHtml}
       ${mnemonic ? `<p class="info-mnemonic"><strong>Mnemonic:</strong> ${esc(mnemonic)}</p>` : ''}
-      ${!isKanji && otherReadings?.length ? `<p class="info-small">Other readings: <span lang="ja">${esc(otherReadings.join(' ・ '))}</span></p>` : ''}
+      ${otherReadingsHtml}
     </section>`;
   }
 
-  return `<section><span class="eyebrow">${heading}</span>${primaryHtml}<p>${esc(mnemonic)}</p>${!isKanji && otherReadings?.length ? `<p class="small-note">Other readings: <span lang="ja">${esc(otherReadings.join(' ・ '))}</span>.</p>` : ''}</section>`;
+  return `<section><span class="eyebrow">${heading}</span>${primaryHtml}<p>${esc(mnemonic)}</p>${otherReadingsHtml}</section>`;
 }
 
 function renderSentencesSection(sentences, isDrawer, esc) {
   if (!sentences?.length) return '';
+  const itemClass = isDrawer ? 'info-sentence' : 'sentence';
+  const sentenceItems = sentences
+    .map((s) => `<div class="${itemClass}"><p lang="ja">${esc(s.japanese)}</p><small>${esc(s.english)}</small></div>`)
+    .join('');
+
   if (isDrawer) {
     return `<section class="info-section">
       <span class="info-eyebrow">CONTEXT</span>
       <div class="info-sentences-list">
-        ${sentences.map((s) => `<div class="info-sentence"><p lang="ja">${esc(s.japanese)}</p><small>${esc(s.english)}</small></div>`).join('')}
+        ${sentenceItems}
       </div>
     </section>`;
   }
-  return `<section><span class="eyebrow">IN CONTEXT</span>${sentences.map((s) => `<div class="sentence"><p lang="ja">${esc(s.japanese)}</p><small>${esc(s.english)}</small></div>`).join('')}</section>`;
+  return `<section><span class="eyebrow">IN CONTEXT</span>${sentenceItems}</section>`;
 }
 
 function renderSourceLink(sourceUrl, isDrawer, safeHref, esc) {

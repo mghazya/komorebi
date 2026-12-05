@@ -9,21 +9,13 @@ import {
 } from '../subject-view.mjs';
 import { subjectInfo } from '../engine.mjs';
 
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-}[c]));
-
 test('renderKanjiReadings renders 3-column grid with primaryType highlight and None for empty columns', () => {
   const onHtml = renderKanjiReadings({
     onyomi: ['いち', 'いつ'],
     kunyomi: ['ひと'],
     nanori: [],
     primaryType: 'onyomi',
-  }, { esc });
+  });
 
   assert.match(onHtml, /<div class="kanji-readings-grid">/);
   assert.match(onHtml, /<div class="reading-column is-primary">\s*<span class="reading-column-title">On’yomi<\/span>\s*<p class="reading-column-items " lang="ja">いち, いつ<\/p>/);
@@ -35,7 +27,7 @@ test('renderKanjiReadings renders 3-column grid with primaryType highlight and N
     kunyomi: ['かわ'],
     nanori: [],
     primaryType: 'kunyomi',
-  }, { esc });
+  });
   assert.match(kunHtml, /reading-column is-primary[\s\S]*Kun’yomi/);
 
   const nanoriHtml = renderKanjiReadings({
@@ -43,22 +35,22 @@ test('renderKanjiReadings renders 3-column grid with primaryType highlight and N
     kunyomi: [],
     nanori: ['のぞみ', 'まれ'],
     primaryType: 'nanori',
-  }, { esc });
+  });
   assert.match(nanoriHtml, /reading-column is-primary[\s\S]*Nanori/);
   assert.match(nanoriHtml, /のぞみ, まれ/);
 
-  assert.equal(renderKanjiReadings(null, { esc }), '');
+  assert.equal(renderKanjiReadings(null), '');
 });
 
 test('renderBuildingBlocks renders resolved and unresolved component chips', () => {
   const ground = { id: 'radical:ground', type: 'radical', character: '一', meaning: 'Ground' };
   const resolveSubject = (id) => (id === 'radical:ground' ? ground : null);
-  const glyph = (item) => (item.character ? `<span class="custom-glyph">${esc(item.character)}</span>` : '');
+  const glyph = (subject) => (subject.character ? `<span class="custom-glyph">${subject.character}</span>` : '');
 
   const html = renderBuildingBlocks([
     { id: 'radical:ground', name: 'Fallback Ground', character: '一', fallbackType: 'radical' },
     { id: 'kanji:unloaded', name: 'Mountain', character: '山', fallbackType: 'kanji' },
-  ], { resolveSubject, glyph, esc });
+  ], { resolveSubject, glyph });
 
   assert.match(html, /<section class="info-section">/);
   assert.match(html, /<span class="eyebrow info-eyebrow">BUILDING BLOCKS<\/span>/);
@@ -70,8 +62,8 @@ test('renderBuildingBlocks renders resolved and unresolved component chips', () 
   assert.match(html, /<b><span lang="ja">山<\/span><\/b>/);
   assert.match(html, /<strong>Mountain<\/strong>\s*<small>kanji<\/small>/);
 
-  assert.equal(renderBuildingBlocks([], { resolveSubject, glyph, esc }), '');
-  assert.equal(renderBuildingBlocks(null, { resolveSubject, glyph, esc }), '');
+  assert.equal(renderBuildingBlocks([], { resolveSubject, glyph }), '');
+  assert.equal(renderBuildingBlocks(null, { resolveSubject, glyph }), '');
 });
 
 const safeHref = (url) => {
@@ -105,8 +97,7 @@ test('renderSubjectSections supports detail and drawer modes, unmapped kanji fal
   const detailHtml = renderSubjectSections(info, {
     mode: 'detail',
     resolveSubject: () => null,
-    glyph: (item) => `<span>${esc(item.character)}</span>`,
-    esc,
+    glyph: (subject) => `<span>${subject.character}</span>`,
     safeHref,
   });
   assert.match(detailHtml, /<section><span class="eyebrow">MEANING<\/span><h3>Dragon · Imperial<\/h3><p>A mythical dragon\.<\/p><\/section>/);
@@ -120,8 +111,7 @@ test('renderSubjectSections supports detail and drawer modes, unmapped kanji fal
   const drawerHtml = renderSubjectSections(info, {
     mode: 'drawer',
     resolveSubject: () => null,
-    glyph: (item) => `<span>${esc(item.character)}</span>`,
-    esc,
+    glyph: (subject) => `<span>${subject.character}</span>`,
     safeHref,
   });
   assert.match(drawerHtml, /<section class="info-section">\s*<span class="info-eyebrow">MEANINGS<\/span>\s*<div class="info-text">Dragon, Imperial<\/div>\s*<p class="info-mnemonic"><strong>Mnemonic:<\/strong> A mythical dragon\.<\/p>/);
@@ -141,12 +131,12 @@ test('renderSubjectSections supports detail and drawer modes, unmapped kanji fal
     readingMnemonic: 'Otona.',
     sourceUrl: 'javascript:alert(1)',
   });
-  const vocabDetail = renderSubjectSections(vocabInfo, { mode: 'detail', esc, safeHref });
+  const vocabDetail = renderSubjectSections(vocabInfo, { mode: 'detail', safeHref });
   assert.match(vocabDetail, /<p class="small-note">Other readings: <span lang="ja">たいじん<\/span>\.<\/p>/);
   assert.doesNotMatch(vocabDetail, /source-link/);
   assert.doesNotMatch(vocabDetail, /javascript:/);
 
-  const vocabDrawer = renderSubjectSections(vocabInfo, { mode: 'drawer', esc, safeHref });
+  const vocabDrawer = renderSubjectSections(vocabInfo, { mode: 'drawer', safeHref });
   assert.match(vocabDrawer, /<p class="info-small">Other readings: <span lang="ja">たいじん<\/span><\/p>/);
   assert.doesNotMatch(vocabDrawer, /source-link/);
 });
@@ -177,8 +167,7 @@ test('renderSubjectDetails renders banner, kanji readings, status in detail cont
     },
     canMarkKnown: true,
     resolveSubject: (id) => (id === 'radical:mountain' ? { id, type: 'radical', level: 1, character: '山', meaning: 'Mountain' } : null),
-    glyph: (item, alt) => `<span alt="${esc(alt)}">${esc(item.character)}</span>`,
-    esc,
+    glyph: (subject, alt) => `<span alt="${alt}">${subject.character}</span>`,
     safeHref,
     formatDate: (ts) => `DATE(${ts})`,
   });
@@ -198,7 +187,6 @@ test('renderSubjectDetails renders banner, kanji readings, status in detail cont
     context: 'lesson',
     status: { state: 'lesson', stageName: 'Lesson', unmetDependencies: [], availableAt: null },
     canMarkKnown: true,
-    esc,
     safeHref,
   });
   assert.doesNotMatch(lessonHtml, /subject-status/);
@@ -209,8 +197,7 @@ test('renderSubjectDetails renders banner, kanji readings, status in detail cont
 test('renderSubjectInfoDrawer gates on canShowInfo, toggles infoOpen, respects partial revealability, and filters safeHref', () => {
   const adapters = {
     resolveSubject: () => null,
-    glyph: (i) => `<span>${esc(i.character)}</span>`,
-    esc,
+    glyph: (subject) => `<span>${subject.character}</span>`,
     safeHref,
     icon: (name) => `<svg data-icon="${name}"></svg>`,
   };
