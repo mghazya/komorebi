@@ -8,27 +8,14 @@ import { KANJI_READINGS } from './kanji-readings.mjs?v=20261105-reading-categori
 
 const readingsOf = (item) => (item.readings || []).map((r) => typeof r === 'string' ? r : r?.reading || r?.text || '').filter(Boolean);
 
-export const hasReadingQuestion = (item) => item.type !== 'radical' && readingsOf(item).length > 0;
+const hasReadingQuestion = (item) => item.type !== 'radical' && readingsOf(item).length > 0;
 export const ACTIVE_REVIEW_POOL_SIZE = 10;
-
-export function shuffle(arr) {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
-}
 
 export function questionsForItem(item) {
   return [
     { id: item.id, kind: 'meaning' },
     ...(hasReadingQuestion(item) ? [{ id: item.id, kind: 'reading' }] : []),
   ];
-}
-
-export function buildQuizQueue(selected) {
-  const queue = selected.flatMap((item) => questionsForItem(item));
-  return shuffle(queue);
 }
 
 /** queue[0] is the question being answered. Returns which parts may be shown now. */
@@ -137,20 +124,4 @@ export function hintBanners(item, kind, feedback) {
   }
 
   return banners;
-}
-
-/** Pause unstarted reviews without discarding them, so wrap-up remains reversible. */
-export function toggleReviewWrapUp(session) {
- if(session.mode!=='review'||session.phase!=='quiz')return;
- session.wrappingUp=!session.wrappingUp;
- if(session.wrappingUp){
-  session.pausedReviewItems=session.unstarted||[];
-  const paused=new Set(session.pausedReviewItems.map(item=>item.id));
-  session.selected=session.selected.filter(item=>!paused.has(item.id));
-  session.unstarted=[];
- }else{
-  session.unstarted=session.pausedReviewItems||[];
-  session.selected=session.selected.concat(session.unstarted);
-  session.pausedReviewItems=[];
- }
 }

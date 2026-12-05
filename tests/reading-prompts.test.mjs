@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import {checkAnswer,subjectKindLabel,meaningPrompt,meaningSubtext,answerInputLabel,readingPrompt,readingSubtext,readingTypeLabel,newProfile} from '../engine.mjs';
 import {KANJI_READINGS} from '../kanji-readings.mjs';
 import {createStudySession} from '../study-session.mjs';
+import {renderStudySessionMarkup} from './render-study-session-helper.mjs';
 const subjects=Array.from({length:60},(_,n)=>JSON.parse(fs.readFileSync(new URL(`../data/level-${n+1}.json`,import.meta.url)))).flat();
 const kanji=c=>subjects.find(i=>i.type==='kanji'&&i.character===c);
 const radical=id=>subjects.find(i=>i.id===id);
@@ -41,10 +42,6 @@ test('Meaning prompts, visible labels, and accessible input labels distinguish r
  assert.match(answerInputLabel(vTen, 'reading'), /Vocabulary · Reading.*How do you read this word\?/);
 
  // Render the three Level 1 十 cards before answering and verify visible labels and no early answer leak
- const app=fs.readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
- const start=app.indexOf('function renderStudySession(');
- const end=app.indexOf('\nfunction ', start+1);
- const renderCode=app.slice(start, end);
  for (const [subject, expectedKind, expectedPrompt, forbiddenAnswer] of [
   [rTen, 'Radical · Meaning', 'What is this radical’s name?', 'Cross'],
   [kTen, 'Kanji · Meaning', 'What does this kanji mean?', 'Ten'],
@@ -59,10 +56,7 @@ test('Meaning prompts, visible labels, and accessible input labels distinguish r
    feedback:null,infoOpen:false,canShowInfo:false,hints:[],
    revealable:{meaning:false,reading:false},wrapUp:{available:false,active:false},milestone:null,
   };
-  const c=vm.createContext({icon:()=>'',glyph:s=>s.character,charLenClass:()=>'char-len-1',esc:String,readingsOf:s=>s.readings,KANJI_READINGS,renderKanjiReadings:()=>'',subjectDetails:()=>'',renderLevelUpTooltip:()=>'',safeHref:x=>x,hoursText:()=>''});
-  vm.runInContext(renderCode,c);
-  c.sv = studyView;
-  const html=vm.runInContext('renderStudySession(sv)',c);
+  const html=renderStudySessionMarkup(studyView);
   assert.match(html, new RegExp(`<span class="subject-kind">${expectedKind}</span>`));
   assert.match(html, new RegExp(`<h1>${expectedPrompt.replace('?','\\?')}</h1>`));
   const textOnly = html.replace(/<[^>]+>/g, ' ');
@@ -139,7 +133,9 @@ test('Study Session submitAnswer leaves scores, placement answers and progress u
   assert.equal(studySession.view().feedback?.retry,true,mode);
   assert.equal(studySession.view().progress.answers,before.answers,mode);
   assert.equal(studySession.view().progress.correct,before.correct,mode);
-  assert.equal(studySession.view().progress.answeredCount,before.answeredCount,mode);
+  assert.equal(studySession.view().progress.completed,before.completed,mode);
+  assert.equal(studySession.view().progress.finishedCount,before.finishedCount,mode);
+  assert.equal(studySession.view().progress.remaining,before.remaining,mode);
   assert.equal(studySession.view().kind,'reading',mode);
   assert.equal(saveCalls,0,mode);
  }

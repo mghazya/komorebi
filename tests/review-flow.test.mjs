@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {buildQuizQueue,feedbackSummary,hintBanners,toggleReviewWrapUp} from '../quiz.mjs';
-import {scorePlacement, checkAnswer, subjectKindLabel, meaningPrompt, meaningSubtext, answerInputLabel, readingPrompt, readingSubtext, readingTypeLabel, newProfile} from '../engine.mjs';
+import {feedbackSummary,hintBanners} from '../quiz.mjs';
+import {checkAnswer, subjectKindLabel, meaningPrompt, meaningSubtext, answerInputLabel, readingPrompt, readingSubtext, readingTypeLabel, newProfile} from '../engine.mjs';
 import {createStudySession} from '../study-session.mjs';
+import {renderStudySessionMarkup} from './render-study-session-helper.mjs';
 const app=fs.readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
 function fn(name){const start=app.indexOf(`function ${name}(`);assert.ok(start>=0);const tail=app.slice(start);const end=tail.indexOf('\nfunction ',1);return end<0?tail:tail.slice(0,end);}
 import {KANJI_READINGS} from '../kanji-readings.mjs';
@@ -32,12 +33,13 @@ function renderer(kind,remaining,feedback={correct:true,answer:'answer'},{subjec
   wrapUp:{available:false,active:false},
   milestone:null,
  };
- const c=vm.createContext({sv:studyView,esc:String,readingsOf:s=>s.readings,icon:()=>'',glyph:s=>s.character,charLenClass:()=>'char-len-1',KANJI_READINGS,subjectDetails:()=>'',renderLevelUpTooltip:()=>'',safeHref:x=>x,hoursText:()=>'',renderKanjiReadings:(it)=>{
-  const d=KANJI_READINGS[it.character];
-  return `<div class="kanji-readings-grid"><div class="reading-column is-primary"><span class="reading-column-title">On’yomi</span><p class="reading-column-items">${d.onyomi.join(', ')}</p></div><div class="reading-column"><span class="reading-column-title">Kun’yomi</span><p class="reading-column-items">${d.kunyomi.join(', ')}</p></div><div class="reading-column"><span class="reading-column-title">Nanori</span><p class="reading-column-items is-none">None</p></div></div>`;
- }});
- vm.runInContext(fn('renderStudySession'),c);
- return {c,html:()=>vm.runInContext('renderStudySession(sv)',c)};
+ const html = () => renderStudySessionMarkup(studyView, {
+  renderKanjiReadings: (it) => {
+   const d=KANJI_READINGS[it.character];
+   return `<div class="kanji-readings-grid"><div class="reading-column is-primary"><span class="reading-column-title">On’yomi</span><p class="reading-column-items">${d.onyomi.join(', ')}</p></div><div class="reading-column"><span class="reading-column-title">Kun’yomi</span><p class="reading-column-items">${d.kunyomi.join(', ')}</p></div><div class="reading-column"><span class="reading-column-title">Nanori</span><p class="reading-column-items is-none">None</p></div></div>`;
+  },
+ });
+ return {html};
 }
 for(const kind of ['meaning','reading'])for(const correct of [true,false]){
  test(`Item info is available after answering: ${kind}, correct=${correct}`,()=>{
@@ -84,13 +86,32 @@ test('Kanji readings dataset accurately maps On’yomi, Kun’yomi, and Nanori f
  assert.deepEqual(KANJI_READINGS['椎'], { onyomi: ['つい'], kunyomi: ['しい'], nanori: [], primaryType: 'onyomi' });
 });
 test('Wrap up preserves all unstarted subjects and can be cancelled repeatedly',()=>{
- const selected=Array.from({length:25},(_,n)=>({id:String(n)}));
- const s={mode:'review',phase:'quiz',selected:[...selected],unstarted:selected.slice(10),queue:[{id:'0',kind:'meaning'}],finished:[],wrappingUp:false};
+ const subjects=Array.from({length:25},(_,n)=>({id:`radical:${n}`,type:'radical',level:1,character:'一',meaning:`Item ${n}`,meanings:[`Item ${n}`]}));
+ const subjectsById=new Map(subjects.map(s=>[s.id,s]));
+ let profile=newProfile('Test');
+ for(const s of subjects) profile.progress[s.id]={stage:1,availableAt:0,mistakes:0};
+ const studySession=createStudySession({
+  getItems:()=>subjects,
+  getItem:id=>subjectsById.get(id)||null,
+  getProfile:()=>profile,
+  saveProfile:next=>{profile=next;return true;},
+  getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
+  now:()=>1000,
+ });
+ assert.equal(studySession.start({mode:'review'}).ok,true);
+ const initialSubjectId=studySession.view().item.id;
  for(let n=0;n<3;n++){
-  toggleReviewWrapUp(s);assert.equal(s.selected.length,10);assert.equal(s.unstarted.length,0);assert.equal(s.wrappingUp,true);
-  toggleReviewWrapUp(s);assert.deepEqual(s.selected,selected);assert.deepEqual(s.unstarted,selected.slice(10));
+  assert.equal(studySession.toggleWrapUp().ok,true);
+  assert.equal(studySession.view().wrapUp.active,true);
+  assert.equal(studySession.view().wrapUp.pausedCount,15);
+  assert.equal(studySession.view().progress.selectedCount,10);
+  assert.equal(studySession.toggleWrapUp().ok,true);
+  assert.equal(studySession.view().wrapUp.active,false);
+  assert.equal(studySession.view().wrapUp.pausedCount,0);
+  assert.equal(studySession.view().progress.selectedCount,25);
  }
- assert.deepEqual(s.queue,[{id:'0',kind:'meaning'}]);assert.deepEqual(s.finished,[]);
+ assert.equal(studySession.view().item.id,initialSubjectId);
+ assert.equal(studySession.view().progress.finishedCount,0);
 });
 test('Milestone dismissal clears milestone silently without firing onChange',async()=>{
  const rad={id:'radical:test',type:'radical',level:1,character:'一',meaning:'Ground',meanings:['Ground']};
@@ -123,15 +144,57 @@ test('Wrap-up redraw preserves the current input and cursor',()=>{
  vm.runInContext(fn('renderPreservingAnswer'),c);vm.runInContext('renderPreservingAnswer()',c);
  assert.equal(input.value,'にほn');assert.equal(input.selectionStart,3);assert.ok(focused);
 });
-test('Random queues retain all parts and placement never grants an incomplete subject',()=>{
- const items=Array.from({length:15},(_,n)=>({...item,id:String(n)}));
- const expected=items.flatMap(i=>['meaning','reading'].map(kind=>`${i.id}:${kind}`)).sort();
- for(let run=0;run<100;run++){
-  const queue=buildQuizQueue(items);assert.deepEqual(queue.map(q=>`${q.id}:${q.kind}`).sort(),expected);
-  for(let count=1;count<queue.length;count++){
-   const answers=queue.slice(0,count).map(q=>({...q,correct:true}));
-   const score=scorePlacement(answers,{expected:queue});
-   for(const id of score.grantIds)assert.ok(['meaning','reading'].every(kind=>answers.some(q=>q.id===id&&q.kind===kind)));
+test('Random queues retain all parts and placement never grants an incomplete subject',async()=>{
+ const subjects=Array.from({length:15},(_,n)=>({...item,id:`kanji:${n}`,level:1,dependencies:[]}));
+ const subjectsById=new Map(subjects.map(s=>[s.id,s]));
+ const expected=subjects.flatMap(s=>['meaning','reading'].map(kind=>`${s.id}:${kind}`)).sort();
+
+ // Free Practice builds a full shuffled queue retaining every meaning + reading part.
+ for(let run=0;run<10;run++){
+  const practice=createStudySession({
+   getItems:()=>subjects,
+   getItem:id=>subjectsById.get(id)||null,
+   getProfile:()=>newProfile('Test'),
+   saveProfile:()=>true,
+   getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
+  });
+  assert.equal(practice.start({mode:'practice',items:subjects,limit:15}).ok,true);
+  const seen=[];
+  while(practice.view().phase==='quiz'){
+   const v=practice.view();
+   seen.push(`${v.item.id}:${v.kind}`);
+   const ans=v.kind==='meaning'?v.item.meaning:v.item.readings[0];
+   await practice.submitAnswer({answer:ans});
+   await practice.continueAnswer();
+  }
+  assert.deepEqual(seen.sort(),expected);
+ }
+
+ // Placement early 8-streak finish never grants Guru I to a subject with an unanswered part.
+ for(let run=0;run<10;run++){
+  let profile=newProfile('Test');
+  const placement=createStudySession({
+   getItems:()=>subjects,
+   getItem:id=>subjectsById.get(id)||null,
+   getProfile:()=>profile,
+   saveProfile:next=>{profile=next;return true;},
+   getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
+   now:()=>1000,
+  });
+  assert.equal(placement.start({mode:'placement'}).ok,true);
+  const answeredBySubject=new Map();
+  while(placement.view().phase==='quiz'){
+   const v=placement.view();
+   if(!answeredBySubject.has(v.item.id)) answeredBySubject.set(v.item.id,new Set());
+   answeredBySubject.get(v.item.id).add(v.kind);
+   const ans=v.kind==='meaning'?v.item.meaning:v.item.readings[0];
+   await placement.submitAnswer({answer:ans});
+   await placement.continueAnswer();
+  }
+  assert.equal(placement.view().phase,'done');
+  for(const id of placement.view().completion.placementGranted){
+   const parts=answeredBySubject.get(id);
+   assert.ok(parts?.has('meaning')&&parts?.has('reading'),`${id} must not be granted without both meaning and reading`);
   }
  }
 });
