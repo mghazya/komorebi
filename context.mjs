@@ -638,6 +638,14 @@ export function recordContextCompletion(profile, pack, score, now = Date.now()) 
   return next;
 }
 
+function formatEnglishQuote(text, { allowSpeakerPrefix = false } = {}) {
+  if (typeof text !== 'string') return '';
+  const trimmed = text.trim();
+  if (!trimmed) return '';
+  const pattern = allowSpeakerPrefix ? /^(?:[“"]|A:\s)/ : /^[“"]/;
+  return pattern.test(trimmed) ? trimmed : `“${trimmed}”`;
+}
+
 /**
  * Create a Practice in Context controller behind an HTML-free seam.
  * @param {object} adapters
@@ -653,6 +661,7 @@ export function createContextPractice(adapters = {}) {
 
   let session = null;
   let busy = false;
+  let saving = false;
   let busyMessage = null;
   let epoch = 0;
   let runToken = 0;
@@ -664,6 +673,18 @@ export function createContextPractice(adapters = {}) {
     onBusy?.(busy, busy ? busyMessage : undefined);
   }
 
+  function projectFeedback(feedback) {
+    if (!feedback) return null;
+    if (!feedback.workedExample) return feedback;
+    return {
+      ...feedback,
+      workedExample: {
+        ...feedback.workedExample,
+        englishText: formatEnglishQuote(feedback.workedExample.english),
+      },
+    };
+  }
+
   function view() {
     if (!session) {
       return {
@@ -672,7 +693,10 @@ export function createContextPractice(adapters = {}) {
         busyMessage,
       };
     }
-    return {
+    const resolvedCount = Object.keys(session.resolved || {}).length;
+    const totalQuestions = session.questions.length;
+    const progressPct = totalQuestions > 0 ? Math.round((resolvedCount / totalQuestions) * 100) : 0;
+    const base = {
       active: true,
       busy,
       busyMessage,
@@ -681,12 +705,106 @@ export function createContextPractice(adapters = {}) {
       pack: session.pack,
       questions: session.questions,
       position: session.position,
-      totalQuestions: session.questions.length,
+      totalQuestions,
+      resolvedCount,
+      progressPct,
       inFollowUp: session.inFollowUp,
       showReading: session.showReading,
       activeWordHelp: session.activeWordHelp,
       selectedChoice: session.selectedChoice,
-      feedback: session.feedback,
+      saveFailed: Boolean(session.saveFailed),
+    };
+
+    if (session.phase === 'saving') {
+      return {
+        ...base,
+        score: session.score || null,
+        eyebrow: 'PRACTICE IN CONTEXT',
+        feedback: null,
+        canStartFollowUp: false,
+        canAdvance: false,
+        nextActionLabel: null,
+      };
+    }
+
+    if (session.phase === 'done') {
+      const score = session.score || scoreContextSession(session);
+      const recap = session.questions.map((qItem, idx) => {
+        const pat = session.pack.patterns[qItem.patternIndex];
+        const firstCorrect = session.firstAttempts?.[qItem.id] === true;
+        const followUpResult = session.followUpResults?.[qItem.id] || score.followUp?.items?.[qItem.id] || null;
+        return {
+          questionId: qItem.id,
+          index: idx,
+          pattern: pat.pattern,
+          japanese: qItem.japanese,
+          firstCorrect,
+          followUpResult: followUpResult ? deepCopy(followUpResult) : null,
+        };
+      });
+      const curPackIdx = CONTEXT_PACKS.findIndex((pItem) => pItem.id === session.pack.id);
+      const nextPack = curPackIdx >= 0 && curPackIdx < CONTEXT_PACKS.length - 1 ? CONTEXT_PACKS[curPackIdx + 1] : null;
+      return {
+        ...base,
+        score,
+        eyebrow: `PRACTICE IN CONTEXT · ${session.pack.title.toUpperCase()}`,
+        recap,
+        nextPack,
+        feedback: null,
+        canStartFollowUp: false,
+        canAdvance: false,
+        nextActionLabel: null,
+      };
+    }
+
+    const q = session.questions[session.position];
+    const pat = session.pack.patterns[q.patternIndex];
+    const activeQ = session.inFollowUp ? q.followUp : q;
+    const isResolved = Boolean(session.resolved?.[q.id]);
+    const isAwaitingFollowUp = !session.inFollowUp && Boolean(session.awaitingFollowUp?.[q.id]);
+    const choicesLocked = isResolved || isAwaitingFollowUp;
+    const tried = session.triedChoices?.[activeQ.id] || [];
+    const choices = activeQ.choices.map((c) => {
+      const isSelected = session.selectedChoice === c.id;
+      const wasTried = tried.includes(c.id);
+      const stateClass = isSelected
+        ? (c.id === activeQ.correctChoice ? 'is-correct' : 'is-incorrect')
+        : (wasTried ? (c.id === activeQ.correctChoice ? 'is-correct' : 'is-tried-wrong') : '');
+      return {
+        ...c,
+        isSelected,
+        wasTried,
+        stateClass,
+        disabled: choicesLocked,
+      };
+    });
+
+    return {
+      ...base,
+      eyebrow: session.inFollowUp
+        ? `FOLLOW-UP FOR QUESTION ${session.position + 1} · SAME GRAMMAR POINT`
+        : `QUESTION ${session.position + 1} OF ${totalQuestions} · ${q.isFreshSentence ? 'FRESH UNSEEN SENTENCE' : 'EXAMPLE CHECK'}`,
+      pattern: {
+        ...pat,
+        index: q.patternIndex,
+        total: session.pack.patterns.length,
+        linkedSubjects: (pat.subjectIds || []).map((id) => getItem(id)).filter(Boolean),
+      },
+      question: q,
+      activeQuestion: activeQ,
+      targetMeaningText: formatEnglishQuote(activeQ.targetMeaning, { allowSpeakerPrefix: true }),
+      choices,
+      choicesLocked,
+      isResolved,
+      isAwaitingFollowUp,
+      canStartFollowUp: isAwaitingFollowUp,
+      canAdvance: isResolved,
+      nextActionLabel: isResolved
+        ? (session.position < totalQuestions - 1
+          ? `Next question (${session.position + 2} of ${totalQuestions})`
+          : 'Finish practice')
+        : null,
+      feedback: projectFeedback(session.feedback),
     };
   }
 
@@ -728,8 +846,25 @@ export function createContextPractice(adapters = {}) {
     };
   }
 
+  function isStaleAsync(ownerId, capturedEpoch, capturedRunToken, capturedAsyncToken, { clearSessionOnOwnerChange = false } = {}) {
+    const currentOwnerId = getProfile()?.id ?? null;
+    const isStale = capturedEpoch !== epoch ||
+      capturedRunToken !== runToken ||
+      capturedAsyncToken !== asyncToken ||
+      currentOwnerId !== ownerId;
+    if (!isStale) return false;
+    if (capturedAsyncToken === asyncToken) {
+      if (busy) setBusyState(false);
+      saving = false;
+    }
+    if (clearSessionOnOwnerChange && currentOwnerId !== ownerId && capturedRunToken === runToken && capturedEpoch === epoch) {
+      session = null;
+    }
+    return true;
+  }
+
   async function open(packId = CONTEXT_PACK_META.id) {
-    if (busy) {
+    if (busy || saving) {
       return makeOutcome({ ok: false, blocked: true });
     }
     const targetPackId = packId || CONTEXT_PACK_META.id;
@@ -738,19 +873,6 @@ export function createContextPractice(adapters = {}) {
     const capturedEpoch = epoch;
     const capturedRunToken = ++runToken;
     const capturedAsyncToken = ++asyncToken;
-
-    function isStaleOpen(ownerId, capturedEpoch, capturedRunToken, capturedAsyncToken) {
-      const currentOwnerId = getProfile()?.id ?? null;
-      const isStale = capturedEpoch !== epoch ||
-        capturedRunToken !== runToken ||
-        capturedAsyncToken !== asyncToken ||
-        currentOwnerId !== ownerId;
-      if (!isStale) return false;
-      if (capturedAsyncToken === asyncToken && busy) {
-        setBusyState(false);
-      }
-      return true;
-    }
 
     setBusyState(true, 'Opening practice pack…');
     let pack;
@@ -761,7 +883,7 @@ export function createContextPractice(adapters = {}) {
         path: meta?.path,
       });
     } catch (error) {
-      if (isStaleOpen(ownerId, capturedEpoch, capturedRunToken, capturedAsyncToken)) {
+      if (isStaleAsync(ownerId, capturedEpoch, capturedRunToken, capturedAsyncToken)) {
         return makeOutcome({ ok: false, stale: true });
       }
       setBusyState(false);
@@ -772,7 +894,7 @@ export function createContextPractice(adapters = {}) {
       });
     }
 
-    if (isStaleOpen(ownerId, capturedEpoch, capturedRunToken, capturedAsyncToken)) {
+    if (isStaleAsync(ownerId, capturedEpoch, capturedRunToken, capturedAsyncToken)) {
       return makeOutcome({ ok: false, stale: true });
     }
 
@@ -782,13 +904,163 @@ export function createContextPractice(adapters = {}) {
     return makeOutcome({ ok: true });
   }
 
-  function leave({ force = false } = {}) {
-    if (busy && !force) {
+  function choose(choiceId) {
+    if (busy || saving) {
       return makeOutcome({ ok: false, blocked: true });
     }
-    if (force && busy) {
+    if (!session || session.phase !== 'quiz') {
+      return makeOutcome({ ok: false });
+    }
+    const q = session.questions?.[session.position];
+    if (!q || session.resolved?.[q.id]) {
+      return makeOutcome({ ok: false });
+    }
+    if (!session.inFollowUp && session.awaitingFollowUp?.[q.id]) {
+      return makeOutcome({ ok: false, blocked: true });
+    }
+    const nextSession = selectContextChoice(session, choiceId);
+    if (nextSession === session) {
+      return makeOutcome({ ok: false });
+    }
+    session = nextSession;
+    onChange?.(view());
+    return makeOutcome({ ok: true });
+  }
+
+  function startFollowUp() {
+    if (busy || saving) {
+      return makeOutcome({ ok: false, blocked: true });
+    }
+    if (!session || session.phase !== 'quiz') {
+      return makeOutcome({ ok: false });
+    }
+    const nextSession = startContextFollowUp(session);
+    if (nextSession === session) {
+      return makeOutcome({ ok: false });
+    }
+    session = nextSession;
+    onChange?.(view());
+    return makeOutcome({ ok: true });
+  }
+
+  async function next() {
+    if (busy || saving) {
+      return makeOutcome({ ok: false, blocked: true });
+    }
+    if (!session || session.phase !== 'quiz') {
+      return makeOutcome({ ok: false });
+    }
+    const q = session.questions?.[session.position];
+    if (!q || !session.resolved?.[q.id]) {
+      const notice = q && session.awaitingFollowUp?.[q.id] && !session.inFollowUp
+        ? 'Try the follow-up question for this grammar point before moving on.'
+        : 'Choose an answer and read the explanation before moving on.';
+      return makeOutcome({ ok: false, blocked: true, notice });
+    }
+
+    if (session.position < session.questions.length - 1) {
+      session = {
+        ...session,
+        position: session.position + 1,
+        inFollowUp: false,
+        showReading: false,
+        activeWordHelp: null,
+        selectedChoice: null,
+        feedback: null,
+      };
+      onChange?.(view());
+      return makeOutcome({ ok: true, advanced: true });
+    }
+
+    const score = scoreContextSession(session);
+    if (!score.complete) {
+      return makeOutcome({ ok: false, blocked: true });
+    }
+
+    const currentProfile = getProfile();
+    if (!isPlainObject(currentProfile)) {
+      session = {
+        ...session,
+        score,
+        phase: 'done',
+        feedback: null,
+        saveFailed: true,
+      };
+      onChange?.(view());
+      return makeOutcome({
+        ok: false,
+        saveFailed: true,
+        completed: true,
+        notice: 'Your completion could not be saved right now, so your profile is unchanged.',
+      });
+    }
+
+    const ownerId = currentProfile.id ?? null;
+    const capturedEpoch = epoch;
+    const capturedRunToken = runToken;
+    const capturedAsyncToken = ++asyncToken;
+    const nextProfile = recordContextCompletion(currentProfile, session.pack, score, now());
+
+    saving = true;
+    session = {
+      ...session,
+      score,
+      phase: 'saving',
+      feedback: null,
+      saveFailed: false,
+    };
+    onChange?.(view());
+
+    let result;
+    try {
+      result = await saveProfile(nextProfile);
+    } catch {
+      result = false;
+    }
+
+    if (isStaleAsync(ownerId, capturedEpoch, capturedRunToken, capturedAsyncToken, { clearSessionOnOwnerChange: true })) {
+      return makeOutcome({ ok: false, stale: true });
+    }
+
+    saving = false;
+    if (result !== true) {
+      const notice = result === 'blocked'
+        ? 'Resolve the cloud connection before making more changes.'
+        : 'Your completion could not be saved right now, so your profile is unchanged.';
+      session = {
+        ...session,
+        phase: 'done',
+        saveFailed: true,
+      };
+      onChange?.(view());
+      return makeOutcome({
+        ok: false,
+        saveFailed: true,
+        completed: true,
+        notice,
+      });
+    }
+
+    session = {
+      ...session,
+      phase: 'done',
+      saveFailed: false,
+    };
+    onChange?.(view());
+    return makeOutcome({
+      ok: true,
+      completed: true,
+    });
+  }
+
+  function leave({ force = false } = {}) {
+    if ((busy || saving) && !force) {
+      return makeOutcome({ ok: false, blocked: true });
+    }
+    if (force && (busy || saving)) {
       asyncToken += 1;
-      setBusyState(false);
+      saving = false;
+      if (busy) setBusyState(false);
     }
     runToken += 1;
     session = null;
@@ -799,6 +1071,7 @@ export function createContextPractice(adapters = {}) {
     epoch += 1;
     runToken += 1;
     asyncToken += 1;
+    saving = false;
     if (busy) {
       setBusyState(false);
     } else {
@@ -812,6 +1085,9 @@ export function createContextPractice(adapters = {}) {
     catalog,
     view,
     open,
+    choose,
+    startFollowUp,
+    next,
     leave,
     reset,
   };

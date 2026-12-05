@@ -119,158 +119,139 @@ test('Pack loads on demand only when opened, and a failed pack download leaves l
   );
 });
 
-test('Wrong-answer flow: explains misunderstanding, locks missed sentence against immediate repeat, shows fresh follow-up, and shows worked example on follow-up miss', () => {
-  const s0 = createContextSession(packRaw);
+test('Wrong-answer flow: explains misunderstanding, locks missed sentence against immediate repeat, shows fresh follow-up, and shows worked example on follow-up miss', async () => {
   const level1Map = new Map(level1Raw.map((i) => [i.id, i]));
-  const c = vm.createContext({
-    session: s0,
+  const controller = createContextPractice({
+    fetch: async () => ({ ok: true, json: async () => packRaw }),
+    getProfile: () => newProfile('Learner', 'learner-1'),
     getItem: (id) => level1Map.get(id),
-    scoreContextSession,
-    esc: (v) => String(v ?? ''),
-    icon: () => '',
-    glyph: (i) => i.character || '',
   });
-  const renderCode = appSource.slice(
-    appSource.indexOf('function renderContextSession('),
-    appSource.indexOf('function leaveSession(')
-  );
-  vm.runInContext(renderCode, c);
 
-  // 1. Question 1 rendered alone, reading hidden by default
-  const html1 = vm.runInContext('renderContextSession(session)', c);
-  assert.match(html1, /QUESTION 1 OF 6/);
-  assert.doesNotMatch(html1, /QUESTION 2 OF 6/);
-  assert.match(html1, /Show reading/);
-  assert.doesNotMatch(html1, /ふじさんは おおきい やま です。/);
+  await controller.open('pack:beginner-1');
 
-  // 2. Toggle Show reading on
-  c.session = { ...s0, showReading: true };
-  const htmlReading = vm.runInContext('renderContextSession(session)', c);
-  assert.match(htmlReading, /Hide reading/);
-  assert.match(htmlReading, /ふじさんは おおきい やま です。/);
+  // 1. Question 1 starts in quiz phase with reading hidden and no feedback
+  const v1 = controller.view();
+  assert.equal(v1.phase, 'quiz');
+  assert.equal(v1.eyebrow, 'QUESTION 1 OF 6 · EXAMPLE CHECK');
+  assert.equal(v1.showReading, false);
+  assert.equal(v1.question.japanese, 'ふじ山は大きい山です。');
+  assert.equal(v1.pattern.linkedSubjects.length > 0, true);
 
-  // 3. Select wrong choice A on Q1:
+  // 2. Select wrong choice A on Q1:
   //    - Explains why Choice A doesn't work
-  //    - Records Q1 as a first-attempt miss
-  //    - Disables repeating Q1 ("B" on Q1 is ignored while awaiting follow-up)
-  //    - Offers "Try follow-up question" instead of repeating the missed sentence
-  const sWrong = selectContextChoice(c.session, 'A');
-  assert.equal(sWrong.firstAttempts['question:wa-desu-1'], false);
-  assert.equal(sWrong.awaitingFollowUp['question:wa-desu-1'], true);
-  assert.equal(Boolean(sWrong.resolved['question:wa-desu-1']), false);
+  //    - Locks Q1 against immediately repeating the missed sentence ("B" is blocked)
+  //    - Offers "Try follow-up question" (canStartFollowUp: true, canAdvance: false)
+  const wrongOut = controller.choose('A');
+  assert.equal(wrongOut.ok, true);
+  assert.equal(wrongOut.view.feedback.stage, 'primary');
+  assert.equal(wrongOut.view.feedback.correct, false);
+  assert.match(wrongOut.view.feedback.explanation, /大きい \(おおきい\) means “big,” not “above”/);
+  assert.equal(wrongOut.view.canStartFollowUp, true);
+  assert.equal(wrongOut.view.canAdvance, false);
+  assert.equal(wrongOut.view.choices.find((c) => c.id === 'A').stateClass, 'is-incorrect');
+  assert.equal(wrongOut.view.choices.find((c) => c.id === 'B').disabled, true);
 
-  const sAttemptRepeat = selectContextChoice(sWrong, 'B');
-  assert.equal(sAttemptRepeat, sWrong, 'Must not allow immediately repeating the missed sentence');
+  const repeatOut = controller.choose('B');
+  assert.equal(repeatOut.ok, false);
+  assert.equal(repeatOut.blocked, true);
 
-  c.session = sWrong;
-  const htmlWrong = vm.runInContext('renderContextSession(session)', c);
-  assert.match(htmlWrong, /Why Choice A doesn’t work/);
-  assert.match(htmlWrong, /大きい \(おおきい\) means “big,” not “above”/);
-  assert.match(htmlWrong, /data-action="start-context-followup"/);
-  assert.match(htmlWrong, /Try follow-up question/);
-  assert.doesNotMatch(htmlWrong, /data-action="next-context-question"/);
+  const blockedAdvance = await controller.next();
+  assert.equal(blockedAdvance.ok, false);
+  assert.equal(blockedAdvance.blocked, true);
+  assert.match(blockedAdvance.notice, /follow-up/i);
 
-  // 4. Transition to fresh follow-up question for Q1 (same grammar point は…です, fresh sentence あの女の人は大人です。)
-  const sFollowUp = startContextFollowUp(sWrong);
-  assert.equal(sFollowUp.inFollowUp, true);
-  c.session = sFollowUp;
-  const htmlFollowUp = vm.runInContext('renderContextSession(session)', c);
-  assert.match(htmlFollowUp, /FOLLOW-UP FOR QUESTION 1 · SAME GRAMMAR POINT/);
-  assert.match(htmlFollowUp, /あの女の人は大人です。/);
-  assert.doesNotMatch(htmlFollowUp, /<p class="context-sentence-jp" lang="ja">ふじ山は大きい山です。<\/p>/);
+  // 3. Transition to fresh follow-up question for Q1 (same grammar point は…です, fresh sentence あの女の人は大人です。)
+  const fuStart = controller.startFollowUp();
+  assert.equal(fuStart.ok, true);
+  assert.equal(fuStart.view.inFollowUp, true);
+  assert.equal(fuStart.view.eyebrow, 'FOLLOW-UP FOR QUESTION 1 · SAME GRAMMAR POINT');
+  assert.equal(fuStart.view.activeQuestion.japanese, 'あの女の人は大人です。');
+  assert.equal(fuStart.view.feedback, null);
 
-  // 5. Answer Q1 follow-up correctly ('A'):
-  //    - Original remains recorded as a first-attempt miss (false)
-  //    - Follow-up is recorded separately as understood (true, workedExampleShown: false)
-  //    - Question step is resolved so learner can continue to Q2
-  const sFollowUpRight = selectContextChoice(sFollowUp, 'A');
-  assert.equal(sFollowUpRight.firstAttempts['question:wa-desu-1'], false);
-  assert.deepEqual(sFollowUpRight.followUpResults['question:wa-desu-1'], {
-    questionId: 'question:wa-desu-1',
-    followUpId: 'followup:wa-desu-1',
-    choiceId: 'A',
-    correct: true,
-    workedExampleShown: false,
-  });
-  assert.equal(sFollowUpRight.resolved['question:wa-desu-1'], true);
-  c.session = sFollowUpRight;
-  const htmlFollowUpRight = vm.runInContext('renderContextSession(session)', c);
-  assert.match(htmlFollowUpRight, /Choice A is correct/);
-  assert.doesNotMatch(htmlFollowUpRight, /WORKED EXAMPLE/);
-  assert.match(htmlFollowUpRight, /data-action="next-context-question"/);
+  // 4. Answer Q1 follow-up correctly ('A') -> resolves question so learner can continue to Q2
+  const fuRight = controller.choose('A');
+  assert.equal(fuRight.ok, true);
+  assert.equal(fuRight.view.feedback.stage, 'followup');
+  assert.equal(fuRight.view.feedback.correct, true);
+  assert.equal(fuRight.view.feedback.workedExample, null);
+  assert.equal(fuRight.view.canAdvance, true);
+  assert.equal(fuRight.view.nextActionLabel, 'Next question (2 of 6)');
 
-  // 6. Now test missing BOTH the original question AND the follow-up on Q2:
-  //    - Shows a worked example and lets the learner continue
-  let sQ2 = { ...sFollowUpRight, position: 1, inFollowUp: false, showReading: false, selectedChoice: null, feedback: null };
-  sQ2 = selectContextChoice(sQ2, 'A'); // miss Q2 original (correct is 'C')
-  assert.equal(sQ2.firstAttempts['question:wa-desu-2'], false);
-  sQ2 = startContextFollowUp(sQ2);
-  assert.equal(sQ2.inFollowUp, true);
+  // 5. Advance to Q2, miss BOTH original ('A') AND follow-up ('A') -> worked example attached and step resolved
+  const advQ2 = await controller.next();
+  assert.equal(advQ2.ok, true);
+  assert.equal(advQ2.advanced, true);
+  assert.equal(advQ2.view.position, 1);
 
-  // Miss Q2 follow-up too (choose 'A' instead of 'B')
-  const sQ2FollowUpWrong = selectContextChoice(sQ2, 'A');
-  assert.equal(sQ2FollowUpWrong.firstAttempts['question:wa-desu-2'], false);
-  assert.deepEqual(sQ2FollowUpWrong.followUpResults['question:wa-desu-2'], {
-    questionId: 'question:wa-desu-2',
-    followUpId: 'followup:wa-desu-2',
-    choiceId: 'A',
-    correct: false,
-    workedExampleShown: true,
-  });
-  assert.equal(sQ2FollowUpWrong.resolved['question:wa-desu-2'], true, 'Learner can continue after reviewing worked example');
-  assert.ok(sQ2FollowUpWrong.feedback.workedExample);
-
-  c.session = sQ2FollowUpWrong;
-  const htmlWorked = vm.runInContext('renderContextSession(session)', c);
-  assert.match(htmlWorked, /Why Choice A doesn’t work/);
-  assert.match(htmlWorked, /WORKED EXAMPLE/);
-  assert.match(htmlWorked, /あの山はふじ山です。/);
-  assert.match(htmlWorked, /Step 1: Identify who or what the sentence is about/);
-  assert.match(htmlWorked, /data-action="next-context-question"/);
+  controller.choose('A'); // miss Q2 original (correct is 'C')
+  controller.startFollowUp();
+  const q2FuMiss = controller.choose('A'); // miss Q2 follow-up (correct is 'B')
+  assert.equal(q2FuMiss.ok, true);
+  assert.equal(q2FuMiss.view.feedback.correct, false);
+  assert.equal(q2FuMiss.view.canAdvance, true);
+  assert.ok(q2FuMiss.view.feedback.workedExample);
+  assert.equal(q2FuMiss.view.feedback.workedExample.japanese, 'あの山はふじ山です。');
+  assert.match(q2FuMiss.view.feedback.workedExample.englishText, /^“.*”$/);
+  assert.match(q2FuMiss.view.feedback.workedExample.breakdown, /Step 1: Identify who or what the sentence is about/);
 });
 
-test('Separate first-attempt and follow-up scoring + unfinished pack guard', () => {
-  let s = createContextSession(packRaw);
-
-  // Q1: miss original ('A'), start follow-up, answer follow-up right ('A')
-  s = selectContextChoice(s, 'A');
-  assert.equal(scoreContextSession(s).complete, false, 'Awaiting follow-up is not resolved');
-  s = startContextFollowUp(s);
-  s = selectContextChoice(s, 'A');
-  assert.equal(s.firstAttempts['question:wa-desu-1'], false);
-  assert.equal(s.followUpResults['question:wa-desu-1'].correct, true);
-  assert.equal(s.resolved['question:wa-desu-1'], true);
-
-  // Unfinished after 1 question: score.complete is false and recordContextCompletion refuses
-  const partialScore = scoreContextSession(s);
-  assert.equal(partialScore.complete, false);
-  assert.equal(partialScore.resolvedCount, 1);
+test('Separate first-attempt and follow-up scoring + unfinished pack guard', async () => {
+  let savedProfile = null;
+  let saveCalls = 0;
   const learner = newProfile('Learner 1', 'learner-1');
-  assert.throws(
-    () => recordContextCompletion(learner, s.pack, partialScore),
-    (err) => err instanceof ContextPackError && err.code === 'INCOMPLETE_PACK'
-  );
+  const controller = createContextPractice({
+    fetch: async () => ({ ok: true, json: async () => packRaw }),
+    getProfile: () => learner,
+    saveProfile: async (nextProfile) => {
+      saveCalls += 1;
+      savedProfile = nextProfile;
+      return true;
+    },
+  });
+
+  await controller.open('pack:beginner-1');
+
+  // Q1: miss original ('A'), blocked before follow-up, start follow-up, answer follow-up right ('A')
+  controller.choose('A');
+  const blockedMid = await controller.next();
+  assert.equal(blockedMid.ok, false);
+  assert.equal(blockedMid.blocked, true);
+  assert.equal(saveCalls, 0);
+
+  controller.startFollowUp();
+  controller.choose('A');
+  assert.equal(controller.view().canAdvance, true);
+  await controller.next();
+
+  // Unfinished after 1 question: leaving does not save completion
+  assert.equal(saveCalls, 0);
 
   // Q2: right on 1st try ('C')
-  s = { ...s, position: 1, inFollowUp: false, selectedChoice: null, feedback: null };
-  s = selectContextChoice(s, 'C');
+  controller.choose('C');
+  await controller.next();
 
   // Q3: miss original ('B'), start follow-up, miss follow-up too ('A' instead of 'C') -> worked example shown
-  s = { ...s, position: 2, inFollowUp: false, selectedChoice: null, feedback: null };
-  s = selectContextChoice(s, 'B');
-  s = startContextFollowUp(s);
-  s = selectContextChoice(s, 'A');
-  assert.equal(s.followUpResults['question:no-modifier-1'].correct, false);
-  assert.equal(s.followUpResults['question:no-modifier-1'].workedExampleShown, true);
-  assert.equal(s.resolved['question:no-modifier-1'], true);
+  controller.choose('B');
+  controller.startFollowUp();
+  controller.choose('A');
+  assert.ok(controller.view().feedback.workedExample);
+  await controller.next();
 
   // Q4..Q6: right on 1st try ('C', 'B', 'A')
-  for (const [pos, pick] of [[3, 'C'], [4, 'B'], [5, 'A']]) {
-    s = { ...s, position: pos, inFollowUp: false, selectedChoice: null, feedback: null };
-    s = selectContextChoice(s, pick);
+  for (const [idx, pick] of [[3, 'C'], [4, 'B'], [5, 'A']]) {
+    controller.choose(pick);
+    if (idx < 5) {
+      await controller.next();
+    }
   }
 
-  const finalScore = scoreContextSession(s);
+  const doneOut = await controller.next();
+  assert.equal(doneOut.ok, true);
+  assert.equal(doneOut.completed, true);
+  assert.equal(doneOut.view.phase, 'done');
+  assert.equal(saveCalls, 1);
+
+  const finalScore = doneOut.view.score;
   assert.equal(finalScore.complete, true);
   assert.equal(finalScore.total, 6);
   assert.equal(finalScore.correct, 4, '4 of 6 answered right on the first attempt');
@@ -294,10 +275,11 @@ test('Separate first-attempt and follow-up scoring + unfinished pack guard', () 
       },
     },
   });
+  assert.deepEqual(savedProfile.contextPractice['pack:beginner-1'].lastScore, { correct: 4, total: 6 });
 });
 
-test('Completing, missing, or leaving a question never changes existing kanji stages or review dates', () => {
-  const baseProfile = {
+test('Completing, missing, or leaving a question never changes existing kanji stages or review dates', async () => {
+  let baseProfile = {
     id: 'learner-srs',
     name: 'SRS Learner',
     createdAt: 1762300000000,
@@ -313,54 +295,67 @@ test('Completing, missing, or leaving a question never changes existing kanji st
   };
   const snapshotProgress = JSON.stringify(baseProfile.progress);
   const snapshotHistory = JSON.stringify(baseProfile.history);
+  let saveCalls = 0;
+
+  const controller = createContextPractice({
+    fetch: async () => ({ ok: true, json: async () => packRaw }),
+    getProfile: () => baseProfile,
+    saveProfile: async (nextProfile) => {
+      saveCalls += 1;
+      baseProfile = nextProfile;
+      return true;
+    },
+    now: () => 1762335000000,
+  });
 
   // 1. Leaving mid-pack after missing and answering follow-up does not touch profile at all
-  let midSession = createContextSession(packRaw);
-  midSession = selectContextChoice(midSession, 'C'); // miss Q1
-  midSession = startContextFollowUp(midSession);
-  midSession = selectContextChoice(midSession, 'A'); // resolve Q1 via follow-up
-  midSession = { ...midSession, position: 1, inFollowUp: false };
-  midSession = selectContextChoice(midSession, 'A'); // miss Q2 and leave
-  assert.equal(scoreContextSession(midSession).complete, false);
+  await controller.open('pack:beginner-1');
+  controller.choose('C'); // miss Q1
+  controller.startFollowUp();
+  controller.choose('A'); // resolve Q1 via follow-up
+  await controller.next();
+  controller.choose('A'); // miss Q2 and leave
+  controller.leave();
+  assert.equal(saveCalls, 0);
   assert.equal(JSON.stringify(baseProfile.progress), snapshotProgress);
 
   // 2. Completing the pack with misses & follow-ups updates only contextPractice
-  let fullSession = createContextSession(packRaw);
+  await controller.open('pack:beginner-1');
   // Q1: miss original ('A'), get follow-up right ('A')
-  fullSession = selectContextChoice(fullSession, 'A');
-  fullSession = startContextFollowUp(fullSession);
-  fullSession = selectContextChoice(fullSession, 'A');
+  controller.choose('A');
+  controller.startFollowUp();
+  controller.choose('A');
+  await controller.next();
   // Q2: right ('C')
-  fullSession = { ...fullSession, position: 1, inFollowUp: false, selectedChoice: null, feedback: null };
-  fullSession = selectContextChoice(fullSession, 'C');
+  controller.choose('C');
+  await controller.next();
   // Q3: right ('A')
-  fullSession = { ...fullSession, position: 2, inFollowUp: false, selectedChoice: null, feedback: null };
-  fullSession = selectContextChoice(fullSession, 'A');
+  controller.choose('A');
+  await controller.next();
   // Q4: miss original ('A'), miss follow-up ('A') -> worked example
-  fullSession = { ...fullSession, position: 3, inFollowUp: false, selectedChoice: null, feedback: null };
-  fullSession = selectContextChoice(fullSession, 'A');
-  fullSession = startContextFollowUp(fullSession);
-  fullSession = selectContextChoice(fullSession, 'A');
+  controller.choose('A');
+  controller.startFollowUp();
+  controller.choose('A');
+  await controller.next();
   // Q5: right ('B')
-  fullSession = { ...fullSession, position: 4, inFollowUp: false, selectedChoice: null, feedback: null };
-  fullSession = selectContextChoice(fullSession, 'B');
+  controller.choose('B');
+  await controller.next();
   // Q6: right ('A')
-  fullSession = { ...fullSession, position: 5, inFollowUp: false, selectedChoice: null, feedback: null };
-  fullSession = selectContextChoice(fullSession, 'A');
+  controller.choose('A');
 
-  const score = scoreContextSession(fullSession);
-  assert.equal(score.correct, 4);
-  assert.equal(score.total, 6);
-  assert.equal(score.complete, true);
-  assert.equal(score.followUp.attempted, 2);
-  assert.equal(score.followUp.correct, 1);
-  assert.equal(score.followUp.workedExamplesShown, 1);
+  const doneOut = await controller.next();
+  assert.equal(doneOut.ok, true);
+  assert.equal(saveCalls, 1);
+  assert.equal(doneOut.view.score.correct, 4);
+  assert.equal(doneOut.view.score.total, 6);
+  assert.equal(doneOut.view.score.followUp.attempted, 2);
+  assert.equal(doneOut.view.score.followUp.correct, 1);
+  assert.equal(doneOut.view.score.followUp.workedExamplesShown, 1);
 
-  const after = recordContextCompletion(baseProfile, fullSession.pack, score, 1762335000000);
-  assert.equal(JSON.stringify(after.progress), snapshotProgress, 'SRS stages and availableAt dates must be untouched');
-  assert.equal(JSON.stringify(after.history), snapshotHistory, 'SRS history must be untouched');
-  assert.equal(after.unlockedLevel, 2, 'unlockedLevel must be untouched');
-  assert.deepEqual(after.contextPractice['pack:beginner-1'], {
+  assert.equal(JSON.stringify(baseProfile.progress), snapshotProgress, 'SRS stages and availableAt dates must be untouched');
+  assert.equal(JSON.stringify(baseProfile.history), snapshotHistory, 'SRS history must be untouched');
+  assert.equal(baseProfile.unlockedLevel, 2, 'unlockedLevel must be untouched');
+  assert.deepEqual(baseProfile.contextPractice['pack:beginner-1'], {
     completedAt: 1762335000000,
     patterns: ['grammar:wa-desu', 'grammar:no-modifier', 'grammar:ni-ga-arimasu'],
     lastScore: { correct: 4, total: 6 },
@@ -693,36 +688,43 @@ test('Automated mechanical checks: coverage checklist, resumable skip, Packs 2-4
     assert.equal(getContextPackMeta(meta.id)?.path, packPathsById[meta.id]);
     const raw = JSON.parse(fs.readFileSync(new URL(`.${meta.path}`, import.meta.url), 'utf8'));
     let fetchedUrl = null;
-    const loadedPack = await loadContextPack({
-      packId: meta.id,
+    const controller = createContextPractice({
       fetch: async (url) => {
         fetchedUrl = url;
         return { ok: true, json: async () => raw };
       },
+      getProfile: () => learner,
+      saveProfile: async (nextProfile) => {
+        learner = nextProfile;
+        return true;
+      },
+      now: () => 1762340000000,
     });
-    assert.equal(fetchedUrl, meta.path, `${meta.id} must load on demand from ${meta.path}`);
 
-    let sess = createContextSession(loadedPack);
-    assert.equal(sess.questions.length, 6);
+    const openOut = await controller.open(meta.id);
+    assert.equal(openOut.ok, true);
+    assert.equal(fetchedUrl, meta.path, `${meta.id} must load on demand from ${meta.path}`);
+    assert.equal(controller.view().totalQuestions, 6);
 
     // Miss Q1 on first attempt, then get Q1 follow-up right; answer Q2..Q6 right on first attempt
-    const q1Wrong = sess.questions[0].choices.find((c) => c.id !== sess.questions[0].correctChoice).id;
-    sess = selectContextChoice(sess, q1Wrong);
-    sess = startContextFollowUp(sess);
-    sess = selectContextChoice(sess, sess.questions[0].followUp.correctChoice);
+    const q1 = controller.view().question;
+    const q1Wrong = q1.choices.find((c) => c.id !== q1.correctChoice).id;
+    controller.choose(q1Wrong);
+    controller.startFollowUp();
+    controller.choose(q1.followUp.correctChoice);
+    await controller.next();
 
-    for (let i = 1; i < sess.questions.length; i++) {
-      sess = { ...sess, position: i, inFollowUp: false, selectedChoice: null, feedback: null };
-      sess = selectContextChoice(sess, sess.questions[i].correctChoice);
+    for (let i = 1; i < 6; i++) {
+      controller.choose(controller.view().question.correctChoice);
+      const nextOut = await controller.next();
+      if (i === 5) {
+        assert.equal(nextOut.ok, true);
+        assert.equal(nextOut.completed, true);
+        assert.equal(nextOut.view.score.correct, 5);
+        assert.equal(nextOut.view.score.followUp.attempted, 1);
+        assert.equal(nextOut.view.score.followUp.correct, 1);
+      }
     }
-
-    const score = scoreContextSession(sess);
-    assert.equal(score.complete, true);
-    assert.equal(score.correct, 5);
-    assert.equal(score.followUp.attempted, 1);
-    assert.equal(score.followUp.correct, 1);
-
-    learner = recordContextCompletion(learner, loadedPack, score, 1762340000000);
   }
 
   // Verify all new packs saved their separate first-attempt and follow-up scores without touching SRS
@@ -1092,7 +1094,7 @@ test('Validator enforces all structural and mechanical checks on live/approved p
   assert.match(errC, /do not use choice position C/, 'Live pack with unvaried answer keys must fail validation');
 });
 
-test('SRS Progress Invariance: Populated Radicals, Kanji, and Vocabulary across stages 1-9 remain untouched during context practice', () => {
+test('SRS Progress Invariance: Populated Radicals, Kanji, and Vocabulary across stages 1-9 remain untouched during context practice', async () => {
   const NOW = 1762300000000;
   const populatedProgress = {
     'radical:barb': { stage: 1, availableAt: NOW - 3600000 * 3 },
@@ -1108,7 +1110,7 @@ test('SRS Progress Invariance: Populated Radicals, Kanji, and Vocabulary across 
 
   const initialSnapshot = JSON.stringify(populatedProgress);
 
-  const learner = {
+  let learner = {
     ...newProfile('Populated Invariance Learner', 'learner-populated-test'),
     progress: JSON.parse(initialSnapshot),
     history: [
@@ -1117,63 +1119,58 @@ test('SRS Progress Invariance: Populated Radicals, Kanji, and Vocabulary across 
     ],
   };
 
-  // Perform context practice on Pack 1 with incorrect answer, follow-up, and word lookups
   const pack1Raw = JSON.parse(fs.readFileSync('data/context-pack-1.json', 'utf8'));
-  const pack1 = validateContextPack(pack1Raw);
-  let session = createContextSession(pack1);
+  const controller = createContextPractice({
+    fetch: async () => ({ ok: true, json: async () => pack1Raw }),
+    getProfile: () => learner,
+    saveProfile: async (nextProfile) => {
+      learner = nextProfile;
+      return true;
+    },
+    now: () => NOW,
+  });
 
-  // Word lookup
-  session = setContextWordHelp(session, 0);
-  session = setContextWordHelp(session, 1);
-  session = setContextWordHelp(session, null);
+  await controller.open('pack:beginner-1');
 
   // Wrong choice on Q1
-  session = selectContextChoice(session, 'A'); // Choice A is distractor for Q1
-  assert.equal(session.feedback.correct, false);
-  assert.equal(session.awaitingFollowUp[session.questions[0].id], true);
-
-  // Word lookup while answer selected
-  session = setContextWordHelp(session, 2);
-  assert.equal(session.selectedChoice, 'A', 'Word lookup must preserve selected choice');
+  const wrongOut = controller.choose('A'); // Choice A is distractor for Q1
+  assert.equal(wrongOut.view.feedback.correct, false);
+  assert.equal(wrongOut.view.canStartFollowUp, true);
 
   // Follow-up
-  session = startContextFollowUp(session);
-  assert.equal(session.inFollowUp, true);
-  session = setContextWordHelp(session, 0);
-  session = selectContextChoice(session, 'A'); // Choice A is correct for follow-up
-  assert.equal(session.feedback.correct, true);
+  const fuStart = controller.startFollowUp();
+  assert.equal(fuStart.view.inFollowUp, true);
+  const fuOk = controller.choose('A'); // Choice A is correct for follow-up
+  assert.equal(fuOk.view.feedback.correct, true);
+  await controller.next();
 
   // Answer remaining 5 questions
   for (let i = 1; i < 6; i++) {
-    session.position = i;
-    session.inFollowUp = false;
-    const q = session.questions[i];
-    session = selectContextChoice(session, q.correctChoice);
+    controller.choose(controller.view().question.correctChoice);
+    const out = await controller.next();
+    if (i === 5) {
+      assert.equal(out.ok, true);
+      assert.equal(out.completed, true);
+      assert.equal(out.view.score.correct, 5); // 5/6 first-try correct
+      assert.equal(out.view.score.followUp.attempted, 1);
+      assert.equal(out.view.score.followUp.correct, 1);
+    }
   }
-
-  const score = scoreContextSession(session);
-  assert.equal(score.complete, true);
-  assert.equal(score.correct, 5); // 5/6 first-try correct
-  assert.equal(score.followUp.attempted, 1);
-  assert.equal(score.followUp.correct, 1);
-
-  // Record completion into learner profile
-  const updatedLearner = recordContextCompletion(learner, session.pack, score);
 
   // Assertions:
   // 1. Context completion is recorded
-  assert.ok(updatedLearner.contextPractice['pack:beginner-1']);
-  assert.equal(updatedLearner.contextPractice['pack:beginner-1'].lastScore.correct, 5);
-  assert.equal(updatedLearner.contextPractice['pack:beginner-1'].lastScore.total, 6);
-  assert.equal(updatedLearner.contextPractice['pack:beginner-1'].followUp.correct, 1);
+  assert.ok(learner.contextPractice['pack:beginner-1']);
+  assert.equal(learner.contextPractice['pack:beginner-1'].lastScore.correct, 5);
+  assert.equal(learner.contextPractice['pack:beginner-1'].lastScore.total, 6);
+  assert.equal(learner.contextPractice['pack:beginner-1'].followUp.correct, 1);
 
   // 2. SRS progress is 100% invariant across all 9 populated items and review dates
   assert.equal(
-    JSON.stringify(updatedLearner.progress),
+    JSON.stringify(learner.progress),
     initialSnapshot,
     'Learner SRS progress must remain byte-for-byte identical after context practice completion'
   );
-  assert.deepEqual(updatedLearner.progress, populatedProgress);
+  assert.deepEqual(learner.progress, populatedProgress);
 });
 
 test('Explicit dialogue formatting in Packs 8-10: separate A/B speaker turns, word-help indexing across turns, cloze secrecy, and ordinary sentences unchanged', () => {
@@ -1571,4 +1568,192 @@ test('Browser UI dashboard and Review completion screen consume contextPractice.
   );
   assert.match(reviewDoneNext, /data-action="context-practice" data-pack="pack:beginner-2"/);
 });
+
+test('createContextPractice choose() and startFollowUp() handle primary, locked repeat, follow-up, and workedExample', async () => {
+  const level1Map = new Map(level1Raw.map((i) => [i.id, i]));
+  const changes = [];
+  const controller = createContextPractice({
+    fetch: async () => ({ ok: true, json: async () => packRaw }),
+    getProfile: () => newProfile('Learner', 'learner-1'),
+    getItem: (id) => level1Map.get(id),
+    onChange: (v) => changes.push(v),
+  });
+
+  await controller.open('pack:beginner-1');
+  const initialView = controller.view();
+  assert.equal(initialView.phase, 'quiz');
+  assert.equal(initialView.canStartFollowUp, false);
+  assert.equal(initialView.canAdvance, false);
+  assert.equal(initialView.nextActionLabel, null);
+  assert.equal(initialView.eyebrow, 'QUESTION 1 OF 6 · EXAMPLE CHECK');
+  assert.equal(initialView.pattern.index, 0);
+  assert.equal(initialView.pattern.total, 3);
+  assert.ok(initialView.pattern.linkedSubjects.length > 0);
+  assert.equal(initialView.targetMeaningText, '');
+
+  // Wrong primary choice locks missed sentence against immediate repeat
+  const wrongPrimary = controller.choose('A');
+  assert.equal(wrongPrimary.ok, true);
+  assert.equal(wrongPrimary.view.feedback.correct, false);
+  assert.equal(wrongPrimary.view.feedback.stage, 'primary');
+  assert.equal(wrongPrimary.view.canStartFollowUp, true);
+  assert.equal(wrongPrimary.view.canAdvance, false);
+  assert.equal(wrongPrimary.view.choices.find((c) => c.id === 'A').stateClass, 'is-incorrect');
+  assert.equal(wrongPrimary.view.choices.find((c) => c.id === 'B').disabled, true);
+
+  const repeatAttempt = controller.choose('B');
+  assert.equal(repeatAttempt.ok, false);
+  assert.equal(repeatAttempt.blocked, true);
+
+  // Transition to follow-up
+  const fuStart = controller.startFollowUp();
+  assert.equal(fuStart.ok, true);
+  assert.equal(fuStart.view.inFollowUp, true);
+  assert.equal(fuStart.view.eyebrow, 'FOLLOW-UP FOR QUESTION 1 · SAME GRAMMAR POINT');
+  assert.equal(fuStart.view.feedback, null);
+  assert.equal(fuStart.view.selectedChoice, null);
+  assert.equal(fuStart.view.canStartFollowUp, false);
+  assert.equal(fuStart.view.canAdvance, false);
+
+  // Miss follow-up ('B' instead of 'A') -> workedExample attached with quoted englishText and question resolved
+  const fuMiss = controller.choose('B');
+  assert.equal(fuMiss.ok, true);
+  assert.equal(fuMiss.view.feedback.correct, false);
+  assert.equal(fuMiss.view.feedback.stage, 'followup');
+  assert.ok(fuMiss.view.feedback.workedExample);
+  assert.match(fuMiss.view.feedback.workedExample.englishText, /^“.*”$/);
+  assert.equal(fuMiss.view.canAdvance, true);
+  assert.equal(fuMiss.view.nextActionLabel, 'Next question (2 of 6)');
+  assert.ok(changes.length >= 4);
+});
+
+test('createContextPractice next() gates unresolved questions, saves on completion, and handles saveFailed, blocked, missing profile, and stale-owner', async () => {
+  const NOW = 1762335000000;
+  let activeProfile = {
+    ...newProfile('Learner', 'learner-save'),
+    unlockedLevel: 2,
+    progress: { 'kanji:山': { stage: 5, availableAt: 1762900000000 } },
+    history: [{ type: 'review', id: 'kanji:山', at: 1762320000000 }],
+  };
+  let saveBehavior = async (nextProfile) => {
+    activeProfile = nextProfile;
+    return true;
+  };
+  const phases = [];
+  const controller = createContextPractice({
+    fetch: async () => ({ ok: true, json: async () => packRaw }),
+    getProfile: () => activeProfile,
+    saveProfile: (nextProfile) => saveBehavior(nextProfile),
+    onChange: (v) => phases.push(v.phase),
+    now: () => NOW,
+  });
+
+  await controller.open('pack:beginner-1');
+
+  // 1. Blocked before choosing
+  const blockedUnselected = await controller.next();
+  assert.equal(blockedUnselected.ok, false);
+  assert.equal(blockedUnselected.blocked, true);
+  assert.match(blockedUnselected.notice, /Choose an answer/);
+
+  // 2. Blocked while awaiting follow-up
+  controller.choose('A'); // wrong on Q1
+  const blockedFollowUp = await controller.next();
+  assert.equal(blockedFollowUp.ok, false);
+  assert.equal(blockedFollowUp.blocked, true);
+  assert.match(blockedFollowUp.notice, /follow-up/i);
+
+  // Resolve Q1 follow-up and advance Q1 -> Q6
+  controller.startFollowUp();
+  controller.choose('A'); // right on Q1 follow-up
+  const adv1 = await controller.next();
+  assert.equal(adv1.ok, true);
+  assert.equal(adv1.advanced, true);
+  assert.equal(adv1.view.position, 1);
+
+  for (let i = 1; i < 6; i++) {
+    controller.choose(controller.view().question.correctChoice);
+    if (i < 5) {
+      await controller.next();
+    }
+  }
+  assert.equal(controller.view().nextActionLabel, 'Finish practice');
+
+  // 3. Final next() enters saving -> saveProfile -> done
+  let resolveDeferred;
+  saveBehavior = () => new Promise((resolve) => { resolveDeferred = resolve; });
+  const pendingDone = controller.next();
+  assert.equal(controller.view().phase, 'saving');
+  assert.equal(controller.view().eyebrow, 'PRACTICE IN CONTEXT');
+  resolveDeferred(true);
+  const doneOut = await pendingDone;
+  assert.equal(doneOut.ok, true);
+  assert.equal(doneOut.completed, true);
+  assert.equal(doneOut.view.phase, 'done');
+  assert.equal(doneOut.view.saveFailed, false);
+  assert.equal(doneOut.view.recap.length, 6);
+  assert.equal(doneOut.view.nextPack.id, 'pack:beginner-2');
+  assert.ok(phases.includes('saving'));
+
+  // 4. saveProfile returns 'blocked' -> phase 'done' with saveFailed: true and cloud-sync notice
+  await controller.open('pack:beginner-1');
+  for (let i = 0; i < 6; i++) {
+    controller.choose(controller.view().question.correctChoice);
+    if (i < 5) await controller.next();
+  }
+  saveBehavior = async () => 'blocked';
+  const blockedSave = await controller.next();
+  assert.equal(blockedSave.ok, false);
+  assert.equal(blockedSave.saveFailed, true);
+  assert.equal(blockedSave.view.phase, 'done');
+  assert.equal(blockedSave.view.saveFailed, true);
+  assert.match(blockedSave.notice, /cloud/i);
+
+  // 5. saveProfile rejects -> phase 'done' with saveFailed: true
+  await controller.open('pack:beginner-1');
+  for (let i = 0; i < 6; i++) {
+    controller.choose(controller.view().question.correctChoice);
+    if (i < 5) await controller.next();
+  }
+  saveBehavior = async () => { throw new Error('Network down'); };
+  const rejectedSave = await controller.next();
+  assert.equal(rejectedSave.ok, false);
+  assert.equal(rejectedSave.saveFailed, true);
+  assert.equal(rejectedSave.view.phase, 'done');
+  assert.equal(rejectedSave.view.saveFailed, true);
+
+  // 6. Missing getProfile() -> phase 'done' with saveFailed: true
+  const noProfileController = createContextPractice({
+    fetch: async () => ({ ok: true, json: async () => packRaw }),
+    getProfile: () => null,
+  });
+  await noProfileController.open('pack:beginner-1');
+  for (let i = 0; i < 6; i++) {
+    noProfileController.choose(noProfileController.view().question.correctChoice);
+    if (i < 5) await noProfileController.next();
+  }
+  const missingProfileOut = await noProfileController.next();
+  assert.equal(missingProfileOut.ok, false);
+  assert.equal(missingProfileOut.saveFailed, true);
+  assert.equal(missingProfileOut.view.phase, 'done');
+  assert.equal(missingProfileOut.view.saveFailed, true);
+
+  // 7. Stale-owner discard mid-save
+  await controller.open('pack:beginner-1');
+  for (let i = 0; i < 6; i++) {
+    controller.choose(controller.view().question.correctChoice);
+    if (i < 5) await controller.next();
+  }
+  let resolveStale;
+  saveBehavior = () => new Promise((resolve) => { resolveStale = resolve; });
+  const staleSavePromise = controller.next();
+  activeProfile = newProfile('Other Learner', 'learner-other');
+  resolveStale(true);
+  const staleOut = await staleSavePromise;
+  assert.equal(staleOut.ok, false);
+  assert.equal(staleOut.stale, true);
+  assert.equal(controller.view().active, false);
+});
+
+
 
