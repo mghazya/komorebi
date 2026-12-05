@@ -4,9 +4,12 @@
  * stale-owner/session protection, and resumable Review storage.
  */
 import {
+  STAGE_NAMES,
   answerInputLabel,
   availableLessons,
   checkAnswer,
+  completeReview,
+  dueReviews,
   hasPassed,
   learnerLevel,
   markAsGuru,
@@ -20,8 +23,9 @@ import {
   subjectKindLabel,
   toHiragana,
 } from './engine.mjs?v=20261105-reading-categories';
-import { batchSizeOf } from './profile.mjs?v=20261109-packs-8-10-dialogue';
+import { batchSizeOf, reviewBatchSizeOf } from './profile.mjs?v=20261109-packs-8-10-dialogue';
 import {
+  ACTIVE_REVIEW_POOL_SIZE,
   feedbackSummary,
   hintBanners,
   questionsForItem,
@@ -40,6 +44,32 @@ const defaultReviewStore = () => {
     removeItem: () => {},
   };
 };
+
+const MILESTONE_STAGES = new Set([5, 7, 8, 9]);
+
+function detectMilestone(item, stageBefore, stageAfter) {
+  if (stageAfter > stageBefore && MILESTONE_STAGES.has(stageAfter)) {
+    return {
+      item,
+      stageBefore,
+      stageAfter,
+      direction: 'up',
+      stageName: STAGE_NAMES[stageAfter] || 'Guru',
+      stageBeforeName: STAGE_NAMES[stageBefore] || 'Apprentice',
+    };
+  }
+  if (stageAfter < stageBefore && MILESTONE_STAGES.has(stageBefore)) {
+    return {
+      item,
+      stageBefore,
+      stageAfter,
+      direction: 'down',
+      stageName: STAGE_NAMES[stageAfter] || 'Apprentice',
+      stageBeforeName: STAGE_NAMES[stageBefore] || 'Guru',
+    };
+  }
+  return null;
+}
 
 function shuffleWithRandom(arr, randomFn) {
   const out = [...arr];
@@ -206,6 +236,7 @@ export function createStudySession(adapters = {}) {
       view: view(),
       notice: null,
       levelUnlocked: null,
+      milestone: null,
       retry: false,
       blocked: false,
       stale: false,
@@ -299,15 +330,15 @@ export function createStudySession(adapters = {}) {
     });
   }
 
-  function createSessionState({ mode, phase, selected, queue = [] }) {
+  function createSessionState({ mode, phase, selected, unstarted = [], activeIds = [], queue = [] }) {
     return {
       mode,
       phase,
       savingReason: null,
       selected: [...selected],
-      unstarted: [],
+      unstarted: [...unstarted],
       pausedReviewItems: [],
-      activeIds: [],
+      activeIds: [...activeIds],
       wrappingUp: false,
       position: 0,
       queue,
@@ -329,7 +360,7 @@ export function createStudySession(adapters = {}) {
     }
 
     const mode = options.mode;
-    if (mode !== 'practice' && mode !== 'lesson') {
+    if (mode !== 'practice' && mode !== 'lesson' && mode !== 'review') {
       return makeOutcome({ ok: false, notice: `Mode "${mode}" is not migrated yet.` });
     }
 
@@ -347,6 +378,15 @@ export function createStudySession(adapters = {}) {
           : availableLessons(sourceItems, currentProfile, { maxLevel }).slice(0, limit);
       }
       phase = 'learn';
+    } else if (mode === 'review') {
+      const currentProfile = getProfile();
+      if (currentProfile) {
+        const reviewBatch = Number.isInteger(options.batchSize) ? options.batchSize : reviewBatchSizeOf(currentProfile);
+        const allDue = Array.isArray(options.pool)
+          ? options.pool
+          : dueReviews(sourceItems, currentProfile, now());
+        selected = reviewBatch > 0 ? allDue.slice(0, reviewBatch) : allDue;
+      }
     } else {
       selected = Array.isArray(options.pool)
         ? options.pool
@@ -354,14 +394,29 @@ export function createStudySession(adapters = {}) {
     }
 
     if (!selected.length) {
-      return makeOutcome({ ok: false, notice: 'No subjects are available for this session.' });
+      return makeOutcome({
+        ok: false,
+        notice: mode === 'review'
+          ? 'You’re all caught up. Come back when reviews are due.'
+          : 'No subjects are available for this session.',
+      });
     }
 
     sessionToken += 1;
-    const queue = phase === 'quiz'
-      ? shuffleWithRandom(selected.flatMap((subject) => questionsForItem(subject)), random)
-      : [];
-    session = createSessionState({ mode, phase, selected, queue });
+    let unstarted = [];
+    let activeIds = [];
+    let queue = [];
+    if (phase === 'quiz') {
+      if (mode === 'review') {
+        const initial = selected.slice(0, ACTIVE_REVIEW_POOL_SIZE);
+        unstarted = selected.slice(ACTIVE_REVIEW_POOL_SIZE);
+        activeIds = initial.map((i) => i.id);
+        queue = shuffleWithRandom(initial.flatMap((subject) => questionsForItem(subject)), random);
+      } else {
+        queue = shuffleWithRandom(selected.flatMap((subject) => questionsForItem(subject)), random);
+      }
+    }
+    session = createSessionState({ mode, phase, selected, unstarted, activeIds, queue });
 
     return makeOutcome({ ok: true });
   }
@@ -436,6 +491,7 @@ export function createStudySession(adapters = {}) {
       });
     }
 
+    const preSubmitSnapshot = structuredClone(session);
     session.answers += 1;
     if (result.correct) {
       session.correct += 1;
@@ -449,6 +505,34 @@ export function createStudySession(adapters = {}) {
       answer: unknown ? '' : trimmed,
     };
     session.infoOpen = false;
+
+    if (
+      session.mode === 'review' &&
+      result.correct &&
+      !session.queue.slice(1).some((x) => x.id === q.id) &&
+      !session.finished.includes(q.id)
+    ) {
+      const stageBefore = getProfile()?.progress?.[q.id]?.stage || 0;
+      return runGuardedSave({
+        snapshot: preSubmitSnapshot,
+        savingPhase: false,
+        buildNextProfile: (prof) => completeReview(
+          prof,
+          q.id,
+          { mistakes: session.mistakes[q.id] || 0, level: getItem(q.id)?.level },
+          now(),
+        ),
+        onSuccess: (nextProfile) => {
+          const stageAfter = nextProfile.progress?.[q.id]?.stage || 0;
+          const milestone = detectMilestone(getItem(q.id), stageBefore, stageAfter);
+          if (milestone) {
+            session.milestone = milestone;
+          }
+          session.finished.push(q.id);
+          return milestone ? { milestone: { ...milestone } } : null;
+        },
+      });
+    }
 
     return makeOutcome({ ok: true });
   }
@@ -470,6 +554,19 @@ export function createStudySession(adapters = {}) {
       session.queue.push(q);
     } else if (session.feedback.correct && !session.queue.some((x) => x.id === q.id) && !session.finished.includes(q.id)) {
       session.finished.push(q.id);
+    }
+
+    if (session.mode === 'review' && session.finished.includes(q.id) && !session.queue.some((x) => x.id === q.id)) {
+      session.activeIds = (session.activeIds || []).filter((id) => id !== q.id);
+      if (!session.wrappingUp && session.unstarted?.length) {
+        const nextItem = session.unstarted.shift();
+        session.activeIds.push(nextItem.id);
+        const newQuestions = shuffleWithRandom(questionsForItem(nextItem), random);
+        for (const nq of newQuestions) {
+          const insertIdx = session.queue.length > 1 ? 1 + Math.floor(random() * session.queue.length) : session.queue.length;
+          session.queue.splice(insertIdx, 0, nq);
+        }
+      }
     }
 
     session.feedback = null;
@@ -568,6 +665,10 @@ export function createStudySession(adapters = {}) {
   function leave({ force = false } = {}) {
     if (busy && !force) {
       return makeOutcome({ ok: false, blocked: true });
+    }
+    if (force && busy) {
+      activeSaveToken += 1;
+      busy = false;
     }
     sessionToken += 1;
     session = null;

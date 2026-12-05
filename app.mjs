@@ -81,6 +81,13 @@ const activeStudyView = () => {
   const v = studySession.view();
   return v.active ? v : null;
 };
+let milestoneTimer = null;
+function clearMilestoneTimer() {
+  if (milestoneTimer) {
+    clearTimeout(milestoneTimer);
+    milestoneTimer = null;
+  }
+}
 function renderKanjiReadings(item) {
   if (item.type !== 'kanji') return '';
   const data = KANJI_READINGS[item.character];
@@ -855,7 +862,7 @@ function historyCall(method,data,url){try{history[method](data,'',url);}catch{}}
 function setView(next){if(view==='library'&&next!=='library'){search='';libraryPage=0;}view=next;if(view==='dashboard'&&filter==='all')filter='radical';}
 function go(next){
  if(!leaveSession())return false;
- const fromSession=Boolean(history.state?.session);studySession.leave({force:true});session=null;
+ const fromSession=Boolean(history.state?.session);clearMilestoneTimer();studySession.leave({force:true});session=null;
  if(fromSession)historyCall('replaceState',{view:next},urlForView(next));
  else if(next!==view)historyCall('pushState',{view:next},urlForView(next));
  setView(next);render();window.scrollTo(0,0);return true;
@@ -867,13 +874,14 @@ window.addEventListener('popstate',e=>{
  const hasActive=Boolean((sv&&sv.phase!=='done')||(session&&session.phase!=='done'));
  // Stay put while a save is running, or when the learner cancels leaving an active session.
  if(busy||sv?.busy||(hasActive&&!window.confirm(LEAVE_MESSAGE))){historyCall('pushState',(sv||session)?{view,session:true}:{view},urlForView(view));return;}
- studySession.leave({force:true});session=null;if($('#modal').open)$('#modal').close();setView(target);render();window.scrollTo(0,0);
+ clearMilestoneTimer();studySession.leave({force:true});session=null;if($('#modal').open)$('#modal').close();setView(target);render();window.scrollTo(0,0);
 });
 function startStudySession(startOptions) {
  if (busy || activeStudyView()?.busy || (sync.state.profile && sync.state.error)) {
   toast('Resolve cloud sync first so your progress can be saved safely.');
   return;
  }
+ clearMilestoneTimer();
  const outcome = studySession.start(startOptions);
  if (!outcome.ok) {
   if (outcome.notice) toast(outcome.notice);
@@ -887,6 +895,9 @@ function startStudySession(startOptions) {
 function beginLesson() {
  startStudySession({ mode: 'lesson' });
 }
+function beginReview() {
+ startStudySession({ mode: 'review' });
+}
 function beginFreePractice() {
  startStudySession({
   mode: 'practice',
@@ -898,6 +909,7 @@ function beginFreePractice() {
 }
 async function submitStudyAnswer(unknown = false) {
  if (typeof dismissRetryTooltip === 'function') dismissRetryTooltip();
+ clearMilestoneTimer();
  const sv = activeStudyView();
  if (!sv || sv.phase !== 'quiz' || (sv.feedback && !sv.feedback.retry)) return;
  const inputEl = $('#answer');
@@ -911,32 +923,18 @@ async function submitStudyAnswer(unknown = false) {
   if (outcome.notice) toast(outcome.notice);
   return;
  }
+ if (outcome.levelUnlocked) setTimeout(() => toast(`Level ${outcome.levelUnlocked} is unlocked. New lessons are ready to grow.`), 0);
  render();
- requestAnimationFrame(() => $('[data-action="continue-answer"]')?.focus());
-}
-function begin(mode) {
- if (busy || (sync.state.profile && sync.state.error)) {toast('Resolve cloud sync first so your progress can be saved safely.');return;}
- if (mode === 'review') {
-  const saved = loadReviewSession();
-  if (saved) {
-   session = saved;
-   if(history.state?.session)historyCall('replaceState',{view,session:true},urlForView(view));else historyCall('pushState',{view,session:true},urlForView(view));
-   render();window.scrollTo(0,0);
-   toast('Resumed your in-progress review session.');
-   return;
-  }
+ if (outcome.milestone || outcome.view.milestone) {
+  milestoneTimer = setTimeout(() => {
+   milestoneTimer = null;
+   if (activeStudyView()?.milestone) {
+    studySession.dismissMilestone();
+    $('.levelup-tooltip')?.remove();
+   }
+  }, 3000);
  }
- const p=profile();
- let selected;
- if(mode==='review'){
-  const reviewBatch=reviewBatchSizeOf(p), allDue=dueReviews(items,p,Date.now());
-  selected=reviewBatch>0?allDue.slice(0,reviewBatch):allDue;
- } else selected=practicePool(libraryItems(),filter,search,10);
- if(!selected.length){toast(mode==='review'?'You’re all caught up. Come back when reviews are due.':'No subjects are available for this session.');return;}
- session={mode,phase:mode==='lesson'?'learn':'quiz',selected,unstarted:[],activeIds:[],wrappingUp:false,position:0,queue:[],mistakes:{},finished:[],feedback:null,answers:0,correct:0,startedAt:Date.now()};
- if(history.state?.session)historyCall('replaceState',{view,session:true},urlForView(view));else historyCall('pushState',{view,session:true},urlForView(view));
- if(mode!=='lesson')makeQuiz();render();window.scrollTo(0,0);
- if(mode==='review')saveReviewSession();
+ requestAnimationFrame(() => $('[data-action="continue-answer"]')?.focus());
 }
 function makeQuiz(){
  session.phase='quiz';
@@ -1029,7 +1027,7 @@ function clearReviewSession(pId = profile()?.id) {
 function resumeReviewSession() {
   const saved = loadReviewSession();
   if (!saved) {
-    begin('review');
+    beginReview();
     return;
   }
   session = saved;
@@ -1142,7 +1140,7 @@ function renderStudySession(sv) {
   </div>` : ''}
  ` : '';
  const pct = sv.progress.selectedCount ? (learning ? (sv.position / sv.progress.selectedCount) * 100 : (sv.progress.finishedCount / sv.progress.selectedCount) * 100) : 0;
- return `<section class="session-header"><div class="session-header-left"><button class="text-button" data-action="exit-session">${icon('back')} Dashboard</button></div><span>${sv.mode==='lesson'?'New lessons':sv.mode==='review'?'Spaced reviews':sv.mode==='placement'?'Placement check':'Free practice'} <b>·</b> ${learning?`${sv.position+1} of ${sv.progress.selectedCount}`:`${sv.progress.finishedCount} of ${sv.progress.selectedCount} subjects`}</span></section><div class="session-progress"><span style="width:${pct}%"></span></div><section class="quiz-card"><div class="quiz-prompt ${item.type} ${charLenClass(item)}"><span class="subject-kind">${esc(sv.subjectKindLabel)}</span><div class="quiz-character ${charLenClass(item)}">${glyph(item,'radical image')}</div></div><div class="quiz-body"><h1>${esc(sv.prompt)}</h1><p>${esc(sv.subtext)}</p><form id="answer-form"><label class="sr-only" for="answer">${esc(sv.inputLabel)}</label><input id="answer" data-qid="${esc(item.id)}" data-qkind="${esc(kind)}" class="answer-input ${showFeedback?(sv.feedback.correct?'correct':'incorrect'):''}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" lang="${esc(sv.inputLang)}" enterkeyhint="done" placeholder="${esc(sv.placeholder)}" ${showFeedback?'disabled':''} value="${esc(showFeedback?sv.feedback.answer:preservedInputVal)}">${kind==='reading'?'':`<div id="kana-preview" class="kana-preview">Press Enter to check your answer.</div>`}${showFeedback?`<div class="answer-feedback ${sv.feedback.correct?'correct':'incorrect'}" role="status"><strong>${sv.feedback.correct?(sv.feedback.typo?'Your answer had a slight typo':'That’s right!'):'Not quite. Let’s try it again.'}</strong><span>${esc(sv.feedback.summary)}</span></div>${hintHtml}${infoDrawerHtml}<button type="button" class="button primary full-width" data-action="continue-answer">Continue ${icon('arrow')}</button>${sv.canShowInfo&&!sv.feedback.correct&&((kind==='meaning'&&sv.revealable.meaning)||(kind==='reading'&&sv.revealable.reading))?`<details class="answer-explanation"><summary>Revisit the memory story</summary><p>${esc(kind==='meaning'?item.meaningMnemonic:item.readingMnemonic)}</p></details>`:''}`:`<button class="button primary full-width" type="submit">Check answer ${icon('arrow')}</button><button class="text-button dont-know" type="button" data-action="dont-know">I don’t remember yet</button>`}</form></div></section>${sv.mode==='practice'?'<p class="session-footnote">Just practice. Your spaced review progress will stay the same.</p>':''}`;
+ return `<section class="session-header"><div class="session-header-left"><button class="text-button" data-action="exit-session">${icon('back')} Dashboard</button></div><span>${sv.mode==='lesson'?'New lessons':sv.mode==='review'?'Spaced reviews':sv.mode==='placement'?'Placement check':'Free practice'} <b>·</b> ${learning?`${sv.position+1} of ${sv.progress.selectedCount}`:`${sv.progress.finishedCount} of ${sv.progress.selectedCount} subjects`}</span></section><div class="session-progress"><span style="width:${pct}%"></span></div><section class="quiz-card"><div class="quiz-prompt ${item.type} ${charLenClass(item)}"><span class="subject-kind">${esc(sv.subjectKindLabel)}</span><div class="quiz-character ${charLenClass(item)}">${glyph(item,'radical image')}</div></div><div class="quiz-body"><h1>${esc(sv.prompt)}</h1><p>${esc(sv.subtext)}</p><form id="answer-form"><label class="sr-only" for="answer">${esc(sv.inputLabel)}</label><input id="answer" data-qid="${esc(item.id)}" data-qkind="${esc(kind)}" class="answer-input ${showFeedback?(sv.feedback.correct?'correct':'incorrect'):''}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" lang="${esc(sv.inputLang)}" enterkeyhint="done" placeholder="${esc(sv.placeholder)}" ${showFeedback?'disabled':''} value="${esc(showFeedback?sv.feedback.answer:preservedInputVal)}">${kind==='reading'?'':`<div id="kana-preview" class="kana-preview">Press Enter to check your answer.</div>`}${sv.milestone?renderLevelUpTooltip(sv.milestone):''}${showFeedback?`<div class="answer-feedback ${sv.feedback.correct?'correct':'incorrect'}" role="status"><strong>${sv.feedback.correct?(sv.feedback.typo?'Your answer had a slight typo':'That’s right!'):'Not quite. Let’s try it again.'}</strong><span>${esc(sv.feedback.summary)}</span></div>${hintHtml}${infoDrawerHtml}<button type="button" class="button primary full-width" data-action="continue-answer">Continue ${icon('arrow')}</button>${sv.canShowInfo&&!sv.feedback.correct&&((kind==='meaning'&&sv.revealable.meaning)||(kind==='reading'&&sv.revealable.reading))?`<details class="answer-explanation"><summary>Revisit the memory story</summary><p>${esc(kind==='meaning'?item.meaningMnemonic:item.readingMnemonic)}</p></details>`:''}`:`<button class="button primary full-width" type="submit">Check answer ${icon('arrow')}</button><button class="text-button dont-know" type="button" data-action="dont-know">I don’t remember yet</button>`}</form></div></section>${sv.mode==='practice'?'<p class="session-footnote">Just practice. Your spaced review progress will stay the same.</p>':''}`;
 }
 
 function renderSession() {
@@ -1325,10 +1323,13 @@ function withLevelRecord(next){
 function exportProgress(){const blob=new Blob([serializeBackup(profile())],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`komorebi-${profile().name.replace(/[^a-z0-9_-]/gi,'-')}-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Your progress backup is ready.');}
 async function importProgress(file){if(!file)return;try{/* Same size/app/version policy as readBackupFile (BACKUP_MAX_BYTES = 8_000_000). */if(file.size>8000000)throw Error('Please choose a Komorebi backup smaller than 8 MB.');const data=JSON.parse(await file.text());if(data.app!=='komorebi'||data.version!==1)throw Error('Please choose a Komorebi progress backup.');const p=validateProfile(data.profile);if(cloud.getSession()){if(Object.keys(profile().progress).length)throw Error('Import is only available for an empty cloud account. Export the existing progress first.');p.id=cloud.getSession().user.id;if(await updateProfile(p)){render();toast('Backup saved to your cloud account.');}return;}p.id=crypto.randomUUID();p.name=p.name.slice(0,38)+' (imported)';if(persist({...state,activeProfileId:p.id,profiles:[...state.profiles,p]})){render();toast('Backup imported as a new learner profile.');}}catch(error){toast(error.message||'That backup could not be imported. Your progress is unchanged.');}}
 function dismissLevelUp(){
- if(!session)return;
- if(session.levelUpTimer)clearTimeout(session.levelUpTimer);
- session.levelUpTimer=null;
- session.levelUpEvent=null;
+ if(typeof clearMilestoneTimer==='function')clearMilestoneTimer();
+ if(typeof studySession!=='undefined'&&activeStudyView?.()){studySession.dismissMilestone();}
+ if(session){
+  if(session.levelUpTimer)clearTimeout(session.levelUpTimer);
+  session.levelUpTimer=null;
+  session.levelUpEvent=null;
+ }
  $('.levelup-tooltip')?.remove();
 }
 function renderPreservingAnswer(){
@@ -1374,7 +1375,7 @@ function bind(){
   if(action==='reviews'){
    const saved=loadReviewSession();
    if(saved){resumeReviewSession();return;}
-   begin('review');
+   beginReview();
    return;
   }
   if(action==='view-subject'){
@@ -1405,7 +1406,7 @@ function bind(){
   if(action==='previous-lesson'){if(sv&&studySession.stepLesson('prev').ok){render();window.scrollTo(0,0);}return;}
   if(action==='toggle-info'){if(sv){if(studySession.toggleInfo().ok)render();return;}if(session){session.infoOpen=!session.infoOpen;render();}}
   if(action==='dismiss-levelup')dismissLevelUp();
-  if(action==='continue-answer'){if(sv){const out=await studySession.continueAnswer();if(out.levelUnlocked)setTimeout(()=>toast(`Level ${out.levelUnlocked} is unlocked. New lessons are ready to grow.`),0);if(out.ok)render();else if(out.notice)toast(out.notice);return;}continueAnswer();}
+  if(action==='continue-answer'){if(sv){clearMilestoneTimer();const out=await studySession.continueAnswer();if(out.levelUnlocked)setTimeout(()=>toast(`Level ${out.levelUnlocked} is unlocked. New lessons are ready to grow.`),0);if(out.ok)render();else if(out.notice)toast(out.notice);return;}continueAnswer();}
   if(action==='dont-know'){if(sv){await submitStudyAnswer(true);return;}submitAnswer(true);}
   if(action==='prev-dashboard-level'){
    const userLvl=currentLevel(profile());
@@ -1421,7 +1422,7 @@ function bind(){
    if(cur<userLvl){dashboardLevel=cur+1;render();}
    return;
   }
-  if(action==='finish'||action==='exit-session'){if(action==='exit-session'&&!leaveSession())return;studySession.leave({force:true});session=null;go('dashboard');}
+  if(action==='finish'||action==='exit-session'){if(action==='exit-session'&&!leaveSession())return;clearMilestoneTimer();studySession.leave({force:true});session=null;go('dashboard');}
  });
  if($('#dashboard-level-select'))$('#dashboard-level-select').onchange=e=>{
   const val=Number(e.target.value);

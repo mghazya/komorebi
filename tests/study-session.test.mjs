@@ -564,3 +564,370 @@ test('markKnown reports levelUnlocked, rejects already-Guru+, and removes/clamps
   assert.match(rmLast.notice, /No lessons left/i);
 });
 
+test('Review start batches by reviewBatchSize, caps active pool at 10, and refills from unstarted as items complete', async () => {
+  const nowVal = 1_700_000_000_000;
+  // Create 21 due radicals (r-0 .. r-20) + 1 future radical (r-future)
+  const items = Array.from({ length: 21 }, (_, i) => ({
+    id: `r-${i}`,
+    type: 'radical',
+    level: 1,
+    character: `字${i}`,
+    meaning: `Mean${i}`,
+    meanings: [`Mean${i}`],
+  }));
+  items.push({
+    id: 'r-future',
+    type: 'radical',
+    level: 1,
+    character: '未',
+    meaning: 'Future',
+    meanings: ['Future'],
+  });
+
+  const profile = newProfile('Learner', 'prof-1');
+  profile.settings = { ...profile.settings, reviewBatchSize: 20 };
+  for (let i = 0; i < 21; i++) {
+    profile.progress[`r-${i}`] = {
+      stage: 1,
+      availableAt: nowVal - (21 - i) * 1000,
+      startedAt: nowVal - 100_000,
+      lastReviewedAt: null,
+      correctReviews: 0,
+      incorrectReviews: 0,
+      passedAt: null,
+    };
+  }
+  profile.progress['r-future'] = {
+    stage: 1,
+    availableAt: nowVal + 60_000,
+    startedAt: nowVal - 100_000,
+    lastReviewedAt: null,
+    correctReviews: 0,
+    incorrectReviews: 0,
+    passedAt: null,
+  };
+
+  const h = makeHarness({ items, profile, nowValue: nowVal });
+
+  // Starting with 0 due items returns ok: false with caught-up notice
+  const noDueProfile = newProfile('Empty', 'prof-empty');
+  const hEmpty = makeHarness({ items, profile: noDueProfile, nowValue: nowVal });
+  const emptyReview = hEmpty.controller.start({ mode: 'review' });
+  assertUniformOutcome(emptyReview);
+  assert.equal(emptyReview.ok, false);
+  assert.match(emptyReview.notice, /caught up/i);
+
+  // Start review: reviewBatchSize=20 selects r-0..r-19 (excludes r-20 and r-future)
+  const started = h.controller.start({ mode: 'review' });
+  assertUniformOutcome(started);
+  assert.equal(started.ok, true);
+  assert.equal(started.view.mode, 'review');
+  assert.equal(started.view.phase, 'quiz');
+  assert.equal(started.view.progress.selectedCount, 20);
+  assert.deepEqual(
+    started.view.selected.map((i) => i.id),
+    Array.from({ length: 20 }, (_, i) => `r-${i}`),
+  );
+  // Active pool is capped at 10 subjects (each radical has 1 question)
+  assert.equal(started.view.progress.remaining, 10);
+  assert.equal(started.view.wrapUp.available, true);
+
+  // Complete all 20 items one by one; as each finishes, unstarted refills the active pool
+  let seenIds = new Set();
+  for (let step = 0; step < 20; step++) {
+    const cur = h.controller.view();
+    assert.equal(cur.phase, 'quiz');
+    seenIds.add(cur.item.id);
+    const sub = await h.controller.submitAnswer({ answer: cur.item.meaning });
+    assert.equal(sub.ok, true);
+    const cont = await h.controller.continueAnswer();
+    assert.equal(cont.ok, true);
+    if (step < 10) {
+      // While unstarted has items, remaining stays 10
+      assert.equal(cont.view.progress.remaining, 10);
+      assert.equal(cont.view.progress.finishedCount, step + 1);
+      assert.equal(cont.view.wrapUp.available, step < 9);
+    }
+  }
+
+  assert.equal(h.controller.view().phase, 'done');
+  assert.equal(h.controller.view().progress.finishedCount, 20);
+  assert.equal(seenIds.size, 20);
+  assert.ok(seenIds.has('r-19'), '20th subject r-19 was refilled from unstarted');
+  assert.ok(!seenIds.has('r-20'), '21st subject r-20 was excluded by reviewBatchSize=20');
+  assert.ok(!seenIds.has('r-future'), 'non-due subject r-future was excluded');
+});
+
+test('Review saves atomically per Subject on final correct part, ignores Retry, and rolls back on failure', async () => {
+  const nowVal = 1_700_000_000_000;
+  const items = [
+    SAMPLE_ITEMS[1], // kan-1 (level 1 kanji, meaning + reading)
+    { id: 'rad-2', type: 'radical', level: 2, character: '二', meaning: 'Two', meanings: ['Two'] },
+  ];
+  const profile = newProfile('Learner', 'prof-1');
+  profile.progress['kan-1'] = {
+    stage: 4,
+    availableAt: nowVal - 1000,
+    startedAt: nowVal - 100_000,
+    lastReviewedAt: null,
+    correctReviews: 3,
+    incorrectReviews: 0,
+    passedAt: null,
+  };
+
+  let saveMode = 'ok';
+  const saveCalls = [];
+  const h = makeHarness({
+    items,
+    profile,
+    nowValue: nowVal,
+    saveProfile: async (next) => {
+      if (saveMode === 'false') return false;
+      if (saveMode === 'blocked') return 'blocked';
+      if (saveMode === 'reject') throw new Error('network error');
+      saveCalls.push(next);
+      h.setProfile(next);
+      return true;
+    },
+  });
+
+  const started = h.controller.start({ mode: 'review' });
+  assert.equal(started.ok, true);
+  assert.equal(started.view.progress.remaining, 2);
+
+  // Part 1: trigger Retry first, then answer correctly (must NOT save yet)
+  const kind1 = h.controller.view().kind;
+  const retry1 = await h.controller.submitAnswer({ answer: kind1 === 'meaning' ? 'いち' : 'ひと' });
+  assert.equal(retry1.retry, true);
+  assert.equal(retry1.view.progress.answers, 0);
+  assert.equal(saveCalls.length, 0);
+
+  const ans1 = await h.controller.submitAnswer({ answer: kind1 === 'meaning' ? 'One' : 'ichi' });
+  assert.equal(ans1.ok, true);
+  assert.equal(ans1.view.feedback.correct, true);
+  assert.equal(ans1.view.progress.answers, 1);
+  assert.equal(ans1.view.progress.finishedCount, 0);
+  assert.equal(saveCalls.length, 0, 'must not save before final queued part');
+
+  await h.controller.continueAnswer();
+  const kind2 = h.controller.view().kind;
+  assert.notEqual(kind2, kind1);
+
+  // Part 2: Retry must not increment answers or trigger save
+  const retry2 = await h.controller.submitAnswer({ answer: kind2 === 'meaning' ? 'いち' : 'ひと' });
+  assert.equal(retry2.retry, true);
+  assert.equal(retry2.view.progress.answers, 1);
+  assert.equal(saveCalls.length, 0);
+
+  // Save failures ('false', 'blocked', 'reject') roll back answers/correct/feedback/finished/queue
+  const finalAnswer = kind2 === 'meaning' ? 'One' : 'ichi';
+  for (const mode of ['false', 'blocked', 'reject']) {
+    saveMode = mode;
+    const failOut = await h.controller.submitAnswer({ answer: finalAnswer });
+    assert.equal(failOut.ok, false);
+    assert.equal(failOut.saveFailed, true);
+    assert.ok(failOut.notice);
+    assert.equal(failOut.view.progress.answers, 1);
+    assert.equal(failOut.view.progress.correct, 1);
+    assert.equal(failOut.view.progress.finishedCount, 0);
+    assert.equal(failOut.view.progress.remaining, 1);
+    assert.equal(Boolean(failOut.view.feedback && !failOut.view.feedback.retry), false);
+    assert.equal(saveCalls.length, 0);
+  }
+
+  // Now allow save to succeed: saves completeReview + recordLevelUnlock (level 2 unlocked)
+  saveMode = 'ok';
+  const okOut = await h.controller.submitAnswer({ answer: finalAnswer });
+  assert.equal(okOut.ok, true);
+  assert.equal(okOut.levelUnlocked, 2);
+  assert.equal(okOut.view.progress.answers, 2);
+  assert.equal(okOut.view.progress.correct, 2);
+  assert.equal(okOut.view.progress.finishedCount, 1);
+  assert.equal(saveCalls.length, 1);
+  assert.equal(h.getProfile().progress['kan-1'].stage, 5);
+  assert.equal(h.getProfile().unlockedLevel, 2);
+
+  const doneOut = await h.controller.continueAnswer();
+  assert.equal(doneOut.ok, true);
+  assert.equal(doneOut.view.phase, 'done');
+});
+
+test('Review discards stale async save completions on profile switch or forced exit without crashing', async () => {
+  const nowVal = 1_700_000_000_000;
+  const items = [SAMPLE_ITEMS[0]]; // rad-1
+  const profile1 = newProfile('Learner 1', 'prof-1');
+  profile1.progress['rad-1'] = {
+    stage: 1,
+    availableAt: nowVal - 1000,
+    startedAt: nowVal - 100_000,
+    lastReviewedAt: null,
+    correctReviews: 0,
+    incorrectReviews: 0,
+    passedAt: null,
+  };
+
+  let resolveSave;
+  const h = makeHarness({
+    items,
+    profile: profile1,
+    nowValue: nowVal,
+    saveProfile: () => new Promise((resolve) => {
+      resolveSave = resolve;
+    }),
+  });
+
+  // 1. Profile switch mid-save
+  h.controller.start({ mode: 'review' });
+  const pending1 = h.controller.submitAnswer({ answer: 'Ground' });
+  assert.equal(h.controller.view().busy, true);
+
+  const profile2 = newProfile('Learner 2', 'prof-2');
+  h.setProfile(profile2);
+  resolveSave(true);
+  const staleSwitchOut = await pending1;
+  assert.equal(staleSwitchOut.ok, false);
+  assert.equal(staleSwitchOut.stale, true);
+  assert.equal(h.controller.view().active, false);
+  assert.equal(h.controller.view().busy, false);
+  assert.equal(h.getProfile().progress['rad-1'], undefined, 'new profile must not be mutated');
+
+  // 2. Forced leave mid-save + new session started before save resolves (even if save fails)
+  const profile3 = newProfile('Learner 3', 'prof-3');
+  profile3.progress['rad-1'] = {
+    stage: 1,
+    availableAt: nowVal - 1000,
+    startedAt: nowVal - 100_000,
+    lastReviewedAt: null,
+    correctReviews: 0,
+    incorrectReviews: 0,
+    passedAt: null,
+  };
+  h.setProfile(profile3);
+  h.controller.start({ mode: 'review' });
+  const pending2 = h.controller.submitAnswer({ answer: 'Ground' });
+  assert.equal(h.controller.view().busy, true);
+
+  const forcedLeave = h.controller.leave({ force: true });
+  assert.equal(forcedLeave.ok, true);
+  assert.equal(h.controller.view().active, false);
+
+  // Even when save rejects/fails after session was cleared, it must discard cleanly without crashing
+  resolveSave(false);
+  const staleLeaveOut = await pending2;
+  assert.equal(staleLeaveOut.ok, false);
+  assert.equal(staleLeaveOut.stale, true);
+  assert.equal(h.controller.view().active, false);
+  assert.equal(h.controller.view().busy, false);
+});
+
+test('Review detects milestones (stages 5, 7, 8, 9 up or down) on view() and Outcome, and dismissMilestone clears silently', async () => {
+  const nowVal = 1_700_000_000_000;
+  const items = [
+    { id: 'r-guru', type: 'radical', level: 1, character: '一', meaning: 'One', meanings: ['One'] },
+    { id: 'r-master', type: 'radical', level: 1, character: '二', meaning: 'Two', meanings: ['Two'] },
+    { id: 'r-enlight', type: 'radical', level: 1, character: '三', meaning: 'Three', meanings: ['Three'] },
+    { id: 'r-burn', type: 'radical', level: 1, character: '四', meaning: 'Four', meanings: ['Four'] },
+    { id: 'r-down', type: 'radical', level: 1, character: '五', meaning: 'Five', meanings: ['Five'] },
+    { id: 'r-non', type: 'radical', level: 1, character: '六', meaning: 'Six', meanings: ['Six'] },
+  ];
+  const makeProg = (stage, offset) => ({
+    stage,
+    availableAt: nowVal - offset,
+    startedAt: nowVal - 100_000,
+    lastReviewedAt: null,
+    correctReviews: stage,
+    incorrectReviews: 0,
+    passedAt: stage >= 5 ? nowVal - 50_000 : null,
+  });
+
+  const profile = newProfile('Learner', 'prof-1');
+  profile.progress = {
+    'r-guru': makeProg(4, 6000),     // 4 -> 5 (Guru I, up)
+    'r-master': makeProg(6, 5000),   // 6 -> 7 (Master, up)
+    'r-enlight': makeProg(7, 4000),  // 7 -> 8 (Enlightened, up)
+    'r-burn': makeProg(8, 3000),     // 8 -> 9 (Burned, up)
+    'r-down': makeProg(5, 2000),     // miss -> 3 (Apprentice III, down from Guru I)
+    'r-non': makeProg(1, 1000),      // 1 -> 2 (no milestone)
+  };
+
+  const h = makeHarness({ items, profile, nowValue: nowVal });
+  h.controller.start({ mode: 'review' });
+
+  const expectedUp = {
+    'r-guru': { stageBefore: 4, stageAfter: 5, stageName: 'Guru I', stageBeforeName: 'Apprentice IV' },
+    'r-master': { stageBefore: 6, stageAfter: 7, stageName: 'Master', stageBeforeName: 'Guru II' },
+    'r-enlight': { stageBefore: 7, stageAfter: 8, stageName: 'Enlightened', stageBeforeName: 'Master' },
+    'r-burn': { stageBefore: 8, stageAfter: 9, stageName: 'Burned', stageBeforeName: 'Enlightened' },
+  };
+
+  // Process all 6 items in queue order
+  let missedDownOnce = false;
+  while (h.controller.view().phase === 'quiz') {
+    const cur = h.controller.view().item;
+    if (cur.id === 'r-down' && !missedDownOnce) {
+      missedDownOnce = true;
+      // Miss once, then answer correctly on retry-queue pass
+      const missOut = await h.controller.submitAnswer({ unknown: true });
+      assert.equal(missOut.milestone, null);
+      await h.controller.continueAnswer();
+      continue;
+    }
+
+    const changesBefore = h.changes.length;
+    const subOut = await h.controller.submitAnswer({ answer: cur.meaning });
+    assertUniformOutcome(subOut);
+    assert.equal(subOut.ok, true);
+
+    if (expectedUp[cur.id]) {
+      const exp = expectedUp[cur.id];
+      assert.ok(subOut.milestone, `expected milestone for ${cur.id}`);
+      assert.equal(subOut.milestone.direction, 'up');
+      assert.equal(subOut.milestone.stageBefore, exp.stageBefore);
+      assert.equal(subOut.milestone.stageAfter, exp.stageAfter);
+      assert.equal(subOut.milestone.stageName, exp.stageName);
+      assert.equal(subOut.milestone.stageBeforeName, exp.stageBeforeName);
+      assert.equal(subOut.milestone.item.id, cur.id);
+      assert.deepEqual(subOut.view.milestone, subOut.milestone);
+
+      // dismissMilestone clears it silently without triggering onChange
+      const beforeDismissChanges = h.changes.length;
+      const dismissOut = h.controller.dismissMilestone();
+      assert.equal(dismissOut.ok, true);
+      assert.equal(dismissOut.view.milestone, null);
+      assert.equal(h.controller.view().milestone, null);
+      assert.equal(h.changes.length, beforeDismissChanges, 'dismissMilestone must not trigger onChange');
+    } else if (cur.id === 'r-non') {
+      assert.equal(subOut.milestone, null);
+      assert.equal(subOut.view.milestone, null);
+    }
+
+    // Wait: r-down after being missed once returns later in the queue!
+    await h.controller.continueAnswer();
+    assert.equal(h.controller.view().milestone, null);
+    assert.ok(h.changes.length >= changesBefore);
+  }
+
+  // Verify r-down was demoted from 5 to 3 and we can also test down milestone explicitly
+  assert.equal(h.getProfile().progress['r-down'].stage, 3);
+
+  // Explicit single-item test for down milestone (stage 5 -> 3)
+  const pDown = newProfile('Down', 'prof-down');
+  pDown.progress['r-down'] = makeProg(5, 1000);
+  const hDown = makeHarness({ items: [items[4]], profile: pDown, nowValue: nowVal });
+  hDown.controller.start({ mode: 'review' });
+  await hDown.controller.submitAnswer({ unknown: true });
+  await hDown.controller.continueAnswer();
+  const downOut = await hDown.controller.submitAnswer({ answer: 'Five' });
+  assert.ok(downOut.milestone);
+  assert.equal(downOut.milestone.direction, 'down');
+  assert.equal(downOut.milestone.stageBefore, 5);
+  assert.equal(downOut.milestone.stageAfter, 3);
+  assert.equal(downOut.milestone.stageName, 'Apprentice III');
+  assert.equal(downOut.milestone.stageBeforeName, 'Guru I');
+  assert.deepEqual(downOut.view.milestone, downOut.milestone);
+});
+
+
+
+
+
