@@ -759,46 +759,46 @@ export function classifyKanjiReadings(subject) {
 const DEFAULT_MEANING_MNEMONIC = 'Look closely at the character and connect its shape with its meaning.';
 
 /** Project a pure, HTML-free Subject info view model gated by reveal flags. */
-export function subjectInfo(item, { revealMeaning = true, revealReading = true } = {}) {
-  if (!item) return null;
-  const readings = readingsOf(item);
-  const isKanji = item.type === 'kanji';
-  const classified = isKanji ? classifyKanjiReadings(item) : null;
+export function subjectInfo(subject, { revealMeaning = true, revealReading = true } = {}) {
+  if (!subject) return null;
+  const readings = readingsOf(subject);
+  const isKanji = subject.type === 'kanji';
+  const classified = isKanji ? classifyKanjiReadings(subject) : null;
 
   return {
-    id: item.id,
-    type: item.type,
-    level: item.level,
-    meaning: item.meaning,
+    id: subject.id,
+    type: subject.type,
+    level: subject.level,
+    meaning: subject.meaning,
     readings,
     meaningSection: revealMeaning
       ? {
-          meanings: item.meanings?.length ? [...item.meanings] : (item.meaning ? [item.meaning] : []),
-          mnemonic: item.meaningMnemonic || DEFAULT_MEANING_MNEMONIC,
+          meanings: subject.meanings?.length ? [...subject.meanings] : (subject.meaning ? [subject.meaning] : []),
+          mnemonic: subject.meaningMnemonic || DEFAULT_MEANING_MNEMONIC,
         }
       : null,
-    readingSection: !revealReading || item.type === 'radical' || !readings.length
+    readingSection: !revealReading || subject.type === 'radical' || !readings.length
       ? null
       : {
           isKanji,
           kanjiReadings: classified?.hasDataset ? classified : null,
           readings,
-          mnemonic: item.readingMnemonic || '',
-          otherReadings: !isKanji && item.otherReadings?.length ? [...item.otherReadings] : [],
+          mnemonic: subject.readingMnemonic || '',
+          otherReadings: !isKanji && subject.otherReadings?.length ? [...subject.otherReadings] : [],
         },
-    components: (item.components || []).map((c) => ({
+    components: (subject.components || []).map((c) => ({
       id: c?.id || '',
       name: c?.name || '',
       character: c?.character || '',
       fallbackType: c?.id?.startsWith('radical:') ? 'radical' : 'kanji',
     })),
-    sentences: revealMeaning && revealReading && item.sentences?.length
-      ? item.sentences.map((s) => ({
+    sentences: revealMeaning && revealReading && subject.sentences?.length
+      ? subject.sentences.map((s) => ({
           japanese: s?.japanese || '',
           english: s?.english || '',
         }))
       : [],
-    sourceUrl: item.sourceUrl || null,
+    sourceUrl: subject.sourceUrl || null,
   };
 }
 const SUBJECT_LABELS = { radical: 'Radical', kanji: 'Kanji', vocabulary: 'Vocabulary' };
