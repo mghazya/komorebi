@@ -8,7 +8,7 @@ import { loadCurriculum, sanitizeSvg, svgDataUrl, isSafeImagePath } from './curr
 import { createStudySession } from './study-session.mjs?v=20261205-study-session';
 import { createCloudSync } from './sync.mjs?v=20261028-reading-prompts';
 import { KANJI_READINGS } from './kanji-readings.mjs?v=20261105-reading-categories';
-import { CONTEXT_PACK_META, CONTEXT_PACKS, getContextPackMeta, loadContextPack, createContextSession, selectContextChoice, startContextFollowUp, setContextWordHelp, scoreContextSession, recordContextCompletion } from './context.mjs?v=20261109-packs-8-10-dialogue';
+import { CONTEXT_PACK_META, CONTEXT_PACKS, getContextPackMeta, loadContextPack, createContextSession, selectContextChoice, startContextFollowUp, setContextWordHelp, scoreContextSession, recordContextCompletion, createContextPractice } from './context.mjs?v=20261109-packs-8-10-dialogue';
 
 import { createCloudClient, AUTH_STORAGE_KEY, validateNewPassword, validatePasswordChange, MIN_PASSWORD_LENGTH } from './cloud.mjs?v=20261028-reading-prompts';
 import { CLOUD_CONFIG } from './config.js?v=20261028-reading-prompts';
@@ -75,6 +75,14 @@ const studySession = createStudySession({
   onChange: () => { if (state) render(); },
   now: () => Date.now(),
   random: () => Math.random(),
+});
+const contextPractice = createContextPractice({
+  getProfile: () => profile(),
+  saveProfile: (next) => updateProfile(next),
+  getItem: (id) => getItem(id),
+  onChange: () => { if (state) render(); },
+  onBusy: (value, message) => setBusy(value, message),
+  now: () => Date.now(),
 });
 const activeStudyView = () => {
   const v = studySession.view();
@@ -296,17 +304,29 @@ function dashboard(s) {
   const reviewCardHtml = savedRemaining > 0
    ? `<button class="action-card reviews-card is-resume" data-action="resume-reviews"><div class="action-icon">${icon('clock')}</div><div class="action-text"><span>In-progress review</span><strong>${savedRemaining}<small>subjects left · tap to resume</small></strong></div><span class="round-arrow">${icon('arrow')}</span></button>`
    : `<button class="action-card reviews-card" data-action="reviews" ${s.reviews?'':'disabled'}><div class="action-icon">${icon('clock')}</div><div class="action-text"><span>Your reviews</span><strong>${s.reviews}<small>${s.reviews?'ready to remember':next?`next ${timeUntil(next)}`:'start with a lesson'}</small></strong></div><span class="round-arrow">${icon('arrow')}</span></button>`;
-  const contextRecord = p.contextPractice?.[CONTEXT_PACK_META.id] || null;
   const packCatalog = typeof CONTEXT_PACKS !== 'undefined' && Array.isArray(CONTEXT_PACKS) ? CONTEXT_PACKS : [CONTEXT_PACK_META];
-  const contextCardsHtml = packCatalog.map((meta) => {
-   const rec = p.contextPractice?.[meta.id] || null;
+  const contextCatalog = typeof contextPractice !== 'undefined'
+    ? contextPractice.catalog(p)
+    : {
+        totalPacks: packCatalog.length,
+        completedCount: packCatalog.filter((meta) => p.contextPractice?.[meta.id]).length,
+        allCompleted: false,
+        nextPack: packCatalog[0] || CONTEXT_PACK_META,
+        packs: packCatalog.map((meta) => ({
+          ...meta,
+          completed: Boolean(p.contextPractice?.[meta.id]),
+          record: p.contextPractice?.[meta.id] || null,
+        })),
+      };
+  const contextCardsHtml = contextCatalog.packs.map((meta) => {
+   const rec = meta.record || null;
    return `<div class="context-pack-card ${rec ? 'is-completed' : ''}"><div class="context-pack-card-head"><div><strong>${esc(meta.title)}</strong>${meta.subtitle ? `<small>${esc(meta.subtitle)}</small>` : ''}</div><span class="context-pack-badge">${esc(meta.label)}</span></div>${meta.patternsSummary ? `<p class="context-pack-patterns" lang="ja">${esc(meta.patternsSummary)}</p>` : ''}${rec ? `<div class="context-pack-status"><span class="context-status-pill is-done">${icon('check')} Completed · ${rec.lastScore.correct}/${rec.lastScore.total} first try${rec.followUp?.attempted ? ` · ${rec.followUp.correct}/${rec.followUp.attempted} follow-up` : ''}</span></div>` : ''}<button class="button secondary full-width" type="button" data-action="context-practice" data-pack="${esc(meta.id)}">${rec ? `Practice ${esc(meta.title)} again` : `Open ${esc(meta.title)}`} · ${esc(meta.label)} ${icon('arrow')}</button></div>`;
   }).join('');
 
  return `<section class="page-intro"><div><div class="eyebrow">THE EVERYDAY PRACTICE</div><h1>Your Japanese journey</h1><p>One character at a time. One step closer.</p></div><span class="date-label">${new Date().toLocaleDateString('en',{weekday:'short',month:'short',day:'numeric'})}</span></section>
  <section class="hero"><div class="hero-copy"><span class="hero-tag"><span></span> A GOOD DAY TO BEGIN</span><h2>Small steps.<br><em>Lasting knowledge.</em></h2><p>Build your foundation with radicals, bring kanji<br class="desktop-br"> to life, and make new words your own.</p><button class="button primary" data-action="lessons" ${s.lessons?'':'disabled'}>${heroBtnText} ${icon('arrow')}</button><span class="hero-caption">${heroCaptionText}</span></div><div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div><span class="art-word word-one">日</span><span class="art-word word-two">山</span><span class="art-word word-three">人</span><span class="tree-tile">木</span><svg class="botanical" viewBox="0 0 180 220"><path d="M88 215C111 161 78 92 114 19"/><path d="M96 172C34 168 37 124 88 130C103 151 96 172 96 172Z"/><path d="M98 130C162 128 158 84 114 91C97 110 98 130 98 130Z"/><path d="M97 85C58 77 65 40 102 54C109 71 97 85 97 85Z"/><path d="M113 41C155 36 146 9 122 15C113 26 113 41 113 41Z"/></svg><span class="vertical-japanese">毎日、少しずつ。</span><span class="art-note">a little growth, every day</span></div></section>
  <section class="action-grid" aria-label="Study actions"><button class="action-card lessons-card" data-action="lessons" ${s.lessons?'':'disabled'}><div class="action-icon">${icon('book')}</div><div class="action-text"><span>Today’s lessons</span><strong>${dailyTarget > 0 ? (targetMet ? `${doneToday}/${dailyTarget}` : `${displayLessons}`) : s.lessons}<small>${dailyTarget > 0 ? (targetMet ? 'goal met · study more' : `left today · ${s.lessons} in reserve`) : 'ready to discover'}</small></strong></div><span class="round-arrow">${icon('arrow')}</span></button>${reviewCardHtml}</section>
- <section class="panel context-panel"><div class="panel-heading"><div><span class="eyebrow">PRACTICE IN CONTEXT · PREVIEW</span><h2>Beginner Grammar Packs</h2></div><div class="context-panel-badges"><span class="context-pack-badge">${esc(CONTEXT_PACK_META.label)}</span>${contextRecord ? `<span class="context-status-pill is-done">${icon('check')} Completed · ${contextRecord.lastScore.correct}/${contextRecord.lastScore.total} first try${contextRecord.followUp?.attempted ? ` · ${contextRecord.followUp.correct}/${contextRecord.followUp.attempted} follow-up` : ''}</span>` : ''}</div></div><p>Use familiar Level 1 words in everyday sentences across four progressive packs. Loaded on demand and separate from spaced reviews—never changes your kanji stages or review dates.</p><div class="context-pack-grid">${contextCardsHtml}</div></section>
+ <section class="panel context-panel"><div class="panel-heading"><div><span class="eyebrow">PRACTICE IN CONTEXT · PREVIEW</span><h2>Beginner Grammar Packs</h2></div><div class="context-panel-badges"><span class="context-pack-badge">${contextCatalog.totalPacks} packs</span>${contextCatalog.completedCount > 0 ? `<span class="context-status-pill is-done">${icon('check')} ${contextCatalog.completedCount}/${contextCatalog.totalPacks} completed</span>` : ''}</div></div><p>Use familiar Level 1 words in everyday sentences across ${contextCatalog.totalPacks} progressive packs. Loaded on demand and separate from spaced reviews—never changes your kanji stages or review dates.</p><div class="context-pack-grid">${contextCardsHtml}</div></section>
  <section class="panel placement-panel"><div class="panel-heading"><div><span class="eyebrow">ALREADY KNOW JAPANESE?</span><h2>Placement check</h2></div></div><p>A short meaning (and reading) quiz. Score ≥90% or a strong streak marks those subjects Guru I so you skip the early waits—without burning them.</p><button class="button secondary" data-action="placement">Start placement ${icon('arrow')}</button></section>
  <div class="dashboard-grid"><div class="dashboard-primary"><section class="panel level-panel">
   <div class="panel-heading">
@@ -911,7 +931,10 @@ function renderLevelUpTooltip(ev) {
 function renderStudySession(sv) {
  if (sv.phase === 'done') {
   const c = sv.completion;
-  return `<section class="session-done"><div class="done-icon">${icon('check')}</div><span class="eyebrow">A LITTLE MORE THAN YESTERDAY</span><h1>${sv.mode==='lesson'?'A new beginning.':sv.mode==='practice'?'Practice makes progress.':sv.mode==='placement'?(c.placementScore?.passed?'Placement cleared.':'Keep studying—almost there.'):'Nicely remembered.'}</h1><p>${sv.mode==='lesson'?`${sv.selected.length} subjects planted in your memory. Your first reviews arrive in ${hoursText(Math.min(...sv.selected.map(i=>intervalFor(1,i.level))))}.`:sv.mode==='practice'?'A little extra practice, with your review schedule unchanged.':sv.mode==='placement'?`${c.placementScore?Math.round(c.placementScore.ratio*100):0}% correct${c.placementScore?.passed?` · ${c.placementGranted?.length||0} subject${(c.placementGranted?.length||0)===1?'':'s'} marked Guru I.`:'. Score ≥90% or an 8-answer streak to place.'}${c.placementScore?.passed&&c.graduateCandidates?.length?` <button class="button secondary" data-action="graduate-level" type="button">Also mark ${c.graduateCandidates.length} unlocked on Level ${esc(c.graduateLevel)}</button>`:''}${c.extraGraduated?` (+${c.extraGraduated} more)`:''}`:`${c.finishedCount} subjects reviewed. Your next review times are saved.`}</p><div class="result-cards"><div><strong>${sv.mode==='lesson'?sv.selected.length:c.finishedCount}</strong><span>subjects ${sv.mode==='lesson'?'learned':'completed'}</span></div><div><strong>${c.accuracy}%</strong><span>answer accuracy</span></div></div><div class="session-done-actions"><button class="button primary" data-action="finish">Back to your dashboard ${icon('arrow')}</button>${sv.mode==='review'?`<button class="button secondary" type="button" data-action="context-practice">Practice in context · 3 patterns · 6 questions</button>`:''}</div></section>`;
+  const nextContextPack = sv.mode === 'review' && typeof contextPractice !== 'undefined' && typeof profile === 'function'
+    ? contextPractice.catalog(profile()).nextPack
+    : null;
+  return `<section class="session-done"><div class="done-icon">${icon('check')}</div><span class="eyebrow">A LITTLE MORE THAN YESTERDAY</span><h1>${sv.mode==='lesson'?'A new beginning.':sv.mode==='practice'?'Practice makes progress.':sv.mode==='placement'?(c.placementScore?.passed?'Placement cleared.':'Keep studying—almost there.'):'Nicely remembered.'}</h1><p>${sv.mode==='lesson'?`${sv.selected.length} subjects planted in your memory. Your first reviews arrive in ${hoursText(Math.min(...sv.selected.map(i=>intervalFor(1,i.level))))}.`:sv.mode==='practice'?'A little extra practice, with your review schedule unchanged.':sv.mode==='placement'?`${c.placementScore?Math.round(c.placementScore.ratio*100):0}% correct${c.placementScore?.passed?` · ${c.placementGranted?.length||0} subject${(c.placementGranted?.length||0)===1?'':'s'} marked Guru I.`:'. Score ≥90% or an 8-answer streak to place.'}${c.placementScore?.passed&&c.graduateCandidates?.length?` <button class="button secondary" data-action="graduate-level" type="button">Also mark ${c.graduateCandidates.length} unlocked on Level ${esc(c.graduateLevel)}</button>`:''}${c.extraGraduated?` (+${c.extraGraduated} more)`:''}`:`${c.finishedCount} subjects reviewed. Your next review times are saved.`}</p><div class="result-cards"><div><strong>${sv.mode==='lesson'?sv.selected.length:c.finishedCount}</strong><span>subjects ${sv.mode==='lesson'?'learned':'completed'}</span></div><div><strong>${c.accuracy}%</strong><span>answer accuracy</span></div></div><div class="session-done-actions"><button class="button primary" data-action="finish">Back to your dashboard ${icon('arrow')}</button>${sv.mode==='review'?`<button class="button secondary" type="button" data-action="context-practice"${nextContextPack?` data-pack="${esc(nextContextPack.id)}"`:''}>${nextContextPack?`Practice in context · ${esc(nextContextPack.title)} · ${esc(nextContextPack.label)}`:'Practice in context · 3 patterns · 6 questions'}</button>`:''}</div></section>`;
  }
  if (sv.phase === 'saving') {
   return `<section class="session-done session-saving" aria-busy="true"><div class="done-icon">${icon('clock')}</div><span class="eyebrow">${sv.savingReason==='lesson'?'NEW LESSONS':'PLACEMENT CHECK'}</span><h1>Saving your results…</h1><p role="status">Please keep this page open. Your results appear as soon as they are saved.</p></section>`;

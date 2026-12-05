@@ -27,6 +27,7 @@ import {
   setContextWordHelp,
   scoreContextSession,
   recordContextCompletion,
+  createContextPractice,
 } from '../context.mjs';
 import { runMechanicalChecks } from '../scripts/validate-context-packs.mjs';
 import {
@@ -1314,5 +1315,259 @@ test('Explicit dialogue formatting in Packs 8-10: separate A/B speaker turns, wo
     }),
     /must specify speaker "B"/
   );
+});
+
+test('createContextPractice idle view and catalog() progression and fallback', () => {
+  let profile = newProfile('Catalog Learner', 'learner-catalog');
+  const controller = createContextPractice({
+    getProfile: () => profile,
+  });
+
+  assert.deepEqual(controller.view(), {
+    active: false,
+    busy: false,
+    busyMessage: null,
+  });
+
+  const emptyCatalog = controller.catalog(profile);
+  assert.equal(emptyCatalog.totalPacks, 10);
+  assert.equal(emptyCatalog.completedCount, 0);
+  assert.equal(emptyCatalog.allCompleted, false);
+  assert.equal(emptyCatalog.nextPack.id, 'pack:beginner-1');
+  assert.equal(emptyCatalog.packs.length, 10);
+  assert.equal(emptyCatalog.packs[0].completed, false);
+  assert.equal(emptyCatalog.packs[0].record, null);
+
+  profile = {
+    ...profile,
+    contextPractice: {
+      'pack:beginner-1': { lastScore: { correct: 6, total: 6 }, bestScore: { correct: 6, total: 6 }, attempts: 1 },
+      'pack:beginner-3': { lastScore: { correct: 5, total: 6 }, bestScore: { correct: 5, total: 6 }, attempts: 1 },
+    },
+  };
+  const partialCatalog = controller.catalog();
+  assert.equal(partialCatalog.totalPacks, 10);
+  assert.equal(partialCatalog.completedCount, 2);
+  assert.equal(partialCatalog.allCompleted, false);
+  assert.equal(partialCatalog.nextPack.id, 'pack:beginner-2');
+  assert.equal(partialCatalog.packs[0].completed, true);
+  assert.equal(partialCatalog.packs[1].completed, false);
+  assert.equal(partialCatalog.packs[2].completed, true);
+
+  const allDoneProfile = {
+    ...profile,
+    contextPractice: Object.fromEntries(
+      CONTEXT_PACKS.map((meta) => [
+        meta.id,
+        { lastScore: { correct: 6, total: 6 }, bestScore: { correct: 6, total: 6 }, attempts: 1 },
+      ])
+    ),
+  };
+  const fullCatalog = controller.catalog(allDoneProfile);
+  assert.equal(fullCatalog.totalPacks, 10);
+  assert.equal(fullCatalog.completedCount, 10);
+  assert.equal(fullCatalog.allCompleted, true);
+  assert.equal(fullCatalog.nextPack.id, 'pack:beginner-1');
+});
+
+test('createContextPractice open() loads on demand, notifies onBusy, and handles download failure', async () => {
+  const profile = newProfile('Open Learner', 'learner-open');
+  const fetchUrls = [];
+  const busyEvents = [];
+  let changeCount = 0;
+
+  const controller = createContextPractice({
+    getProfile: () => profile,
+    fetch: async (url) => {
+      fetchUrls.push(url);
+      return {
+        ok: true,
+        json: async () => packRaw,
+      };
+    },
+    onBusy: (value, message) => busyEvents.push({ value, message: message ?? null }),
+    onChange: () => { changeCount += 1; },
+  });
+
+  // Never fetches on creation or catalog()
+  controller.catalog();
+  assert.equal(fetchUrls.length, 0);
+
+  // Defaults to Pack 1 when packId is omitted
+  const openOutcome = await controller.open();
+  assert.equal(openOutcome.ok, true);
+  assert.equal(openOutcome.blocked, false);
+  assert.equal(openOutcome.stale, false);
+  assert.equal(openOutcome.loadFailed, false);
+  assert.equal(openOutcome.view.active, true);
+  assert.equal(openOutcome.view.busy, false);
+  assert.equal(openOutcome.view.phase, 'quiz');
+  assert.equal(openOutcome.view.pack.id, 'pack:beginner-1');
+  assert.equal(fetchUrls.length, 1);
+  assert.equal(fetchUrls[0], CONTEXT_PACK_1_PATH);
+  assert.deepEqual(busyEvents, [
+    { value: true, message: 'Opening practice pack…' },
+    { value: false, message: null },
+  ]);
+  assert.equal(changeCount, 1);
+
+  // leave() exits active session cleanly
+  const leaveOutcome = controller.leave();
+  assert.equal(leaveOutcome.ok, true);
+  assert.equal(leaveOutcome.view.active, false);
+
+  // Failed download returns loadFailed: true and leaves controller usable
+  const failController = createContextPractice({
+    getProfile: () => profile,
+    fetch: async () => ({ ok: false, status: 503 }),
+    onBusy: (value, message) => busyEvents.push({ value, message: message ?? null }),
+  });
+  const failOutcome = await failController.open('pack:beginner-2');
+  assert.equal(failOutcome.ok, false);
+  assert.equal(failOutcome.loadFailed, true);
+  assert.equal(failOutcome.stale, false);
+  assert.equal(failOutcome.blocked, false);
+  assert.match(failOutcome.notice, /could not be loaded/i);
+  assert.equal(failOutcome.view.active, false);
+  assert.equal(failOutcome.view.busy, false);
+});
+
+test('createContextPractice open() enforces single-flight busy lock and discards stale completions', async () => {
+  let activeProfile = newProfile('Learner A', 'learner-a');
+  const busyEvents = [];
+  let resolveFetch;
+  const makeDeferredController = () => createContextPractice({
+    getProfile: () => activeProfile,
+    fetch: () => new Promise((resolve) => {
+      resolveFetch = resolve;
+    }),
+    onBusy: (value, message) => busyEvents.push({ value, message: message ?? null }),
+  });
+
+  // 1. Concurrent open() and non-forced leave() are blocked while busy
+  const c1 = makeDeferredController();
+  const pending1 = c1.open('pack:beginner-1');
+  assert.equal(c1.view().busy, true);
+
+  const concurrentOpen = await c1.open('pack:beginner-2');
+  assert.equal(concurrentOpen.ok, false);
+  assert.equal(concurrentOpen.blocked, true);
+
+  const blockedLeave = c1.leave();
+  assert.equal(blockedLeave.ok, false);
+  assert.equal(blockedLeave.blocked, true);
+
+  // Force leave cancels in-flight open -> stale: true
+  const forcedLeave = c1.leave({ force: true });
+  assert.equal(forcedLeave.ok, true);
+  assert.equal(forcedLeave.view.busy, false);
+  assert.equal(forcedLeave.view.active, false);
+
+  resolveFetch({ ok: true, json: async () => packRaw });
+  const staleAfterLeave = await pending1;
+  assert.equal(staleAfterLeave.ok, false);
+  assert.equal(staleAfterLeave.stale, true);
+  assert.equal(c1.view().active, false);
+
+  // 2. reset() mid-fetch discards stale completion
+  const c2 = makeDeferredController();
+  const pending2 = c2.open('pack:beginner-1');
+  const resetOut = c2.reset();
+  assert.equal(resetOut.ok, true);
+  assert.equal(resetOut.view.busy, false);
+  resolveFetch({ ok: true, json: async () => packRaw });
+  const staleAfterReset = await pending2;
+  assert.equal(staleAfterReset.ok, false);
+  assert.equal(staleAfterReset.stale, true);
+  assert.equal(c2.view().active, false);
+
+  // 3. Profile switch mid-fetch discards stale completion and clears busy
+  activeProfile = newProfile('Learner A', 'learner-a');
+  const c3 = makeDeferredController();
+  const pending3 = c3.open('pack:beginner-1');
+  activeProfile = newProfile('Learner B', 'learner-b');
+  resolveFetch({ ok: true, json: async () => packRaw });
+  const staleAfterProfileSwitch = await pending3;
+  assert.equal(staleAfterProfileSwitch.ok, false);
+  assert.equal(staleAfterProfileSwitch.stale, true);
+  assert.equal(c3.view().active, false);
+  assert.equal(c3.view().busy, false);
+});
+
+test('Browser UI dashboard and Review completion screen consume contextPractice.catalog()', () => {
+  let activeProfile = newProfile('UI Catalog Learner', 'learner-ui-catalog');
+  const controller = createContextPractice({
+    getProfile: () => activeProfile,
+  });
+
+  const dashboardCode = appSource.slice(
+    appSource.indexOf('function dashboard('),
+    appSource.indexOf('function daysStudiedCard(')
+  );
+  const renderStudySessionCode = appSource.slice(
+    appSource.indexOf('function renderStudySession('),
+    appSource.indexOf('\nfunction ', appSource.indexOf('function renderStudySession(') + 1)
+  );
+
+  const c = vm.createContext({
+    CONTEXT_PACKS,
+    CONTEXT_PACK_META,
+    contextPractice: controller,
+    profile: () => activeProfile,
+    currentLevel: () => 1,
+    levelProgress: () => ({ radicalTotal: 25, radicalPassed: 0, kanjiTotal: 18, kanjiPassed: 0, vocabularyTotal: 37, vocabularyPassed: 0, required: 17 }),
+    nextLevelAfter: () => null,
+    dailyLessonTargetOf: () => 15,
+    lessonsStartedToday: () => 0,
+    batchSizeOf: () => 5,
+    studySession: { view: () => ({ active: false, resumableReview: null }) },
+    timeUntil: () => 'in 2h',
+    TYPES: { radical: 'Radicals', kanji: 'Kanji', vocabulary: 'Vocabulary' },
+    filter: 'radical',
+    dashboardLevel: 1,
+    items: level1Raw,
+    curriculum: { availableLevels: [1], loadedLevels: [1], failedLevels: [] },
+    tile: () => '',
+    upcoming: () => '',
+    daysStudiedCard: () => '',
+    icon: () => '',
+    esc: (v) => String(v ?? ''),
+    hoursText: () => '',
+    intervalFor: () => 4,
+    Date,
+  });
+
+  vm.runInContext(`${dashboardCode}\n${renderStudySessionCode}`, c);
+
+  const initialDash = vm.runInContext('dashboard({ lessons: 5, reviews: 2, learned: 1, nextReviewAt: null })', c);
+  assert.match(initialDash, /10 packs/);
+  assert.doesNotMatch(initialDash, /four progressive packs/);
+  assert.doesNotMatch(initialDash, /0\/10 completed/);
+
+  const reviewDoneInitial = vm.runInContext(
+    'renderStudySession({ mode: "review", phase: "done", selected: [], completion: { finishedCount: 3, accuracy: 100 } })',
+    c
+  );
+  assert.match(reviewDoneInitial, /data-action="context-practice" data-pack="pack:beginner-1"/);
+
+  activeProfile = {
+    ...activeProfile,
+    contextPractice: {
+      'pack:beginner-1': {
+        lastScore: { correct: 6, total: 6 },
+        bestScore: { correct: 6, total: 6 },
+        attempts: 1,
+      },
+    },
+  };
+
+  const afterDash = vm.runInContext('dashboard({ lessons: 5, reviews: 2, learned: 1, nextReviewAt: null })', c);
+  assert.match(afterDash, /1\/10 completed/);
+
+  const reviewDoneNext = vm.runInContext(
+    'renderStudySession({ mode: "review", phase: "done", selected: [], completion: { finishedCount: 3, accuracy: 100 } })',
+    c
+  );
+  assert.match(reviewDoneNext, /data-action="context-practice" data-pack="pack:beginner-2"/);
 });
 

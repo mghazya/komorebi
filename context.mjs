@@ -371,7 +371,7 @@ export async function loadContextPack({
   return validateContextPack(raw);
 }
 
-export function createContextSession(pack) {
+function buildContextSessionState(pack, startedAt = Date.now()) {
   const validated = validateContextPack(pack);
   const questions = [];
   validated.patterns.forEach((pattern, pIdx) => {
@@ -401,8 +401,12 @@ export function createContextSession(pack) {
     awaitingFollowUp: {},
     followUpResults: {},
     resolved: {},
-    startedAt: Date.now(),
+    startedAt,
   };
+}
+
+export function createContextSession(pack) {
+  return buildContextSessionState(pack, Date.now());
 }
 
 /**
@@ -632,4 +636,186 @@ export function recordContextCompletion(profile, pack, score, now = Date.now()) 
     attempts: prevAttempts + 1,
   };
   return next;
+}
+
+/**
+ * Create a Practice in Context controller behind an HTML-free seam.
+ * @param {object} adapters
+ */
+export function createContextPractice(adapters = {}) {
+  const fetchAdapter = adapters.fetch ?? globalThis.fetch?.bind(globalThis);
+  const getProfile = typeof adapters.getProfile === 'function' ? adapters.getProfile : () => null;
+  const saveProfile = typeof adapters.saveProfile === 'function' ? adapters.saveProfile : async () => true;
+  const getItem = typeof adapters.getItem === 'function' ? adapters.getItem : () => null;
+  const onChange = typeof adapters.onChange === 'function' ? adapters.onChange : null;
+  const onBusy = typeof adapters.onBusy === 'function' ? adapters.onBusy : null;
+  const now = typeof adapters.now === 'function' ? adapters.now : () => Date.now();
+
+  let session = null;
+  let busy = false;
+  let busyMessage = null;
+  let epoch = 0;
+  let runToken = 0;
+  let asyncToken = 0;
+
+  function setBusyState(value, message = null) {
+    busy = Boolean(value);
+    busyMessage = busy ? message : null;
+    onBusy?.(busy, busy ? busyMessage : undefined);
+  }
+
+  function view() {
+    if (!session) {
+      return {
+        active: false,
+        busy,
+        busyMessage,
+      };
+    }
+    return {
+      active: true,
+      busy,
+      busyMessage,
+      mode: 'context',
+      phase: session.phase,
+      pack: session.pack,
+      questions: session.questions,
+      position: session.position,
+      totalQuestions: session.questions.length,
+      inFollowUp: session.inFollowUp,
+      showReading: session.showReading,
+      activeWordHelp: session.activeWordHelp,
+      selectedChoice: session.selectedChoice,
+      feedback: session.feedback,
+    };
+  }
+
+  function makeOutcome(overrides = {}) {
+    return {
+      ok: true,
+      view: view(),
+      notice: null,
+      blocked: false,
+      stale: false,
+      loadFailed: false,
+      saveFailed: false,
+      advanced: false,
+      completed: false,
+      ...overrides,
+    };
+  }
+
+  function catalog(profile = getProfile()) {
+    const practiceMap = isPlainObject(profile?.contextPractice) ? profile.contextPractice : {};
+    const packs = CONTEXT_PACKS.map((meta) => {
+      const record = isPlainObject(practiceMap[meta.id]) ? deepCopy(practiceMap[meta.id]) : null;
+      return {
+        ...meta,
+        completed: Boolean(record),
+        record,
+      };
+    });
+    const totalPacks = packs.length;
+    const completedCount = packs.filter((p) => p.completed).length;
+    const allCompleted = totalPacks > 0 && completedCount === totalPacks;
+    const nextPack = packs.find((p) => !p.completed) || packs[0] || null;
+    return {
+      totalPacks,
+      completedCount,
+      allCompleted,
+      nextPack,
+      packs,
+    };
+  }
+
+  async function open(packId = CONTEXT_PACK_META.id) {
+    if (busy) {
+      return makeOutcome({ ok: false, blocked: true });
+    }
+    const targetPackId = packId || CONTEXT_PACK_META.id;
+    const meta = getContextPackMeta(targetPackId);
+    const ownerId = getProfile()?.id ?? null;
+    const capturedEpoch = epoch;
+    const capturedRunToken = ++runToken;
+    const capturedAsyncToken = ++asyncToken;
+
+    setBusyState(true, 'Opening practice pack…');
+    let pack;
+    try {
+      pack = await loadContextPack({
+        fetch: fetchAdapter,
+        packId: targetPackId,
+        path: meta?.path,
+      });
+    } catch (error) {
+      const currentOwnerId = getProfile()?.id ?? null;
+      const isStale = capturedEpoch !== epoch ||
+        capturedRunToken !== runToken ||
+        capturedAsyncToken !== asyncToken ||
+        currentOwnerId !== ownerId;
+      if (isStale) {
+        if (capturedAsyncToken === asyncToken && busy) {
+          setBusyState(false);
+        }
+        return makeOutcome({ ok: false, stale: true });
+      }
+      setBusyState(false);
+      return makeOutcome({
+        ok: false,
+        loadFailed: true,
+        notice: error?.message || 'Practice pack could not be loaded right now. Your lessons and reviews are still ready.',
+      });
+    }
+
+    const currentOwnerId = getProfile()?.id ?? null;
+    const isStale = capturedEpoch !== epoch ||
+      capturedRunToken !== runToken ||
+      capturedAsyncToken !== asyncToken ||
+      currentOwnerId !== ownerId;
+    if (isStale) {
+      if (capturedAsyncToken === asyncToken && busy) {
+        setBusyState(false);
+      }
+      return makeOutcome({ ok: false, stale: true });
+    }
+
+    setBusyState(false);
+    session = buildContextSessionState(pack, now());
+    onChange?.(view());
+    return makeOutcome({ ok: true });
+  }
+
+  function leave({ force = false } = {}) {
+    if (busy && !force) {
+      return makeOutcome({ ok: false, blocked: true });
+    }
+    if (force && busy) {
+      asyncToken += 1;
+      setBusyState(false);
+    }
+    runToken += 1;
+    session = null;
+    return makeOutcome({ ok: true });
+  }
+
+  function reset() {
+    epoch += 1;
+    runToken += 1;
+    asyncToken += 1;
+    if (busy) {
+      setBusyState(false);
+    } else {
+      busyMessage = null;
+    }
+    session = null;
+    return makeOutcome({ ok: true });
+  }
+
+  return {
+    catalog,
+    view,
+    open,
+    leave,
+    reset,
+  };
 }
