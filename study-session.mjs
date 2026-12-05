@@ -216,7 +216,9 @@ export function createStudySession(adapters = {}) {
     const kind = quizzing && currentQ ? currentQ.kind : '';
     const feedback = session.feedback ? { ...session.feedback } : null;
     const canShowInfo = Boolean(feedback && !feedback.retry);
-    const revealable = quizzing && item ? revealableParts(item, kind, session.queue) : { meaning: false, reading: false };
+    const revealable = quizzing && item && canShowInfo
+      ? revealableParts(item, kind, session.queue)
+      : { meaning: false, reading: false };
     const hints = canShowInfo && item ? hintBanners(item, kind, feedback) : [];
 
     if (feedback && item) {
@@ -429,7 +431,7 @@ export function createStudySession(adapters = {}) {
 
     const mode = options.mode;
     if (mode !== 'practice' && mode !== 'lesson' && mode !== 'review' && mode !== 'placement') {
-      return makeOutcome({ ok: false, notice: `Mode "${mode}" is not migrated yet.` });
+      return makeOutcome({ ok: false, notice: `Unsupported study mode: ${mode}.` });
     }
 
     if (mode === 'review' && options.resume !== false && !Array.isArray(options.pool)) {
@@ -910,6 +912,5 @@ export function createStudySession(adapters = {}) {
     checkpoint,
     leave,
     reset,
-    // Expose internal guarded-save runner only? No, keep seam clean; test through public actions.
   };
 }

@@ -138,6 +138,7 @@ test('createStudySession idle view, uniform outcomes, and Free Practice flow wit
   assert.ok(started.view.subtext);
   assert.ok(started.view.inputLabel);
   assert.equal(started.view.canShowInfo, false);
+  assert.deepEqual(started.view.revealable, { meaning: false, reading: false });
 
   // Kana in meaning prompt triggers Retry without incrementing answers/mistakes or exposing canShowInfo
   const retryOut = await controller.submitAnswer({ answer: 'いち' });
@@ -146,6 +147,7 @@ test('createStudySession idle view, uniform outcomes, and Free Practice flow wit
   assert.equal(retryOut.retry, true);
   assert.equal(retryOut.view.feedback.retry, true);
   assert.equal(retryOut.view.canShowInfo, false);
+  assert.deepEqual(retryOut.view.revealable, { meaning: false, reading: false });
   assert.equal(retryOut.view.progress.answers, 0);
   assert.deepEqual(retryOut.view.hints, []);
 

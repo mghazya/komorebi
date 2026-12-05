@@ -69,7 +69,7 @@ const studySession = createStudySession({
   getItems: () => items,
   getItem: (id) => getItem(id),
   getProfile: () => profile(),
-  saveProfile: (next) => updateProfile(next),
+  saveProfile: (next) => saveProfileRaw(next),
   getLevelOptions: () => levelOptions(),
   reviewStore: typeof localStorage !== 'undefined' ? localStorage : undefined,
   onChange: () => { if (state) render(); },
@@ -166,9 +166,12 @@ function persist(next) {
   const raw=JSON.stringify(next); localStorage.setItem(KEY,raw); savedRaw=raw; state=next; return true;
  } catch { storageOK=false; state=next; toast('Your browser could not save. Export a backup before closing.'); return true; }
 }
-async function updateProfile(p) {
+async function saveProfileRaw(p) {
  if (!sync.state.profile && !cloud.getSession()) return persist({...state,profiles:state.profiles.map(x=>x.id===p.id?p:x)});
- const result = await sync.update(p);
+ return sync.update(p);
+}
+async function updateProfile(p) {
+ const result = await saveProfileRaw(p);
  if (result === 'blocked') { toast('Resolve the cloud connection before making more changes.'); return false; }
  return result;
 }
