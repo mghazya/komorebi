@@ -238,6 +238,18 @@ export function createGuestStore(adapters = {}) {
     });
   }
 
+  function importProfile(validatedProfile) {
+    const current = ensureLoaded();
+    const imported = deepCopy(validatedProfile);
+    imported.id = randomId();
+    imported.name = `${imported.name.slice(0, 38)} (imported)`;
+    return persist({
+      ...current,
+      activeProfileId: imported.id,
+      profiles: [...current.profiles, imported],
+    });
+  }
+
   return {
     load,
     reload,
@@ -254,5 +266,6 @@ export function createGuestStore(adapters = {}) {
     saveProfile,
     selectProfile,
     addProfile,
+    importProfile,
   };
 }

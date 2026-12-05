@@ -1,7 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { GUEST_STORAGE_KEY, createGuestStore } from '../profile.mjs';
+import {
+  BACKUP_APP,
+  BACKUP_MAX_BYTES,
+  BACKUP_VERSION,
+  GUEST_STORAGE_KEY,
+  MAX_NAME_LENGTH,
+  ProfileError,
+  createGuestStore,
+  readBackupFile,
+} from '../profile.mjs';
 
 function createMemoryStorage(initial = {}) {
   const map = new Map(Object.entries(initial));
@@ -343,5 +352,161 @@ test('createGuestStore addProfile() trims name, rejects blank names, creates/act
   assert.equal(store.activeProfile().id, initialId);
   assert.equal(storage.writes.length, 2);
   assert.equal(JSON.parse(storage.raw()).activeProfileId, initialId);
+});
+
+test('createGuestStore importProfile() assigns fresh ID, clamps name within MAX_NAME_LENGTH, deep-copies losslessly, activates, and persists', () => {
+  const storage = createMemoryStorage();
+  const changes = [];
+  let seq = 0;
+  const store = createGuestStore({
+    storage,
+    createProfile: makeCreateProfile(),
+    randomId: () => `imported-${++seq}`,
+    hooks: { onChange: (s) => changes.push(s) },
+  });
+
+  store.load();
+  const longName = 'A'.repeat(45); // 45 > 38; 38 + ' (imported)'.length (11) = 49 <= MAX_NAME_LENGTH (50)
+  const backupProfile = {
+    id: 'original-cloud-or-guest-id',
+    name: longName,
+    unlockedLevel: 7,
+    extraProfileField: { badge: 'gold' },
+    progress: {
+      'future-level-99-kanji': { stage: 6, availableAt: 999999 },
+    },
+    contextPractice: {
+      'pack-1': {
+        completedAt: 5000,
+        patterns: ['wa-desu'],
+        lastScore: { correct: 4, total: 5 },
+      },
+    },
+  };
+
+  const ok = store.importProfile(backupProfile);
+  assert.equal(ok, true);
+  assert.equal(store.profiles().length, 2);
+  assert.equal(store.activeProfile().id, 'imported-1');
+  assert.equal(store.activeProfile().name, `${'A'.repeat(38)} (imported)`);
+  assert.ok(store.activeProfile().name.length <= MAX_NAME_LENGTH);
+  assert.deepEqual(store.activeProfile().progress['future-level-99-kanji'], { stage: 6, availableAt: 999999 });
+  assert.deepEqual(store.activeProfile().contextPractice['pack-1'], backupProfile.contextPractice['pack-1']);
+  assert.deepEqual(store.activeProfile().extraProfileField, { badge: 'gold' });
+
+  // Caller input must never be mutated
+  assert.equal(backupProfile.id, 'original-cloud-or-guest-id');
+  assert.equal(backupProfile.name, longName);
+  store.activeProfile().progress['rad-1'] = { stage: 1, availableAt: 100 };
+  assert.equal(backupProfile.progress['rad-1'], undefined);
+
+  // Persisted to storage and notified via onChange
+  assert.equal(storage.writes.length, 1);
+  const persisted = JSON.parse(storage.raw());
+  assert.equal(persisted.activeProfileId, 'imported-1');
+  assert.equal(persisted.profiles.length, 2);
+  assert.equal(changes.length, 1);
+});
+
+test('createGuestStore importProfile() aborts on cross-tab conflict, reloads latest state, and degrades when storageOK() is false', () => {
+  const initial = {
+    version: 1,
+    activeProfileId: 'p1',
+    profiles: [{ id: 'p1', name: 'Tab 1', unlockedLevel: 1, progress: {} }],
+  };
+  const external = {
+    version: 1,
+    activeProfileId: 'p2',
+    profiles: [{ id: 'p2', name: 'Tab 2', unlockedLevel: 3, progress: {} }],
+  };
+  const storage = createMemoryStorage({
+    [GUEST_STORAGE_KEY]: JSON.stringify(initial),
+  });
+  let conflicts = 0;
+  const warnings = [];
+  const store = createGuestStore({
+    storage,
+    createProfile: makeCreateProfile(),
+    randomId: () => 'imported-conflict',
+    hooks: {
+      onConflict: () => { conflicts += 1; },
+      onStorageWarning: (msg) => warnings.push(msg),
+    },
+  });
+
+  store.load();
+  storage.setRaw(GUEST_STORAGE_KEY, JSON.stringify(external));
+
+  const ok = store.importProfile({ name: 'Backup', unlockedLevel: 2, progress: {} });
+  assert.equal(ok, false);
+  assert.equal(conflicts, 1);
+  assert.equal(storage.writes.length, 0);
+  assert.equal(store.activeProfile().id, 'p2');
+  assert.equal(store.profiles().length, 1);
+
+  // Degraded storage: importProfile updates in-memory state, warns, and returns true without touching storage
+  const throwingStorage = {
+    getItem: () => null,
+    setItem: () => { throw new Error('QuotaExceededError'); },
+  };
+  const degradedStore = createGuestStore({
+    storage: throwingStorage,
+    createProfile: makeCreateProfile(),
+    randomId: () => 'imported-degraded',
+    hooks: { onStorageWarning: (msg) => warnings.push(msg) },
+  });
+  degradedStore.load();
+  assert.equal(degradedStore.importProfile({ name: 'Offline', unlockedLevel: 4, progress: {} }), true);
+  assert.equal(degradedStore.storageOK(), false);
+  assert.equal(degradedStore.activeProfile().id, 'imported-degraded');
+  assert.equal(degradedStore.activeProfile().name, 'Offline (imported)');
+  assert.equal(warnings.length, 1);
+});
+
+test('readBackupFile() rejects invalid files and schemas while leaving guest storage unchanged', async () => {
+  const initialRaw = JSON.stringify({
+    version: 1,
+    activeProfileId: 'p1',
+    profiles: [{ id: 'p1', name: 'Existing', unlockedLevel: 1, progress: {} }],
+  });
+  const storage = createMemoryStorage({ [GUEST_STORAGE_KEY]: initialRaw });
+  const store = createGuestStore({ storage, createProfile: makeCreateProfile() });
+  store.load();
+
+  const makeFile = (content, size) => ({
+    size: size ?? Buffer.byteLength(content, 'utf8'),
+    async text() {
+      return content;
+    },
+  });
+
+  const invalidCases = [
+    null,
+    undefined,
+    { size: -1, text: async () => '{}' },
+    { size: Number.NaN, text: async () => '{}' },
+    { size: '100', text: async () => '{}' },
+    makeFile('{}', BACKUP_MAX_BYTES + 1),
+    makeFile('{not-json'),
+    makeFile(JSON.stringify({ app: 'other-app', version: BACKUP_VERSION, profile: { name: 'A', progress: {} } })),
+    makeFile(JSON.stringify({ app: BACKUP_APP, version: 2, profile: { name: 'A', progress: {} } })),
+    makeFile(JSON.stringify({ app: BACKUP_APP, version: BACKUP_VERSION, profile: { name: '', progress: {} } })),
+    makeFile(JSON.stringify({ app: BACKUP_APP, version: BACKUP_VERSION, profile: { name: 'A', progress: { r1: { stage: 99, availableAt: 0 } } } })),
+  ];
+
+  for (const candidate of invalidCases) {
+    await assert.rejects(
+      async () => {
+        const validated = await readBackupFile(candidate);
+        store.importProfile(validated);
+      },
+      (err) => err instanceof ProfileError,
+    );
+  }
+
+  assert.equal(storage.writes.length, 0);
+  assert.equal(storage.raw(), initialRaw);
+  assert.equal(store.profiles().length, 1);
+  assert.equal(store.activeProfile().id, 'p1');
 });
 
