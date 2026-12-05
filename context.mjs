@@ -646,6 +646,63 @@ function formatEnglishQuote(text, { allowSpeakerPrefix = false } = {}) {
   return pattern.test(trimmed) ? trimmed : `“${trimmed}”`;
 }
 
+const TRAILING_PUNCT_RE = /^[。、！？.,!?]$/;
+
+function resolveActiveWords(activeQ) {
+  if (!activeQ) return null;
+  if (Array.isArray(activeQ.words) && activeQ.words.length) return activeQ.words;
+  if (Array.isArray(activeQ.dialogue) && activeQ.dialogue.length >= 2) {
+    const flat = activeQ.dialogue.flatMap((t) => (Array.isArray(t.words) ? t.words : []));
+    return flat.length ? flat : null;
+  }
+  return null;
+}
+
+function buildContextTokens(tokenList, startIdx = 0, activeWordHelp = null) {
+  if (!Array.isArray(tokenList) || !tokenList.length) return [];
+  const tokens = [];
+  for (let localIdx = 0; localIdx < tokenList.length; localIdx += 1) {
+    const w = tokenList[localIdx];
+    const wordIndex = startIdx + localIdx;
+    if (w.punctuation) {
+      const prev = localIdx > 0 ? tokenList[localIdx - 1] : null;
+      if (prev && (prev.blank || !prev.punctuation) && TRAILING_PUNCT_RE.test(w.text)) {
+        continue;
+      }
+      tokens.push({
+        kind: 'punct',
+        text: w.text,
+        wordIndex,
+        active: false,
+        trailingPunct: null,
+      });
+      continue;
+    }
+    const nextToken = tokenList[localIdx + 1];
+    const trailingPunct = (nextToken && nextToken.punctuation && TRAILING_PUNCT_RE.test(nextToken.text))
+      ? nextToken.text
+      : null;
+    if (w.blank) {
+      tokens.push({
+        kind: 'blank',
+        text: '（　）',
+        wordIndex,
+        active: false,
+        trailingPunct,
+      });
+      continue;
+    }
+    tokens.push({
+      kind: 'word',
+      text: w.text,
+      wordIndex,
+      active: activeWordHelp === wordIndex,
+      trailingPunct,
+    });
+  }
+  return tokens;
+}
+
 /**
  * Create a Practice in Context controller behind an HTML-free seam.
  * @param {object} adapters
@@ -779,6 +836,46 @@ export function createContextPractice(adapters = {}) {
       };
     });
 
+    const dialogueTurns = Array.isArray(activeQ.dialogue) && activeQ.dialogue.length >= 2 ? activeQ.dialogue : null;
+    const hasDialogueReading = Boolean(dialogueTurns && dialogueTurns.some((t) => t.reading));
+    const reading = session.showReading && activeQ.reading && !hasDialogueReading ? activeQ.reading : null;
+    let wordOffset = 0;
+    const dialogue = dialogueTurns
+      ? dialogueTurns.map((turn) => {
+          const turnWords = Array.isArray(turn.words) && turn.words.length ? turn.words : [];
+          const turnTokens = turnWords.length
+            ? buildContextTokens(turnWords, wordOffset, session.activeWordHelp)
+            : [];
+          wordOffset += turnWords.length;
+          return {
+            speaker: turn.speaker,
+            japanese: turn.japanese,
+            reading: session.showReading && turn.reading ? turn.reading : null,
+            tokens: turnTokens,
+          };
+        })
+      : null;
+    const tokens = !dialogueTurns && Array.isArray(activeQ.words) && activeQ.words.length
+      ? buildContextTokens(activeQ.words, 0, session.activeWordHelp)
+      : null;
+    const activeWords = resolveActiveWords(activeQ);
+    const rawActiveWord = activeWords && typeof session.activeWordHelp === 'number'
+      ? activeWords[session.activeWordHelp]
+      : null;
+    const activeWord = rawActiveWord && !rawActiveWord.blank && !rawActiveWord.punctuation
+      ? {
+          wordIndex: session.activeWordHelp,
+          text: rawActiveWord.text,
+          kana: rawActiveWord.kana,
+          romaji: rawActiveWord.romaji,
+          meaning: rawActiveWord.meaning,
+        }
+      : null;
+    const wordHelp = {
+      available: Boolean(activeWords && activeWords.length),
+      activeWord,
+    };
+
     return {
       ...base,
       eyebrow: session.inFollowUp
@@ -788,10 +885,18 @@ export function createContextPractice(adapters = {}) {
         ...pat,
         index: q.patternIndex,
         total: session.pack.patterns.length,
+        examples: pat.examples.map((ex) => ({
+          ...ex,
+          reading: session.showReading && ex.reading ? ex.reading : null,
+        })),
         linkedSubjects: (pat.subjectIds || []).map((id) => getItem(id)).filter(Boolean),
       },
       question: q,
       activeQuestion: activeQ,
+      reading,
+      dialogue,
+      tokens,
+      wordHelp,
       targetMeaningText: formatEnglishQuote(activeQ.targetMeaning, { allowSpeakerPrefix: true }),
       choices,
       choicesLocked,
@@ -950,6 +1055,58 @@ export function createContextPractice(adapters = {}) {
     return makeOutcome({ ok: true });
   }
 
+  function toggleReading() {
+    if (busy || saving) {
+      return makeOutcome({ ok: false, blocked: true });
+    }
+    if (!session || session.phase !== 'quiz') {
+      return makeOutcome({ ok: false });
+    }
+    session = {
+      ...session,
+      showReading: !session.showReading,
+    };
+    onChange?.(view());
+    return makeOutcome({ ok: true });
+  }
+
+  function setWordHelp(wordIndexOrNull) {
+    if (busy || saving) {
+      return makeOutcome({ ok: false, blocked: true });
+    }
+    if (!session || session.phase !== 'quiz') {
+      return makeOutcome({ ok: false });
+    }
+    if (wordIndexOrNull === null || wordIndexOrNull === undefined) {
+      session = {
+        ...session,
+        activeWordHelp: null,
+      };
+      onChange?.(view());
+      return makeOutcome({ ok: true });
+    }
+    if (!Number.isInteger(wordIndexOrNull) || wordIndexOrNull < 0) {
+      return makeOutcome({ ok: false });
+    }
+    const q = session.questions?.[session.position];
+    const activeQ = session.inFollowUp ? q?.followUp : q;
+    const words = resolveActiveWords(activeQ);
+    if (!words || wordIndexOrNull >= words.length) {
+      return makeOutcome({ ok: false });
+    }
+    const token = words[wordIndexOrNull];
+    if (!token || token.blank || token.punctuation) {
+      return makeOutcome({ ok: false });
+    }
+    const nextIndex = session.activeWordHelp === wordIndexOrNull ? null : wordIndexOrNull;
+    session = {
+      ...session,
+      activeWordHelp: nextIndex,
+    };
+    onChange?.(view());
+    return makeOutcome({ ok: true });
+  }
+
   async function next() {
     if (busy || saving) {
       return makeOutcome({ ok: false, blocked: true });
@@ -1085,6 +1242,8 @@ export function createContextPractice(adapters = {}) {
     open,
     choose,
     startFollowUp,
+    toggleReading,
+    setWordHelp,
     next,
     leave,
     reset,

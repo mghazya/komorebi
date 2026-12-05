@@ -21,7 +21,7 @@ const sync = createCloudSync({ cloud, validate: (value) => validateProfile(value
  setBusy: (value, message) => setBusy(value, message), isBusy: () => busy, onChange: () => {
   if (state) render();
  },
- onSaveError: () => { session = null; studySession.reset(); render(); toast('Progress needs your attention before you continue.'); },
+ onSaveError: () => { session = null; teardownStudySession(); contextPractice.reset(); render(); toast('Progress needs your attention before you continue.'); },
  onDraftError: () => toast('Unsynced progress could not be backed up on this device. Export it before closing.'),
 } });
 const $ = (s, root = document) => root.querySelector(s);
@@ -88,6 +88,10 @@ const activeStudyView = () => {
   const v = studySession.view();
   return v.active ? v : null;
 };
+const activeContextView = () => {
+  const v = contextPractice.view();
+  return v.active ? v : null;
+};
 let milestoneTimer = null;
 function clearMilestoneTimer() {
   if (milestoneTimer) {
@@ -98,6 +102,9 @@ function clearMilestoneTimer() {
 function teardownStudySession() {
   clearMilestoneTimer();
   studySession.leave({ force: true });
+}
+function teardownContextPractice() {
+  contextPractice.leave({ force: true });
 }
 function notifyLevelUnlocked(level) {
   if (level) {
@@ -170,7 +177,7 @@ function persist(next) {
  if(!storageOK) { toast('Saving is unavailable. Export a backup before you close this tab.'); state=next; return true; }
  try {
   const current=localStorage.getItem(KEY);
-  if(current!==savedRaw) { state=readState(); session=null; studySession.reset(); render(); toast('Progress changed in another tab. Your latest saved progress has been loaded. Please retry.'); return false; }
+  if(current!==savedRaw) { state=readState(); session=null; teardownStudySession(); contextPractice.reset(); render(); toast('Progress changed in another tab. Your latest saved progress has been loaded. Please retry.'); return false; }
   const raw=JSON.stringify(next); localStorage.setItem(KEY,raw); savedRaw=raw; state=next; return true;
  } catch { storageOK=false; state=next; toast('Your browser could not save. Export a backup before closing.'); return true; }
 }
@@ -185,6 +192,7 @@ async function updateProfile(p) {
 }
 function render() {
   const sv = activeStudyView();
+  const cv = activeContextView();
   const isReviewing = Boolean(sv && sv.mode === 'review' && sv.phase === 'quiz');
   const isLesson = Boolean(sv && sv.mode === 'lesson' && sv.phase !== 'done');
   document.body.classList.toggle('quiz-active', Boolean(sv && sv.phase === 'quiz'));
@@ -208,8 +216,8 @@ function render() {
   <div class="sidebar-bottom"><div class="small-sprout">${icon('leaf')}</div><h3>A little, every day.</h3><p>A few quiet minutes can take you a long way.</p><div class="sidebar-line"></div><span class="local-indicator"></span> ${sync.state.profile?(sync.state.error?'Cloud sync needs attention':'Synced to your account'):storageOK?'Guest progress on this device':'Saving unavailable'}</div>
  </aside>
  <div class="main-shell">
-  <header class="topbar"><span class="breadcrumb">My learning <span>/</span> <strong>${sv ? (sv.mode==='lesson'?'Lessons':sv.mode==='review'?'Reviews':sv.mode==='placement'?'Placement':'Practice') : session ? 'Practice in context' : {dashboard:'Dashboard',library:'Study library',guide:'How it works',settings:'Settings'}[view]}</strong></span><div class="header-actions"><span class="level-pill" aria-label="Your level: ${currentLevel(p)}">LEVEL <b>${pad2(currentLevel(p))}</b></span><button class="profile-button" data-action="profiles" aria-label="Your learner account"><span class="avatar">${esc(Array.from(p.name)[0].toUpperCase())}</span><span class="profile-name">${esc(p.name)}</span><span class="down-chevron">⌄</span></button></div></header>
-  <main id="main" tabindex="-1">${accountBanner()}${dataBanner()}${!storageOK?'<div class="storage-warning">Your browser could not load or save progress. You can study, but export a backup before closing. Existing saved data has not been overwritten.</div>':''}${sv?renderStudySession(sv):session?renderContextSession(session):view==='dashboard'?dashboard(s):view==='library'?library():view==='guide'?guide():settings()}</main>
+  <header class="topbar"><span class="breadcrumb">My learning <span>/</span> <strong>${sv ? (sv.mode==='lesson'?'Lessons':sv.mode==='review'?'Reviews':sv.mode==='placement'?'Placement':'Practice') : cv ? 'Practice in context' : {dashboard:'Dashboard',library:'Study library',guide:'How it works',settings:'Settings'}[view]}</strong></span><div class="header-actions"><span class="level-pill" aria-label="Your level: ${currentLevel(p)}">LEVEL <b>${pad2(currentLevel(p))}</b></span><button class="profile-button" data-action="profiles" aria-label="Your learner account"><span class="avatar">${esc(Array.from(p.name)[0].toUpperCase())}</span><span class="profile-name">${esc(p.name)}</span><span class="down-chevron">⌄</span></button></div></header>
+  <main id="main" tabindex="-1">${accountBanner()}${dataBanner()}${!storageOK?'<div class="storage-warning">Your browser could not load or save progress. You can study, but export a backup before closing. Existing saved data has not been overwritten.</div>':''}${sv?renderStudySession(sv):cv?renderContextSession(cv):view==='dashboard'?dashboard(s):view==='library'?library():view==='guide'?guide():settings()}</main>
   <footer><span>木漏れ日 <span class="footer-dot">·</span> Sunlight through the leaves.</span><span>Inspired by WaniKani <span class="footer-dot">·</span> Made for a little daily growth</span></footer>
  </div>`;
  bind();
@@ -480,7 +488,7 @@ function renderComponents(item) {
 function subjectDetails(item, context='detail') {
   const st=statusOf(item);
   const cl=charLenClass(item);
-  return `<div class="subject-banner ${item.type} ${cl}"><span class="subject-kind">${item.type} <span>•</span> LEVEL ${esc(item.level)}</span><div class="big-character ${cl}">${glyph(item,`${item.meaning} radical`)}</div><h2>${esc(item.meaning)}</h2>${readingsOf(item).length?`<p class="banner-reading" lang="ja">${esc(readingsOf(item).join(' ・ '))}</p>`:''}</div><div class="subject-content"><section><span class="eyebrow">MEANING</span><h3>${esc((item.meanings||[item.meaning]).join(' · '))}</h3><p>${esc(item.meaningMnemonic)||'Look closely at the character and connect its shape with its meaning.'}</p></section>${item.type!=='radical'?`<section><span class="eyebrow">${item.type==='kanji'?'READINGS':'READING'}</span>${item.type==='kanji'&&KANJI_READINGS[item.character]?renderKanjiReadings(item):`<h3 lang="ja">${esc(readingsOf(item).join(' ・ '))}</h3>`}<p>${esc(item.readingMnemonic)}</p>${item.type!=='kanji'&&item.otherReadings?.length?`<p class="small-note">Other readings: <span lang="ja">${esc(item.otherReadings.join(' ・ '))}</span>.</p>`:''}</section>`:''}${renderComponents(item)}${item.sentences?.length?`<section><span class="eyebrow">IN CONTEXT</span>${item.sentences.map(s=>`<div class="sentence"><p lang="ja">${esc(s.japanese)}</p><small>${esc(s.english)}</small></div>`).join('')}</section>`:''}${context==='detail'?`<section class="subject-status"><strong>${st.state==='locked'?'Not unlocked yet':st.state==='lesson'?'Ready for your lessons':esc(st.stageName)}</strong><p>${st.state==='locked'?(st.unmetDependencies.length?`First reach Guru with: ${st.unmetDependencies.map(id=>esc(getItem(id)?`${getItem(id).meaning} (Level ${getItem(id).level})`:id)).join(', ')}.`:`Opens when you reach Level ${esc(item.level)}.`):st.availableAt?`Next review: ${prettyDate(st.availableAt)}`:'Every small step counts.'}</p></section>`:''}${!hasPassed(profile().progress[item.id])&&session?.mode!=='context'?`<div class="know-actions"><button class="button secondary full-width" type="button" data-action="mark-known" data-item="${esc(item.id)}">Already know this · mark Guru</button>${context==='lesson'?'':`<p class="small-note">Skips early Apprentice waits. Sets Guru I so dependents unlock; light reviews stay on the schedule.</p>`}</div>`:''}${item.sourceUrl && safeHref(item.sourceUrl) ? `<a class="source-link" href="${esc(safeHref(item.sourceUrl))}" target="_blank" rel="noopener noreferrer">View the original on WaniKani ↗</a>` : ''}</div>`;
+  return `<div class="subject-banner ${item.type} ${cl}"><span class="subject-kind">${item.type} <span>•</span> LEVEL ${esc(item.level)}</span><div class="big-character ${cl}">${glyph(item,`${item.meaning} radical`)}</div><h2>${esc(item.meaning)}</h2>${readingsOf(item).length?`<p class="banner-reading" lang="ja">${esc(readingsOf(item).join(' ・ '))}</p>`:''}</div><div class="subject-content"><section><span class="eyebrow">MEANING</span><h3>${esc((item.meanings||[item.meaning]).join(' · '))}</h3><p>${esc(item.meaningMnemonic)||'Look closely at the character and connect its shape with its meaning.'}</p></section>${item.type!=='radical'?`<section><span class="eyebrow">${item.type==='kanji'?'READINGS':'READING'}</span>${item.type==='kanji'&&KANJI_READINGS[item.character]?renderKanjiReadings(item):`<h3 lang="ja">${esc(readingsOf(item).join(' ・ '))}</h3>`}<p>${esc(item.readingMnemonic)}</p>${item.type!=='kanji'&&item.otherReadings?.length?`<p class="small-note">Other readings: <span lang="ja">${esc(item.otherReadings.join(' ・ '))}</span>.</p>`:''}</section>`:''}${renderComponents(item)}${item.sentences?.length?`<section><span class="eyebrow">IN CONTEXT</span>${item.sentences.map(s=>`<div class="sentence"><p lang="ja">${esc(s.japanese)}</p><small>${esc(s.english)}</small></div>`).join('')}</section>`:''}${context==='detail'?`<section class="subject-status"><strong>${st.state==='locked'?'Not unlocked yet':st.state==='lesson'?'Ready for your lessons':esc(st.stageName)}</strong><p>${st.state==='locked'?(st.unmetDependencies.length?`First reach Guru with: ${st.unmetDependencies.map(id=>esc(getItem(id)?`${getItem(id).meaning} (Level ${getItem(id).level})`:id)).join(', ')}.`:`Opens when you reach Level ${esc(item.level)}.`):st.availableAt?`Next review: ${prettyDate(st.availableAt)}`:'Every small step counts.'}</p></section>`:''}${!hasPassed(profile().progress[item.id])&&!activeContextView()?`<div class="know-actions"><button class="button secondary full-width" type="button" data-action="mark-known" data-item="${esc(item.id)}">Already know this · mark Guru</button>${context==='lesson'?'':`<p class="small-note">Skips early Apprentice waits. Sets Guru I so dependents unlock; light reviews stay on the schedule.</p>`}</div>`:''}${item.sourceUrl && safeHref(item.sourceUrl) ? `<a class="source-link" href="${esc(safeHref(item.sourceUrl))}" target="_blank" rel="noopener noreferrer">View the original on WaniKani ↗</a>` : ''}</div>`;
 }
 function openSubject(id) {
   const item=getItem(id); if(!item)return;
@@ -492,8 +500,8 @@ function openProfiles() {
  if (cloud.getSession()) { openAccount(); return; }
  const modal=$('#modal');modal.className='profiles-dialog';modal.innerHTML=`<button class="modal-close" data-close aria-label="Close profiles">${icon('close')}</button><span class="eyebrow">YOUR FAMILY’S STUDY SPACE</span><h2 id="modal-title">Who’s learning today?</h2><p>Separate progress for every learner on this browser.</p><div class="profile-list">${state.profiles.map(p=>`<button data-profile="${esc(p.id)}"><span class="avatar">${esc(Array.from(p.name)[0].toUpperCase())}</span><span><strong>${esc(p.name)}</strong><small>${Object.keys(p.progress).length} subjects learned</small></span>${p.id===profile().id?icon('check'):icon('chevron')}</button>`).join('')}</div><form id="add-profile"><label class="field-label" for="new-name">Add a learner</label><div class="inline-form"><input id="new-name" placeholder="Your brother’s name" required maxlength="40"><button class="button primary">${icon('plus')} Add</button></div></form><p class="small-note">These are guest profiles on this browser. For accounts that sync across devices, sign in.</p><button class="button secondary full-width" id="guest-signin">Sign in to your account</button>`;modal.showModal();$('[data-close]',modal).onclick=()=>modal.close();
  $('#guest-signin').onclick=()=>{modal.close();openAccount();};
- modal.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{if(!leaveSession())return;if(persist({...state,activeProfileId:b.dataset.profile})){teardownStudySession();session=null;dashboardLevel=null;modal.close();render();}});
- $('#add-profile',modal).onsubmit=e=>{e.preventDefault();if(!leaveSession())return;const name=$('#new-name').value.trim();if(!name)return;const p=newProfile(name);if(persist({...state,activeProfileId:p.id,profiles:[...state.profiles,p]})){teardownStudySession();session=null;dashboardLevel=null;modal.close();render();toast(`Welcome, ${name}. Your journey starts here.`);}};
+ modal.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{if(!leaveSession())return;if(persist({...state,activeProfileId:b.dataset.profile})){teardownStudySession();contextPractice.reset();session=null;dashboardLevel=null;modal.close();render();}});
+ $('#add-profile',modal).onsubmit=e=>{e.preventDefault();if(!leaveSession())return;const name=$('#new-name').value.trim();if(!name)return;const p=newProfile(name);if(persist({...state,activeProfileId:p.id,profiles:[...state.profiles,p]})){teardownStudySession();contextPractice.reset();session=null;dashboardLevel=null;modal.close();render();toast(`Welcome, ${name}. Your journey starts here.`);}};
 }
 const LEAVE_MESSAGE='Leave this session? Completed review items are saved. An unfinished lesson batch or review item will need to be repeated.';
 
@@ -523,7 +531,8 @@ async function markKnown(itemId) {
 
 function beginPlacement() {
   const sv = activeStudyView();
-  if ((sv && sv.phase !== 'done') || (session && session.phase !== 'done')) {
+  const cv = activeContextView();
+  if ((sv && sv.phase !== 'done') || (cv && cv.phase !== 'done')) {
     if (!window.confirm(LEAVE_MESSAGE)) return;
   }
   startStudySession({ mode: 'placement' });
@@ -542,213 +551,92 @@ async function graduatePlacementLevel() {
 }
 
 async function beginContextPractice(packId = CONTEXT_PACK_META.id) {
-  if (busy || (sync.state.profile && sync.state.error)) {
+  if (busy || activeStudyView()?.busy || activeContextView()?.busy || (sync.state.profile && sync.state.error)) {
     toast('Resolve cloud sync first so your progress can be saved safely.');
     return;
   }
-  if (((activeStudyView()?.phase !== 'done' && activeStudyView()) || (session && session.phase !== 'done')) && !leaveSession()) return;
+  const sv = activeStudyView();
+  const cv = activeContextView();
+  if (((sv && sv.phase !== 'done') || (cv && cv.phase !== 'done')) && !leaveSession()) return;
   teardownStudySession();
-  const targetPackId = packId || CONTEXT_PACK_META.id;
-  const meta = typeof getContextPackMeta === 'function' ? getContextPackMeta(targetPackId) : null;
-  setBusy(true, 'Opening practice pack…');
-  let pack;
-  try {
-    pack = await loadContextPack({ packId: targetPackId, path: meta?.path });
-  } catch (error) {
-    setBusy(false);
-    toast(error.message || 'Practice pack could not be loaded right now. Your lessons and reviews are still ready.');
+  const outcome = await contextPractice.open(packId);
+  if (outcome.stale) return;
+  if (!outcome.ok) {
+    if (outcome.notice) toast(outcome.notice);
     return;
   }
-  setBusy(false);
-  session = createContextSession(pack);
   if (history.state?.session) historyCall('replaceState', { view, session: true }, urlForView(view));
   else historyCall('pushState', { view, session: true }, urlForView(view));
   render();
   window.scrollTo(0, 0);
 }
 
-function chooseContextAnswer(choiceId) {
-  if (!session || session.mode !== 'context' || session.phase !== 'quiz' || busy) return;
-  session = selectContextChoice(session, choiceId);
-  render();
-  requestAnimationFrame(() => {
-    const q = session?.questions?.[session.position];
-    if (q && session?.resolved?.[q.id]) {
-      $('[data-action="next-context-question"]')?.focus({ preventScroll: true });
-    } else if (q && session?.awaitingFollowUp?.[q.id] && !session.inFollowUp) {
-      $('[data-action="start-context-followup"]')?.focus({ preventScroll: true });
-    }
-  });
-}
-
-function beginContextFollowUp() {
-  if (!session || session.mode !== 'context' || session.phase !== 'quiz' || busy) return;
-  session = startContextFollowUp(session);
-  render();
-  window.scrollTo(0, 0);
-}
-
-function toggleContextReading() {
-  if (!session || session.mode !== 'context' || session.phase !== 'quiz') return;
-  session = { ...session, showReading: !session.showReading };
-  render();
-}
-
-function toggleWordHelp(wordIndex) {
-  if (!session || session.mode !== 'context' || session.phase !== 'quiz') return;
-  session = setContextWordHelp(session, wordIndex);
-  render();
-}
-
-async function nextContextQuestion() {
-  if (!session || session.mode !== 'context' || session.phase !== 'quiz' || busy) return;
-  const q = session.questions[session.position];
-  if (!q || !session.resolved?.[q.id]) {
-    if (q && session.awaitingFollowUp?.[q.id] && !session.inFollowUp) {
-      toast('Try the follow-up question for this grammar point before moving on.');
-    } else {
-      toast('Choose an answer and read the explanation before moving on.');
-    }
-    return;
-  }
-  if (session.position < session.questions.length - 1) {
-    session = {
-      ...session,
-      position: session.position + 1,
-      inFollowUp: false,
-      showReading: false,
-      activeWordHelp: null,
-      selectedChoice: null,
-      feedback: null,
-    };
-    render();
-    window.scrollTo(0, 0);
-    return;
-  }
-  await finishContextPractice(session);
-}
-
-async function finishContextPractice(from = session) {
-  const s = from;
-  if (!s || s.mode !== 'context' || s.phase !== 'quiz') return;
-  const score = scoreContextSession(s);
-  if (!score.complete) return;
-  const owner = profile().id;
-  const next = recordContextCompletion(profile(), s.pack, score, Date.now());
-  const saving = { ...s, score, phase: 'saving', feedback: null };
-  session = saving;
-  render();
-  const saved = await updateProfile(next);
-  if (session !== saving) return;
-  if (profile().id !== owner) { session = null; render(); return; }
-  session = {
-    ...saving,
-    phase: 'done',
-    contextSaveFailed: !saved,
-  };
-  render();
-  window.scrollTo(0, 0);
-}
-
-function renderContextSession(s) {
-  if (s.phase === 'saving') {
+function renderContextSession(cv) {
+  if (cv.phase === 'saving') {
     return `<section class="session-done session-saving" aria-busy="true"><div class="done-icon">${icon('clock')}</div><span class="eyebrow">PRACTICE IN CONTEXT</span><h1>Saving your practice completion…</h1><p role="status">Please keep this page open. Your summary appears as soon as it is saved.</p></section>`;
   }
-  if (s.phase === 'done') {
-    const score = s.score || scoreContextSession(s);
+  if (cv.phase === 'done') {
+    const score = cv.score;
     const fu = score.followUp || { attempted: 0, correct: 0, workedExamplesShown: 0, items: {} };
     const followUpSentence = fu.attempted > 0
       ? ` On the follow-up questions for the ${fu.attempted} missed item${fu.attempted === 1 ? '' : 's'}, you understood ${fu.correct} of ${fu.attempted}${fu.workedExamplesShown ? ` and reviewed ${fu.workedExamplesShown} worked example${fu.workedExamplesShown === 1 ? '' : 's'}` : ''}.`
       : '';
-    const recapRows = s.questions.map((qItem, idx) => {
-      const pat = s.pack.patterns[qItem.patternIndex];
-      const firstOk = s.firstAttempts?.[qItem.id] === true;
-      const fuRes = s.followUpResults?.[qItem.id] || fu.items?.[qItem.id] || null;
-      const statusBadge = firstOk
+    const recapRows = cv.recap.map((r) => {
+      const statusBadge = r.firstCorrect
         ? `<span class="context-recap-badge is-correct">First try: Correct</span>`
         : `<span class="context-recap-badge is-missed">First try: Missed</span>`;
-      const followUpBadge = !firstOk && fuRes
-        ? (fuRes.correct
+      const followUpBadge = !r.firstCorrect && r.followUpResult
+        ? (r.followUpResult.correct
           ? `<span class="context-recap-badge is-followup-ok">Follow-up: Understood</span>`
           : `<span class="context-recap-badge is-worked">Follow-up: Missed · Worked example reviewed</span>`)
         : '';
-      return `<li class="context-recap-item"><div class="context-recap-main"><strong>Q${idx + 1} · <span lang="ja">${esc(pat.pattern)}</span></strong><span class="context-recap-jp" lang="ja">${esc(qItem.japanese)}</span></div><div class="context-recap-badges">${statusBadge}${followUpBadge}</div></li>`;
+      return `<li class="context-recap-item"><div class="context-recap-main"><strong>Q${r.index + 1} · <span lang="ja">${esc(r.pattern)}</span></strong><span class="context-recap-jp" lang="ja">${esc(r.japanese)}</span></div><div class="context-recap-badges">${statusBadge}${followUpBadge}</div></li>`;
     }).join('');
-    const sourcesHtml = s.pack.sources?.length
-      ? `<details class="context-sources"><summary>Optional lesson sources &amp; notes</summary><ul>${s.pack.sources.map((src) => `<li>${esc(src)}</li>`).join('')}</ul></details>`
+    const sourcesHtml = cv.pack.sources?.length
+      ? `<details class="context-sources"><summary>Optional lesson sources &amp; notes</summary><ul>${cv.pack.sources.map((src) => `<li>${esc(src)}</li>`).join('')}</ul></details>`
       : '';
-    const catalog = typeof CONTEXT_PACKS !== 'undefined' && Array.isArray(CONTEXT_PACKS) ? CONTEXT_PACKS : [];
-    const curPackIdx = catalog.findIndex((pItem) => pItem.id === s.pack.id);
-    const nextPackMeta = curPackIdx >= 0 && curPackIdx < catalog.length - 1 ? catalog[curPackIdx + 1] : null;
-    return `<section class="session-done context-done"><div class="done-icon">${icon('check')}</div><span class="eyebrow">PRACTICE IN CONTEXT · ${esc(s.pack.title.toUpperCase())}</span><h1>Practice complete.</h1><p>${score.correct} of ${score.total} answered right on the first attempt.${followUpSentence}${s.contextSaveFailed ? ' Your completion could not be saved right now, so your profile is unchanged.' : ' Saved to your learner profile under Practice in context. Your kanji stages and review dates are unchanged.'}</p><div class="result-cards"><div><strong>${score.correct}/${score.total}</strong><span>correct on first attempt</span></div><div><strong>${fu.attempted ? `${fu.correct}/${fu.attempted}` : 'None needed'}</strong><span>${fu.attempted ? 'understood on follow-up' : 'all right on first try'}</span></div><div><strong>${s.pack.patterns.length}</strong><span>grammar patterns practiced</span></div></div><div class="context-recap-box" aria-label="Question breakdown"><span class="info-eyebrow">FIRST ATTEMPT &amp; FOLLOW-UP BREAKDOWN</span><ul class="context-recap-list">${recapRows}</ul></div><div class="context-done-actions"><button class="button primary" type="button" data-action="finish">Back to your dashboard ${icon('arrow')}</button>${nextPackMeta ? `<button class="button secondary" type="button" data-action="context-practice" data-pack="${esc(nextPackMeta.id)}">Open ${esc(nextPackMeta.title)} · ${esc(nextPackMeta.label)} ${icon('arrow')}</button>` : ''}<button class="button secondary" type="button" data-action="context-practice" data-pack="${esc(s.pack.id)}">Practice again</button></div>${sourcesHtml}</section>`;
+    const nextPackMeta = cv.nextPack;
+    return `<section class="session-done context-done"><div class="done-icon">${icon('check')}</div><span class="eyebrow">${esc(cv.eyebrow)}</span><h1>Practice complete.</h1><p>${score.correct} of ${score.total} answered right on the first attempt.${followUpSentence}${cv.saveFailed ? ' Your completion could not be saved right now, so your profile is unchanged.' : ' Saved to your learner profile under Practice in context. Your kanji stages and review dates are unchanged.'}</p><div class="result-cards"><div><strong>${score.correct}/${score.total}</strong><span>correct on first attempt</span></div><div><strong>${fu.attempted ? `${fu.correct}/${fu.attempted}` : 'None needed'}</strong><span>${fu.attempted ? 'understood on follow-up' : 'all right on first try'}</span></div><div><strong>${cv.pack.patterns.length}</strong><span>grammar patterns practiced</span></div></div><div class="context-recap-box" aria-label="Question breakdown"><span class="info-eyebrow">FIRST ATTEMPT &amp; FOLLOW-UP BREAKDOWN</span><ul class="context-recap-list">${recapRows}</ul></div><div class="context-done-actions"><button class="button primary" type="button" data-action="finish">Back to your dashboard ${icon('arrow')}</button>${nextPackMeta ? `<button class="button secondary" type="button" data-action="context-practice" data-pack="${esc(nextPackMeta.id)}">Open ${esc(nextPackMeta.title)} · ${esc(nextPackMeta.label)} ${icon('arrow')}</button>` : ''}<button class="button secondary" type="button" data-action="context-practice" data-pack="${esc(cv.pack.id)}">Practice again</button></div>${sourcesHtml}</section>`;
   }
-  const q = s.questions[s.position];
-  const pattern = s.pack.patterns[q.patternIndex];
-  const activeQ = s.inFollowUp ? q.followUp : q;
-  const resolvedCount = Object.keys(s.resolved || {}).length;
-  const pct = Math.round((resolvedCount / s.questions.length) * 100);
-  const tried = s.triedChoices?.[activeQ.id] || [];
-  const isResolved = Boolean(s.resolved?.[q.id]);
-  const isAwaitingFollowUp = !s.inFollowUp && Boolean(s.awaitingFollowUp?.[q.id]);
-  const choicesLocked = isResolved || isAwaitingFollowUp;
-  const linkedSubjects = (pattern.subjectIds || []).map((id) => getItem(id)).filter(Boolean);
-  const sourcesHtml = s.pack.sources?.length
-    ? `<details class="context-sources"><summary>Optional lesson sources &amp; notes</summary><ul>${s.pack.sources.map((src) => `<li>${esc(src)}</li>`).join('')}</ul></details>`
+
+  const pattern = cv.pattern;
+  const activeQ = cv.activeQuestion;
+  const sourcesHtml = cv.pack.sources?.length
+    ? `<details class="context-sources"><summary>Optional lesson sources &amp; notes</summary><ul>${cv.pack.sources.map((src) => `<li>${esc(src)}</li>`).join('')}</ul></details>`
     : '';
-  const questionEyebrow = s.inFollowUp
-    ? `FOLLOW-UP FOR QUESTION ${s.position + 1} · SAME GRAMMAR POINT`
-    : `QUESTION ${s.position + 1} OF ${s.questions.length} · ${q.isFreshSentence ? 'FRESH UNSEEN SENTENCE' : 'EXAMPLE CHECK'}`;
-  const workedExample = s.feedback?.workedExample;
-  const workedExampleEn = workedExample
-    ? (/^[“"]/.test(workedExample.english.trim()) ? workedExample.english.trim() : `“${workedExample.english.trim()}”`)
-    : '';
+  const workedExample = cv.feedback?.workedExample;
   const workedExampleHtml = workedExample
-    ? `<div class="context-worked-example" role="region" aria-label="Worked example"><span class="info-eyebrow">WORKED EXAMPLE · <span lang="ja">${esc(pattern.pattern)}</span></span><p class="context-worked-jp" lang="ja">${esc(workedExample.japanese)}</p>${workedExample.reading ? `<p class="context-reading" lang="ja">${esc(workedExample.reading)}</p>` : ''}<p class="context-worked-en">${esc(workedExampleEn)}</p><p class="context-worked-breakdown">${esc(workedExample.breakdown)}</p></div>`
+    ? `<div class="context-worked-example" role="region" aria-label="Worked example"><span class="info-eyebrow">WORKED EXAMPLE · <span lang="ja">${esc(pattern.pattern)}</span></span><p class="context-worked-jp" lang="ja">${esc(workedExample.japanese)}</p>${workedExample.reading ? `<p class="context-reading" lang="ja">${esc(workedExample.reading)}</p>` : ''}<p class="context-worked-en">${esc(workedExample.englishText)}</p><p class="context-worked-breakdown">${esc(workedExample.breakdown)}</p></div>`
     : '';
 
-  const dialogueTurns = Array.isArray(activeQ.dialogue) && activeQ.dialogue.length >= 2 ? activeQ.dialogue : null;
-  const words = Array.isArray(activeQ.words) && activeQ.words.length
-    ? activeQ.words
-    : (dialogueTurns ? dialogueTurns.flatMap((t) => Array.isArray(t.words) ? t.words : []) : null);
-  const renderWordTokens = (tokenList, startIdx = 0) => tokenList.map((w, localIdx) => {
-    const idx = startIdx + localIdx;
-    if (w.punctuation) {
-      if (localIdx > 0 && (tokenList[localIdx - 1]?.blank || !tokenList[localIdx - 1]?.punctuation) && /^[。、！？.,!?]$/.test(w.text)) {
-        return '';
-      }
-      return `<span class="context-word-punct">${esc(w.text)}</span>`;
+  const renderTokens = (tokenList) => tokenList.map((tok) => {
+    if (tok.kind === 'punct') {
+      return `<span class="context-word-punct">${esc(tok.text)}</span>`;
     }
-    const nextToken = tokenList[localIdx + 1];
-    const trailingPunct = Boolean(nextToken && nextToken.punctuation && /^[。、！？.,!?]$/.test(nextToken.text));
-    if (w.blank) {
+    if (tok.kind === 'blank') {
       const blankHtml = `<span class="context-word-blank" aria-label="blank">（　）</span>`;
-      return trailingPunct
-        ? `<span class="context-word-cluster">${blankHtml}<span class="context-word-punct">${esc(nextToken.text)}</span></span>`
+      return tok.trailingPunct
+        ? `<span class="context-word-cluster">${blankHtml}<span class="context-word-punct">${esc(tok.trailingPunct)}</span></span>`
         : blankHtml;
     }
-    const isActive = s.activeWordHelp === idx;
-    const btnHtml = `<button type="button" class="context-word-btn ${isActive ? 'is-active' : ''}" data-action="context-word-help" data-word-index="${idx}" aria-expanded="${isActive}" aria-controls="context-word-help-tray" title="Tap or click for reading and meaning">${esc(w.text)}</button>`;
-    return trailingPunct
-      ? `<span class="context-word-cluster">${btnHtml}<span class="context-word-punct">${esc(nextToken.text)}</span></span>`
+    const btnHtml = `<button type="button" class="context-word-btn ${tok.active ? 'is-active' : ''}" data-action="context-word-help" data-word-index="${tok.wordIndex}" aria-expanded="${tok.active}" aria-controls="context-word-help-tray" title="Tap or click for reading and meaning">${esc(tok.text)}</button>`;
+    return tok.trailingPunct
+      ? `<span class="context-word-cluster">${btnHtml}<span class="context-word-punct">${esc(tok.trailingPunct)}</span></span>`
       : btnHtml;
   }).join('');
 
-  let wordOffset = 0;
-  const promptBodyHtml = dialogueTurns
-    ? `<div class="context-dialogue" lang="ja" role="group" aria-label="${esc(activeQ.japanese)}">${dialogueTurns.map((turn) => {
-        const turnWords = Array.isArray(turn.words) && turn.words.length ? turn.words : [];
-        const tokensHtml = turnWords.length ? renderWordTokens(turnWords, wordOffset) : esc(turn.japanese);
-        wordOffset += turnWords.length;
-        const turnReadingHtml = s.showReading && turn.reading
+  const promptBodyHtml = cv.dialogue
+    ? `<div class="context-dialogue" lang="ja" role="group" aria-label="${esc(activeQ.japanese)}">${cv.dialogue.map((turn) => {
+        const tokensHtml = turn.tokens.length ? renderTokens(turn.tokens) : esc(turn.japanese);
+        const turnReadingHtml = turn.reading
           ? `<p class="context-reading context-dialogue-reading" lang="ja">${esc(turn.reading)}</p>`
           : '';
         return `<div class="context-dialogue-turn" data-speaker="${esc(turn.speaker)}"><span class="context-speaker-label" aria-label="Speaker ${esc(turn.speaker)}">${esc(turn.speaker)}:</span><div class="context-dialogue-content"><div class="context-sentence-jp context-dialogue-jp">${tokensHtml}</div>${turnReadingHtml}</div></div>`;
       }).join('')}</div>`
-    : `<p class="context-sentence-jp" lang="ja" aria-label="${esc(activeQ.japanese)}">${words ? renderWordTokens(words, 0) : esc(activeQ.japanese)}</p>`;
-  const showTopLevelReading = s.showReading && activeQ.reading && !(dialogueTurns && dialogueTurns.some((t) => t.reading));
+    : `<p class="context-sentence-jp" lang="ja" aria-label="${esc(activeQ.japanese)}">${cv.tokens ? renderTokens(cv.tokens) : esc(activeQ.japanese)}</p>`;
 
-  const activeWord = words && typeof s.activeWordHelp === 'number' ? words[s.activeWordHelp] : null;
-  const wordHelpTrayHtml = words
+  const activeWord = cv.wordHelp?.activeWord;
+  const wordHelpTrayHtml = cv.wordHelp?.available
     ? `<div class="context-word-help-tray ${activeWord ? 'has-word' : 'is-idle'}" id="context-word-help-tray" role="region" aria-live="polite">` +
       (activeWord
         ? `<div class="context-word-help-card">` +
@@ -767,18 +655,7 @@ function renderContextSession(s) {
       `</div>`
     : '';
 
-  const targetMeaningText = activeQ.targetMeaning
-    ? (/^(?:[“"]|A:\s)/.test(activeQ.targetMeaning.trim()) ? activeQ.targetMeaning.trim() : `“${activeQ.targetMeaning.trim()}”`)
-    : '';
-
-  return `<section class="session-header"><div class="session-header-left"><button class="text-button" type="button" data-action="exit-session">${icon('back')} Dashboard</button></div><span>Practice in context <b>·</b> ${esc(s.pack.label)} <b>·</b> Question ${s.position + 1} of ${s.questions.length}${s.inFollowUp ? ' (Follow-up)' : ''}</span></section><div class="session-progress" role="progressbar" aria-label="Practice progress" aria-valuenow="${resolvedCount}" aria-valuemin="0" aria-valuemax="${s.questions.length}"><span style="width:${pct}%"></span></div><div class="context-card"><section class="context-pattern-box" aria-labelledby="context-pattern-heading"><div class="context-pattern-head"><span class="eyebrow">PATTERN ${q.patternIndex + 1} OF ${s.pack.patterns.length} · ${esc(s.pack.title.toUpperCase())}</span><span class="context-pack-badge">${esc(s.pack.label)}</span></div><h2 id="context-pattern-heading" class="context-pattern-title"><span lang="ja">${esc(pattern.pattern)}</span> <small>— ${esc(pattern.gloss)}</small></h2><p class="context-pattern-summary">${esc(pattern.summary)}${pattern.readingNote ? ` <span class="context-reading-note">${esc(pattern.readingNote)}</span>` : ''}</p><div class="context-examples" aria-label="Pattern examples">${pattern.examples.map((ex, idx) => `<div class="context-example-item"><span class="context-example-num">Ex ${idx + 1}</span><div class="context-example-body"><p class="context-example-jp" lang="ja">${esc(ex.japanese)}</p>${s.showReading && ex.reading ? `<p class="context-reading" lang="ja">${esc(ex.reading)}</p>` : ''}<p class="context-example-en">${esc(ex.english)}</p>${ex.gloss ? `<small class="context-gloss">Glosses: ${esc(ex.gloss)}</small>` : ''}</div></div>`).join('')}</div>${linkedSubjects.length ? `<div class="context-subjects-row"><span class="info-eyebrow">FAMILIAR LEVEL 1 SUBJECTS</span><div class="component-list">${linkedSubjects.map((subj) => `<button type="button" class="component-chip ${subj.type}" data-action="view-subject" data-item="${esc(subj.id)}" title="${esc(subj.meaning)} (${subj.type})"><b>${glyph(subj, '')}</b><span class="component-name"><strong>${esc(subj.meaning)}</strong><small>${subj.type}</small></span></button>`).join('')}</div></div>` : ''}</section><section class="context-question-box ${s.inFollowUp ? 'is-followup' : ''}" aria-labelledby="context-question-heading"><div class="context-question-top"><span class="eyebrow">${questionEyebrow}</span><button type="button" class="button secondary context-reading-btn" data-action="toggle-context-reading" aria-pressed="${Boolean(s.showReading)}">${icon(s.showReading ? 'eyeOff' : 'eye')} <span>${s.showReading ? 'Hide reading' : 'Show reading'}</span></button></div><h1 id="context-question-heading">${esc(activeQ.prompt)}</h1><div class="context-prompt-sentence">${promptBodyHtml}${wordHelpTrayHtml}${targetMeaningText ? `<p class="context-target-meaning">${esc(targetMeaningText)}</p>` : ''}${showTopLevelReading ? `<p class="context-reading" lang="ja">${esc(activeQ.reading)}</p>` : ''}${activeQ.gloss ? `<p class="context-gloss">Glosses: ${esc(activeQ.gloss)}</p>` : ''}</div><div class="context-choices" role="group" aria-labelledby="context-question-heading">${activeQ.choices.map((c) => {
-    const isSelected = s.selectedChoice === c.id;
-    const wasTried = tried.includes(c.id);
-    const stateClass = isSelected
-      ? (c.id === activeQ.correctChoice ? 'is-correct' : 'is-incorrect')
-      : (wasTried ? (c.id === activeQ.correctChoice ? 'is-correct' : 'is-tried-wrong') : '');
-    return `<button type="button" class="context-choice ${stateClass}" data-context-choice="${esc(c.id)}" ${choicesLocked ? 'disabled' : ''} aria-pressed="${isSelected}"><span class="context-choice-letter">${esc(c.id)}</span><span class="context-choice-text" ${c.lang === 'ja' ? 'lang="ja"' : ''}>${esc(c.text)}</span></button>`;
-  }).join('')}</div>${s.feedback ? `<div class="answer-feedback context-feedback ${s.feedback.correct ? 'correct' : 'incorrect'}" role="status"><strong>${s.feedback.correct ? `Choice ${esc(s.feedback.choiceId)} is correct` : `Why Choice ${esc(s.feedback.choiceId)} doesn’t work`}</strong><span>${esc(s.feedback.explanation)}</span></div>` : ''}${workedExampleHtml}${isAwaitingFollowUp ? `<button type="button" class="button primary full-width context-next-btn" data-action="start-context-followup">Try follow-up question ${icon('arrow')}</button>` : ''}${isResolved ? `<button type="button" class="button primary full-width context-next-btn" data-action="next-context-question">${s.position < s.questions.length - 1 ? `Next question (${s.position + 2} of ${s.questions.length})` : 'Finish practice'} ${icon('arrow')}</button>` : ''}${sourcesHtml}</section></div><p class="session-footnote">First-attempt answers and follow-up questions are recorded separately so you can see both what you missed and what you understood afterward. Completing, missing, or leaving a question never changes your kanji stages or review dates.</p>`;
+  return `<section class="session-header"><div class="session-header-left"><button class="text-button" type="button" data-action="exit-session">${icon('back')} Dashboard</button></div><span>Practice in context <b>·</b> ${esc(cv.pack.label)} <b>·</b> Question ${cv.position + 1} of ${cv.totalQuestions}${cv.inFollowUp ? ' (Follow-up)' : ''}</span></section><div class="session-progress" role="progressbar" aria-label="Practice progress" aria-valuenow="${cv.resolvedCount}" aria-valuemin="0" aria-valuemax="${cv.totalQuestions}"><span style="width:${cv.progressPct}%"></span></div><div class="context-card"><section class="context-pattern-box" aria-labelledby="context-pattern-heading"><div class="context-pattern-head"><span class="eyebrow">PATTERN ${pattern.index + 1} OF ${pattern.total} · ${esc(cv.pack.title.toUpperCase())}</span><span class="context-pack-badge">${esc(cv.pack.label)}</span></div><h2 id="context-pattern-heading" class="context-pattern-title"><span lang="ja">${esc(pattern.pattern)}</span> <small>— ${esc(pattern.gloss)}</small></h2><p class="context-pattern-summary">${esc(pattern.summary)}${pattern.readingNote ? ` <span class="context-reading-note">${esc(pattern.readingNote)}</span>` : ''}</p><div class="context-examples" aria-label="Pattern examples">${pattern.examples.map((ex, idx) => `<div class="context-example-item"><span class="context-example-num">Ex ${idx + 1}</span><div class="context-example-body"><p class="context-example-jp" lang="ja">${esc(ex.japanese)}</p>${ex.reading ? `<p class="context-reading" lang="ja">${esc(ex.reading)}</p>` : ''}<p class="context-example-en">${esc(ex.english)}</p>${ex.gloss ? `<small class="context-gloss">Glosses: ${esc(ex.gloss)}</small>` : ''}</div></div>`).join('')}</div>${pattern.linkedSubjects.length ? `<div class="context-subjects-row"><span class="info-eyebrow">FAMILIAR LEVEL 1 SUBJECTS</span><div class="component-list">${pattern.linkedSubjects.map((subj) => `<button type="button" class="component-chip ${subj.type}" data-action="view-subject" data-item="${esc(subj.id)}" title="${esc(subj.meaning)} (${subj.type})"><b>${glyph(subj, '')}</b><span class="component-name"><strong>${esc(subj.meaning)}</strong><small>${subj.type}</small></span></button>`).join('')}</div></div>` : ''}</section><section class="context-question-box ${cv.inFollowUp ? 'is-followup' : ''}" aria-labelledby="context-question-heading"><div class="context-question-top"><span class="eyebrow">${cv.eyebrow}</span><button type="button" class="button secondary context-reading-btn" data-action="toggle-context-reading" aria-pressed="${Boolean(cv.showReading)}">${icon(cv.showReading ? 'eyeOff' : 'eye')} <span>${cv.showReading ? 'Hide reading' : 'Show reading'}</span></button></div><h1 id="context-question-heading">${esc(activeQ.prompt)}</h1><div class="context-prompt-sentence">${promptBodyHtml}${wordHelpTrayHtml}${cv.targetMeaningText ? `<p class="context-target-meaning">${esc(cv.targetMeaningText)}</p>` : ''}${cv.reading ? `<p class="context-reading" lang="ja">${esc(cv.reading)}</p>` : ''}${activeQ.gloss ? `<p class="context-gloss">Glosses: ${esc(activeQ.gloss)}</p>` : ''}</div><div class="context-choices" role="group" aria-labelledby="context-question-heading">${cv.choices.map((c) => `<button type="button" class="context-choice ${c.stateClass}" data-context-choice="${esc(c.id)}" ${c.disabled ? 'disabled' : ''} aria-pressed="${c.isSelected}"><span class="context-choice-letter">${esc(c.id)}</span><span class="context-choice-text" ${c.lang === 'ja' ? 'lang="ja"' : ''}>${esc(c.text)}</span></button>`).join('')}</div>${cv.feedback ? `<div class="answer-feedback context-feedback ${cv.feedback.correct ? 'correct' : 'incorrect'}" role="status"><strong>${cv.feedback.correct ? `Choice ${esc(cv.feedback.choiceId)} is correct` : `Why Choice ${esc(cv.feedback.choiceId)} doesn’t work`}</strong><span>${esc(cv.feedback.explanation)}</span></div>` : ''}${workedExampleHtml}${cv.canStartFollowUp ? `<button type="button" class="button primary full-width context-next-btn" data-action="start-context-followup">Try follow-up question ${icon('arrow')}</button>` : ''}${cv.canAdvance ? `<button type="button" class="button primary full-width context-next-btn" data-action="next-context-question">${esc(cv.nextActionLabel)} ${icon('arrow')}</button>` : ''}${sourcesHtml}</section></div><p class="session-footnote">First-attempt answers and follow-up questions are recorded separately so you can see both what you missed and what you understood afterward. Completing, missing, or leaving a question never changes your kanji stages or review dates.</p>`;
 }
 
 function leaveSession(){
@@ -795,7 +672,8 @@ function leaveSession(){
   }
   return window.confirm(LEAVE_MESSAGE);
  }
- if(!session || session.phase==='done')return true;
+ const cv = activeContextView();
+ if (!cv || cv.phase === 'done') return true;
  return window.confirm(LEAVE_MESSAGE);
 }
 // Browser history: each view has an entry (#library, #guide, #settings; the dashboard has no hash).
@@ -805,7 +683,7 @@ function historyCall(method,data,url){try{history[method](data,'',url);}catch{}}
 function setView(next){if(view==='library'&&next!=='library'){search='';libraryPage=0;}view=next;if(view==='dashboard'&&filter==='all')filter='radical';}
 function go(next){
  if(!leaveSession())return false;
- const fromSession=Boolean(history.state?.session);teardownStudySession();session=null;
+ const fromSession=Boolean(history.state?.session);teardownStudySession();teardownContextPractice();session=null;
  if(fromSession)historyCall('replaceState',{view:next},urlForView(next));
  else if(next!==view)historyCall('pushState',{view:next},urlForView(next));
  setView(next);render();window.scrollTo(0,0);return true;
@@ -814,17 +692,19 @@ window.addEventListener('popstate',e=>{
  if(!state)return;
  const target=e.state?.view||viewFromHash(location.hash)||'dashboard';
  const sv=activeStudyView();
- const hasActive=Boolean((sv&&sv.phase!=='done')||(session&&session.phase!=='done'));
+ const cv=activeContextView();
+ const hasActive=Boolean((sv&&sv.phase!=='done')||(cv&&cv.phase!=='done'));
  // Stay put while a save is running, or when the learner cancels leaving an active session.
- if(busy||sv?.busy||(hasActive&&!window.confirm(LEAVE_MESSAGE))){historyCall('pushState',(sv||session)?{view,session:true}:{view},urlForView(view));return;}
- teardownStudySession();session=null;if($('#modal').open)$('#modal').close();setView(target);render();window.scrollTo(0,0);
+ if(busy||sv?.busy||cv?.busy||(hasActive&&!window.confirm(LEAVE_MESSAGE))){historyCall('pushState',(sv||cv)?{view,session:true}:{view},urlForView(view));return;}
+ teardownStudySession();teardownContextPractice();session=null;if($('#modal').open)$('#modal').close();setView(target);render();window.scrollTo(0,0);
 });
 function startStudySession(startOptions) {
- if (busy || activeStudyView()?.busy || (sync.state.profile && sync.state.error)) {
+ if (busy || activeStudyView()?.busy || activeContextView()?.busy || (sync.state.profile && sync.state.error)) {
   toast('Resolve cloud sync first so your progress can be saved safely.');
   return;
  }
  clearMilestoneTimer();
+ teardownContextPractice();
  const outcome = studySession.start(startOptions);
  if (outcome.notice) toast(outcome.notice);
  if (!outcome.ok) return;
@@ -1042,18 +922,24 @@ function bind(){
   if(action==='practice'){beginFreePractice();return;}
   if(action==='placement')beginPlacement();
   if(action==='context-practice'){await beginContextPractice(b.dataset.pack);return;}
-  if(action==='start-context-followup'){beginContextFollowUp();return;}
-  if(action==='toggle-context-reading'){toggleContextReading();return;}
+  if(action==='start-context-followup'){if(contextPractice.startFollowUp().ok)window.scrollTo(0,0);return;}
+  if(action==='toggle-context-reading'){contextPractice.toggleReading();return;}
   if(action==='context-word-help'){
     const idx = Number(b.dataset.wordIndex);
-    if (!Number.isNaN(idx)) toggleWordHelp(idx);
+    if (!Number.isNaN(idx)) contextPractice.setWordHelp(idx);
     return;
   }
   if(action==='close-context-word-help'){
-    toggleWordHelp(null);
+    contextPractice.setWordHelp(null);
     return;
   }
-  if(action==='next-context-question'){await nextContextQuestion();return;}
+  if(action==='next-context-question'){
+    const out = await contextPractice.next();
+    if (out.stale) return;
+    if (out.notice) toast(out.notice);
+    if (out.advanced || out.completed) window.scrollTo(0, 0);
+    return;
+  }
   if(action==='mark-known'){const id=b.dataset.item;if(id)await markKnown(id);}
   if(action==='graduate-level')await graduatePlacementLevel();
   if(action==='export')exportProgress();
@@ -1078,7 +964,7 @@ function bind(){
    if(cur<userLvl){dashboardLevel=cur+1;render();}
    return;
   }
-  if(action==='finish'||action==='exit-session'){if(action==='exit-session'&&!leaveSession())return;teardownStudySession();session=null;go('dashboard');}
+  if(action==='finish'||action==='exit-session'){if(action==='exit-session'&&!leaveSession())return;teardownStudySession();teardownContextPractice();session=null;go('dashboard');}
  });
  if($('#dashboard-level-select'))$('#dashboard-level-select').onchange=e=>{
   const val=Number(e.target.value);
@@ -1095,7 +981,18 @@ function bind(){
  document.querySelectorAll('[data-context-choice]').forEach(b=>{
   b.onclick=()=>{
    const choiceId=b.dataset.contextChoice;
-   if(choiceId)chooseContextAnswer(choiceId);
+   if(!choiceId)return;
+   const out=contextPractice.choose(choiceId);
+   if(out.ok){
+    requestAnimationFrame(()=>{
+     const cv=activeContextView();
+     if(cv?.canAdvance){
+      $('[data-action="next-context-question"]')?.focus({preventScroll:true});
+     }else if(cv?.canStartFollowUp){
+      $('[data-action="start-context-followup"]')?.focus({preventScroll:true});
+     }
+    });
+   }
   };
  });
  if($('#answer-form'))$('#answer-form').onsubmit=e=>{e.preventDefault();submitStudyAnswer();};
@@ -1154,7 +1051,7 @@ function setBusy(value,message='Saving your progress…'){
  if(value){const el=document.createElement('div');el.className='busy-cover';el.setAttribute('role','status');el.innerHTML=`<span>${esc(message)}</span>`;document.body.appendChild(el);}
 }
 async function retryCloud(){if(sync.state.errorCode==='AUTH_REQUIRED'||!cloud.getSession()){openAccount();return;}await sync.retry();render();}
-async function reloadCloud(){if(sync.state.pending&&!window.confirm('Load the latest cloud copy and discard this device’s unsynced changes? Export a backup first if you want to keep both.'))return;teardownStudySession();session=null;await sync.reload();}
+async function reloadCloud(){if(sync.state.pending&&!window.confirm('Load the latest cloud copy and discard this device’s unsynced changes? Export a backup first if you want to keep both.'))return;teardownStudySession();contextPractice.reset();session=null;await sync.reload();}
 const connectCloud=()=>sync.connect();
 async function uploadGuest(){if(busy||!sync.state.profile||Object.keys(sync.state.profile.progress).length)return;const p={...structuredClone(guestProfile()),id:cloud.getSession().user.id};if(await updateProfile(p)){render();toast('Your guest progress is now saved to your account.');}}
 function openAccount(mode='signin'){
@@ -1168,7 +1065,7 @@ function openAccount(mode='signin'){
  if(auth&&mode!=='new-password'&&mode!=='recovery'){
   modal.innerHTML=`<button class="modal-close" data-close aria-label="Close account">${icon('close')}</button><span class="eyebrow">YOUR OWN STUDY SPACE</span><h2 id="modal-title">${esc(profile().name)}</h2><p>${esc(auth.user.email)}</p><div class="auth-note">${sync.state.error?esc(sync.state.error):'Your completed lessons and reviews are saved to this account. Sign in with the same email on another device to continue.'}</div><button class="button secondary full-width" id="refresh-cloud">Refresh from cloud</button><button class="button secondary full-width" id="cloud-export">Export progress backup</button><button class="button secondary full-width" id="change-password">${icon('lock')} Change password</button><button class="button primary full-width" id="signout">Sign out on this device</button><p id="auth-error" class="auth-error" role="alert"></p>`;
   modal.showModal();$('[data-close]',modal).onclick=()=>modal.close();$('#cloud-export').onclick=exportProgress;$('#change-password').onclick=()=>openAccount('new-password');$('#refresh-cloud').onclick=async()=>{if(!leaveSession())return;modal.close();await reloadCloud();};
-  $('#signout').onclick=async()=>{if(!leaveSession())return;if(sync.state.pending){$('#auth-error').textContent='Sync or export your pending progress before signing out.';return;}$('#signout').disabled=true;try{const cleanup=PUSH_PUBLIC_KEY?await reviewNotifications.cleanupForSignOut():{ok:true};await cloud.signOut();sync.reset(null);teardownStudySession();session=null;modal.close();render();toast('Signed out. Your cloud progress is safe.'+(cleanup.ok?'':' '+cleanup.message));}catch(error){$('#auth-error').textContent=error.message;$('#signout').disabled=false;}};return;
+  $('#signout').onclick=async()=>{if(!leaveSession())return;if(sync.state.pending){$('#auth-error').textContent='Sync or export your pending progress before signing out.';return;}$('#signout').disabled=true;try{const cleanup=PUSH_PUBLIC_KEY?await reviewNotifications.cleanupForSignOut():{ok:true};await cloud.signOut();sync.reset(null);teardownStudySession();contextPractice.reset();session=null;modal.close();render();toast('Signed out. Your cloud progress is safe.'+(cleanup.ok?'':' '+cleanup.message));}catch(error){$('#auth-error').textContent=error.message;$('#signout').disabled=false;}};return;
  }
  // 'new-password' = signed-in change (current password required, no email). 'recovery' = arriving from a
  // Supabase recovery link (no current password known). 'reset' sends a reset email; its UI is hidden while
@@ -1198,7 +1095,7 @@ function openAccount(mode='signin'){
    }
    if(signup){const result=await cloud.signUp(email,password,redirect);if(result.requiresEmailConfirmation){$('#auth-error').textContent='Check your email for a confirmation link, then return to sign in. If email delivery is not configured, ask the app owner to create your family account.';$('#auth-password').value='';submit.disabled=false;return;}}
    else await cloud.signIn(email,password);
-   teardownStudySession();session=null;modal.close();await connectCloud();if(!sync.state.error)toast('You’re signed in. Your progress is connected.');
+   teardownStudySession();contextPractice.reset();session=null;modal.close();await connectCloud();if(!sync.state.error)toast('You’re signed in. Your progress is connected.');
   }catch(error){$('#auth-error').textContent=error.message;submit.disabled=false;if(change)toast(error.message);}
  };
 }
@@ -1207,18 +1104,19 @@ async function loadImages(paths){
 }
 $('#modal').addEventListener('click',e=>{if(e.target===$('#modal')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();}});
 window.addEventListener('storage',async e=>{
- if(e.key===AUTH_STORAGE_KEY){const userId=cloud.getSession()?.user.id;if(userId!==sync.state.profile?.id){teardownStudySession();session=null;sync.reset(userId||null);$('#modal').close();if(userId)await connectCloud();else render();}}
- if(e.key===KEY && !cloud.getSession()){state=readState();teardownStudySession();session=null;$('#modal').close();render();toast('Latest guest progress loaded from another tab.');}
+ if(e.key===AUTH_STORAGE_KEY){const userId=cloud.getSession()?.user.id;if(userId!==sync.state.profile?.id){teardownStudySession();contextPractice.reset();session=null;sync.reset(userId||null);$('#modal').close();if(userId)await connectCloud();else render();}}
+ if(e.key===KEY && !cloud.getSession()){state=readState();teardownStudySession();contextPractice.reset();session=null;$('#modal').close();render();toast('Latest guest progress loaded from another tab.');}
 });
-window.addEventListener('focus',()=>{if(state&&cloud.getSession()&&!activeStudyView()&&!session&&!busy&&!sync.state.error)connectCloud();});
-window.addEventListener('beforeunload',e=>{const sv=activeStudyView();if((sv&&sv.phase!=='done')||(session&&session.phase!=='done')){e.preventDefault();e.returnValue='';}});
+window.addEventListener('focus',()=>{if(state&&cloud.getSession()&&!activeStudyView()&&!activeContextView()&&!busy&&!sync.state.error)connectCloud();});
+window.addEventListener('beforeunload',e=>{const sv=activeStudyView();const cv=activeContextView();if((sv&&sv.phase!=='done')||(cv&&cv.phase!=='done')){e.preventDefault();e.returnValue='';}});
 window.addEventListener('keydown',e=>{
  if(e.defaultPrevented||e.isComposing)return;
  const tag = e.target?.tagName?.toLowerCase();
  if(tag === 'input' || tag === 'textarea') return;
- if(e.key === 'Escape' && session && session.mode === 'context' && session.activeWordHelp !== null) {
+ const cv = activeContextView();
+ if(e.key === 'Escape' && cv && cv.activeWordHelp !== null) {
   e.preventDefault();
-  toggleWordHelp(null);
+  contextPractice.setWordHelp(null);
   return;
  }
  const sv = activeStudyView();
@@ -1227,7 +1125,7 @@ window.addEventListener('keydown',e=>{
   if (studySession.toggleInfo().ok) render();
  }
 });
-setInterval(()=>{if(state && !activeStudyView() && !session && view==='dashboard'&&!$('#modal').open)render();},60000);
+setInterval(()=>{if(state && !activeStudyView() && !activeContextView() && view==='dashboard'&&!$('#modal').open)render();},60000);
 try {
  curriculum=await loadCurriculum();
  items=curriculum.items;itemsById=new Map(items.map(i=>[i.id,i]));

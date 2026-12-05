@@ -38,6 +38,7 @@ import {
 } from '../profile.mjs';
 import { createCloudSync } from '../sync.mjs';
 import { newProfile } from '../engine.mjs';
+import { renderContextSessionMarkup } from './render-context-session-helper.mjs';
 
 const packRaw = JSON.parse(fs.readFileSync(new URL('../data/context-pack-1.json', import.meta.url), 'utf8'));
 const level1Raw = JSON.parse(fs.readFileSync(new URL('../data/level-1.json', import.meta.url), 'utf8'));
@@ -516,7 +517,7 @@ test('Storage verification: guest reload, backup round-trip, two-session sync, a
   assert.equal(syncSession1.state.profile.contextPractice, undefined, 'Account B must not inherit Account A completion');
 });
 
-test('End-to-end app.mjs flow: miss original -> explain -> follow-up understood, miss follow-up -> worked example, and completion breakdown', async () => {
+test('End-to-end Practice in Context flow: miss original -> explain -> follow-up understood, miss follow-up -> worked example, and completion breakdown', async () => {
   let activeProfile = {
     ...newProfile('Active Learner', 'learner-active'),
     progress: {
@@ -529,99 +530,60 @@ test('End-to-end app.mjs flow: miss original -> explain -> follow-up understood,
     progress: { 'kanji:川': { stage: 3, availableAt: 1762360000000 } },
   };
   const srsSnapshot = JSON.stringify(activeProfile.progress);
-  const toasts = [];
   const level1Map = new Map(level1Raw.map((i) => [i.id, i]));
 
-  const c = vm.createContext({
-    session: null,
-    busy: false,
-    view: 'dashboard',
-    filter: 'radical',
-    dashboardLevel: 1,
-    items: level1Raw,
-    curriculum: { availableLevels: [1], loadedLevels: [1], failedLevels: [] },
-    sync: { state: { profile: null, error: '' } },
-    CONTEXT_PACK_META,
-    contextPractice: createContextPractice({ getProfile: () => activeProfile }),
-    loadContextPack: async () => validateContextPack(packRaw),
-    createContextSession,
-    selectContextChoice,
-    startContextFollowUp,
-    scoreContextSession,
-    recordContextCompletion,
-    profile: () => activeProfile,
-    currentLevel: () => 1,
-    levelProgress: () => ({ radicalTotal: 25, radicalPassed: 0, kanjiTotal: 18, kanjiPassed: 1, vocabularyTotal: 37, vocabularyPassed: 0, required: 17 }),
-    nextLevelAfter: () => null,
-    dailyLessonTargetOf: () => 15,
-    lessonsStartedToday: () => 0,
-    batchSizeOf: () => 5,
-    studySession: { view: () => ({ active: false, resumableReview: null }) },
-    activeStudyView: () => null,
-    teardownStudySession: () => {},
-    timeUntil: () => 'in 2h',
-    TYPES: { radical: 'Radicals', kanji: 'Kanji', vocabulary: 'Vocabulary' },
-    tile: () => '',
-    upcoming: () => '',
-    daysStudiedCard: () => '',
-    getItem: (id) => level1Map.get(id),
-    glyph: (i) => i.character || '',
-    esc: (v) => String(v ?? ''),
-    icon: () => '',
-    toast: (msg) => toasts.push(msg),
-    setBusy: (v) => { c.busy = v; },
-    leaveSession: () => true,
-    history: { state: {} },
-    historyCall: () => {},
-    urlForView: () => '/',
-    window: { scrollTo: () => {} },
-    requestAnimationFrame: (fn) => fn(),
-    $: () => ({ focus: () => {} }),
-    render: () => {},
-    updateProfile: async (next) => {
+  const controller = createContextPractice({
+    fetch: async () => ({ ok: true, json: async () => packRaw }),
+    getProfile: () => activeProfile,
+    saveProfile: async (next) => {
       if (next.id === activeProfile.id) activeProfile = validateProfile(next);
       return true;
     },
-    Date,
+    getItem: (id) => level1Map.get(id),
+    now: () => 1762336000000,
   });
 
-  const dashboardCode = appSource.slice(appSource.indexOf('function dashboard('), appSource.indexOf('function daysStudiedCard('));
-  const contextHandlersCode = appSource.slice(appSource.indexOf('async function beginContextPractice('), appSource.indexOf('function leaveSession('));
-  vm.runInContext(`${dashboardCode}\n${contextHandlersCode}`, c);
-
   // 1. Open pack -> starts at Question 1
-  await vm.runInContext('beginContextPractice()', c);
-  assert.equal(c.session.position, 0);
+  const openOut = await controller.open('pack:beginner-1');
+  assert.equal(openOut.ok, true);
+  assert.equal(controller.view().position, 0);
 
   // 2. Q1: miss original ('A'), cannot advance until follow-up is completed
-  vm.runInContext('chooseContextAnswer("A")', c);
-  await vm.runInContext('nextContextQuestion()', c);
-  assert.equal(c.session.position, 0, 'Cannot skip follow-up after missing original question');
-  vm.runInContext('beginContextFollowUp()', c);
-  assert.equal(c.session.inFollowUp, true);
-  vm.runInContext('chooseContextAnswer("A")', c); // Q1 follow-up correct ('A')
-  await vm.runInContext('nextContextQuestion()', c);
-  assert.equal(c.session.position, 1);
-  assert.equal(c.session.inFollowUp, false);
+  controller.choose('A');
+  const blockedNext = await controller.next();
+  assert.equal(blockedNext.ok, false);
+  assert.equal(blockedNext.blocked, true);
+  assert.equal(controller.view().position, 0, 'Cannot skip follow-up after missing original question');
+
+  const fuStart = controller.startFollowUp();
+  assert.equal(fuStart.ok, true);
+  assert.equal(fuStart.view.inFollowUp, true);
+  controller.choose('A'); // Q1 follow-up correct ('A')
+  const advQ2 = await controller.next();
+  assert.equal(advQ2.ok, true);
+  assert.equal(advQ2.view.position, 1);
+  assert.equal(advQ2.view.inFollowUp, false);
 
   // 3. Q2: miss original ('A'), then miss follow-up ('A' instead of 'B') -> shows worked example and lets learner continue
-  vm.runInContext('chooseContextAnswer("A")', c);
-  vm.runInContext('beginContextFollowUp()', c);
-  vm.runInContext('chooseContextAnswer("A")', c);
-  assert.ok(c.session.feedback.workedExample, 'Worked example shown when follow-up is missed');
-  await vm.runInContext('nextContextQuestion()', c);
-  assert.equal(c.session.position, 2);
+  controller.choose('A');
+  controller.startFollowUp();
+  controller.choose('A');
+  assert.ok(controller.view().feedback.workedExample, 'Worked example shown when follow-up is missed');
+  const advQ3 = await controller.next();
+  assert.equal(advQ3.ok, true);
+  assert.equal(advQ3.view.position, 2);
 
   // 4. Q3..Q6: right on first attempt ('A', 'C', 'B', 'A')
   for (const [idx, pick] of [[2, 'A'], [3, 'C'], [4, 'B'], [5, 'A']]) {
-    assert.equal(c.session.position, idx);
-    vm.runInContext(`chooseContextAnswer("${pick}")`, c);
-    await vm.runInContext('nextContextQuestion()', c);
+    assert.equal(controller.view().position, idx);
+    controller.choose(pick);
+    await controller.next();
   }
 
   // 5. Pack is done, completion screen shows both first-attempt score (4/6) and follow-up outcome (1/2)
-  assert.equal(c.session.phase, 'done');
-  const doneHtml = vm.runInContext('renderContextSession(session)', c);
+  const doneView = controller.view();
+  assert.equal(doneView.phase, 'done');
+  const doneHtml = renderContextSessionMarkup(doneView);
   assert.match(doneHtml, /4\/6/);
   assert.match(doneHtml, /1\/2/);
   assert.match(doneHtml, /First try: Missed/);
@@ -635,9 +597,12 @@ test('End-to-end app.mjs flow: miss original -> explain -> follow-up understood,
   assert.equal(JSON.stringify(activeProfile.progress), srsSnapshot);
   assert.equal(inactiveProfile.contextPractice, undefined);
 
-  // 6. Dashboard badge shows both first-try and follow-up summary
-  const dashHtmlAfter = vm.runInContext('dashboard({ lessons: 5, reviews: 2, learned: 1, nextReviewAt: 1762350000000 })', c);
-  assert.match(dashHtmlAfter, /Completed · 4\/6 first try · 1\/2 follow-up/);
+  // 6. Catalog summary reflects first-try and follow-up counts
+  const cat = controller.catalog(activeProfile);
+  assert.equal(cat.completedCount, 1);
+  assert.deepEqual(cat.packs[0].record.lastScore, { correct: 4, total: 6 });
+  assert.equal(cat.packs[0].record.followUp.correct, 1);
+  assert.equal(cat.packs[0].record.followUp.attempted, 2);
 });
 
 test('Automated mechanical checks: coverage checklist, resumable skip, Packs 2-4 structure, on-demand loading, and multi-pack completion isolation', async () => {
@@ -746,19 +711,21 @@ test('Automated mechanical checks: coverage checklist, resumable skip, Packs 2-4
 });
 
 test('Tap-to-read word help: interactive words, cloze blank hiding, contextual readings, and answer isolation', async () => {
-  const pack1 = await loadContextPack({
+  const controller = createContextPractice({
     fetch: async () => ({
       ok: true,
       json: async () => JSON.parse(fs.readFileSync(CONTEXT_PACK_1_PATH, 'utf8')),
     }),
+    getProfile: () => newProfile('Word Help User', 'wh-user'),
   });
+  await controller.open('pack:beginner-1');
 
   // 1. Session initialization includes activeWordHelp: null
-  let session = createContextSession(pack1);
-  assert.equal(session.activeWordHelp, null);
+  let v = controller.view();
+  assert.equal(v.activeWordHelp, null);
 
   // 2. Q1 words are defined and match sentence exactly
-  const q1 = session.questions[0];
+  const q1 = v.question;
   assert.ok(Array.isArray(q1.words) && q1.words.length > 0);
   const q1Reconstructed = q1.words.map((w) => w.text).join('');
   assert.equal(q1Reconstructed, q1.japanese);
@@ -770,58 +737,35 @@ test('Tap-to-read word help: interactive words, cloze blank hiding, contextual r
   assert.equal(waWord.romaji, 'wa');
   assert.equal(waWord.meaning, 'topic marker');
 
-  // 3. Toggling word help with setContextWordHelp
-  session = setContextWordHelp(session, 0); // activate word 0: ふじ山
-  assert.equal(session.activeWordHelp, 0);
+  // 3. Toggling word help with setWordHelp
+  controller.setWordHelp(0); // activate word 0: ふじ山
+  assert.equal(controller.view().activeWordHelp, 0);
 
   // Calling again with the same index toggles off (null)
-  session = setContextWordHelp(session, 0);
-  assert.equal(session.activeWordHelp, null);
+  controller.setWordHelp(0);
+  assert.equal(controller.view().activeWordHelp, null);
 
   // Setting another word
-  session = setContextWordHelp(session, 2); // 大きい
-  assert.equal(session.activeWordHelp, 2);
+  controller.setWordHelp(2); // 大きい
+  assert.equal(controller.view().activeWordHelp, 2);
 
   // 4. Word help does not alter answer choice selection or scores
-  assert.equal(session.selectedChoice, null);
-  session = selectContextChoice(session, 'B'); // Choose correct answer B
-  assert.equal(session.selectedChoice, 'B');
-  assert.equal(session.firstAttempts[q1.id], true);
+  assert.equal(controller.view().selectedChoice, null);
+  controller.choose('B'); // Choose correct answer B
+  assert.equal(controller.view().selectedChoice, 'B');
+  assert.equal(controller.view().isResolved, true);
   // Word help is preserved when an answer is selected (does not clear)
-  assert.equal(session.activeWordHelp, 2);
+  assert.equal(controller.view().activeWordHelp, 2);
 
   // Toggling word help after an answer has been selected does not clear or change the chosen answer
-  session = setContextWordHelp(session, 1);
-  assert.equal(session.activeWordHelp, 1);
-  assert.equal(session.selectedChoice, 'B');
-  assert.equal(session.firstAttempts[q1.id], true);
+  controller.setWordHelp(1);
+  v = controller.view();
+  assert.equal(v.activeWordHelp, 1);
+  assert.equal(v.selectedChoice, 'B');
+  assert.equal(v.isResolved, true);
 
-  // 5. App rendering test for word buttons and word help tray
-  const appCode = fs.readFileSync(new URL('../app.mjs', import.meta.url), 'utf8');
-  const c = vm.createContext({
-    window: { scrollTo: () => {}, location: { pathname: '/', search: '', hash: '' } },
-    document: {
-      querySelector: () => null,
-      querySelectorAll: () => [],
-      createElement: () => ({ setAttribute: () => {}, appendChild: () => {} }),
-      body: { appendChild: () => {} },
-    },
-    history: { state: null, pushState: () => {}, replaceState: () => {} },
-    session,
-    profile: () => ({ id: 'learner-1', name: 'Learner', progress: {}, contextPractice: {} }),
-    getItem: () => null,
-    glyph: () => '',
-  });
-
-  const renderSnippet = `
-    const esc = ${c.esc ? 'esc' : "value => String(value ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]))"};
-    const icon = () => '';
-    ${appCode.slice(appCode.indexOf('function renderContextSession('), appCode.indexOf('function leaveSession('))}
-  `;
-  vm.runInContext(renderSnippet, c);
-
-  // Render when word 1 (は) is active
-  const htmlWordActive = vm.runInContext('renderContextSession(session)', c);
+  // 5. Render checks for word buttons, .context-word-cluster, and word help tray
+  const htmlWordActive = renderContextSessionMarkup(v);
   assert.match(htmlWordActive, /class="context-word-btn is-active"[^>]*data-word-index="1"/);
   assert.match(htmlWordActive, /aria-expanded="true"/);
   assert.match(htmlWordActive, /aria-controls="context-word-help-tray"/);
@@ -830,24 +774,30 @@ test('Tap-to-read word help: interactive words, cloze blank hiding, contextual r
   assert.match(htmlWordActive, /class="context-word-help-romaji">wa<\/span>/);
   assert.match(htmlWordActive, /class="context-word-help-meaning">topic marker<\/span>/);
   assert.match(htmlWordActive, /data-action="close-context-word-help"/);
+  assert.match(htmlWordActive, /<span class="context-word-cluster">/);
 
   // Render when word help is closed (idle)
-  session = setContextWordHelp(session, null);
-  c.session = session;
-  const htmlIdle = vm.runInContext('renderContextSession(session)', c);
+  controller.setWordHelp(null);
+  const htmlIdle = renderContextSessionMarkup(controller.view());
   assert.match(htmlIdle, /class="context-word-help-tray is-idle"/);
   assert.match(htmlIdle, /Tap or click a word for reading &amp; meaning/);
   assert.doesNotMatch(htmlIdle, /class="context-word-help-tray has-word"/);
 
   // 6. Q3 Cloze blank hiding and compound word:
   //    ここは駅（　）入り口です。
-  const q3 = session.questions[2];
+  await controller.next(); // Q1 -> Q2
+  controller.choose(controller.view().question.correctChoice);
+  await controller.next(); // Q2 -> Q3
+  const q3View = controller.view();
+  const q3 = q3View.question;
   assert.ok(q3.words);
-  const blankWord = q3.words.find((w) => w.blank);
-  assert.ok(blankWord, 'Cloze question must include a blank word item');
+  const blankIdx = q3.words.findIndex((w) => w.blank);
+  assert.ok(blankIdx >= 0, 'Cloze question must include a blank word item');
+  const blankWord = q3.words[blankIdx];
   assert.equal(blankWord.text, '（　）');
   assert.equal(blankWord.kana, undefined);
   assert.equal(blankWord.meaning, undefined);
+  assert.equal(controller.setWordHelp(blankIdx).ok, false, 'Cloze blank index must be rejected');
 
   // Compound word: 入り口 is treated as one word
   const entranceWord = q3.words.find((w) => w.text === '入り口');
@@ -857,9 +807,7 @@ test('Tap-to-read word help: interactive words, cloze blank hiding, contextual r
   assert.equal(entranceWord.meaning, 'entrance');
 
   // Render Q3 to check blank rendering
-  session = { ...session, position: 2, inFollowUp: false, selectedChoice: null, feedback: null, activeWordHelp: null };
-  c.session = session;
-  const htmlQ3 = vm.runInContext('renderContextSession(session)', c);
+  const htmlQ3 = renderContextSessionMarkup(q3View);
   assert.match(htmlQ3, /<span class="context-word-blank" aria-label="blank">（　）<\/span>/);
   // Ensure the blank is NOT wrapped in a word button
   assert.doesNotMatch(htmlQ3, /<button[^>]*class="context-word-btn"[^>]*>（　）<\/button>/);
@@ -867,6 +815,7 @@ test('Tap-to-read word help: interactive words, cloze blank hiding, contextual r
   assert.match(htmlQ3, /<button type="button" class="context-word-btn "[^>]*>入り口<\/button>/);
 
   // 7. Validation rejects malformed word definitions
+  const pack1 = validateContextPack(JSON.parse(fs.readFileSync(CONTEXT_PACK_1_PATH, 'utf8')));
   assert.throws(
     () => validateContextPack({
       ...pack1,
@@ -930,44 +879,23 @@ test('Release readiness: fresh asset version tags, 360px / 200% zoom styling, cl
   assert.match(css, /@media\s*\(max-width:\s*380px\)/, 'style.css must have dedicated 360-380px narrow phone media query');
 
   // 3. Render longest word card (下げませんでした in Pack 6 Q6)
-  const pack6 = await loadContextPack({
+  const pack6Controller = createContextPractice({
     fetch: async () => ({
       ok: true,
       json: async () => JSON.parse(fs.readFileSync(CONTEXT_PACK_6_PATH, 'utf8')),
     }),
+    getProfile: () => newProfile('Pack 6 Learner', 'p6-learner'),
   });
-  let session6 = createContextSession(pack6);
-  // Find question:mashita-past-2
-  const qIdx = session6.questions.findIndex((q) => q.id === 'question:mashita-past-2');
-  assert.ok(qIdx >= 0);
-  session6 = { ...session6, position: qIdx };
-  // Find word index for 下げませんでした
-  const wordIdx = session6.questions[qIdx].words.findIndex((w) => w.text === '下げませんでした');
+  await pack6Controller.open('pack:beginner-6');
+  while (pack6Controller.view().question.id !== 'question:mashita-past-2') {
+    pack6Controller.choose(pack6Controller.view().question.correctChoice);
+    await pack6Controller.next();
+  }
+  const wordIdx = pack6Controller.view().question.words.findIndex((w) => w.text === '下げませんでした');
   assert.ok(wordIdx >= 0);
-  session6 = setContextWordHelp(session6, wordIdx);
+  pack6Controller.setWordHelp(wordIdx);
 
-  const c = vm.createContext({
-    window: { scrollTo: () => {}, location: { pathname: '/', search: '', hash: '' } },
-    document: {
-      querySelector: () => null,
-      querySelectorAll: () => [],
-      createElement: () => ({ setAttribute: () => {}, appendChild: () => {} }),
-      body: { appendChild: () => {} },
-    },
-    history: { state: null, pushState: () => {}, replaceState: () => {} },
-    session: session6,
-    profile: () => ({ id: 'learner-1', name: 'Learner', progress: {}, contextPractice: {} }),
-    getItem: () => null,
-    glyph: () => '',
-  });
-
-  const renderSnippet = `
-    const esc = value => String(value ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));
-    const icon = () => '';
-    ${appCode.slice(appCode.indexOf('function renderContextSession('), appCode.indexOf('function leaveSession('))}
-  `;
-  vm.runInContext(renderSnippet, c);
-  const htmlLongCard = vm.runInContext('renderContextSession(session)', c);
+  const htmlLongCard = renderContextSessionMarkup(pack6Controller.view());
   assert.match(htmlLongCard, /下げませんでした/);
   assert.match(htmlLongCard, /さげませんでした/);
   assert.match(htmlLongCard, /sagemasen deshita/);
@@ -994,18 +922,26 @@ test('Release readiness: fresh asset version tags, 360px / 200% zoom styling, cl
   }
 
   // 5. Unchanged scoring & isolation when toggling word help
-  let sScoring = createContextSession(pack6);
-  const initialAttempts = JSON.stringify(sScoring.firstAttempts);
-  sScoring = setContextWordHelp(sScoring, 0);
-  sScoring = setContextWordHelp(sScoring, 1);
-  sScoring = setContextWordHelp(sScoring, null);
-  assert.equal(JSON.stringify(sScoring.firstAttempts), initialAttempts, 'Word help lookup must never change firstAttempts');
-  assert.equal(sScoring.selectedChoice, null, 'Word help lookup must never select a choice');
+  const sScoringController = createContextPractice({
+    fetch: async () => ({
+      ok: true,
+      json: async () => JSON.parse(fs.readFileSync(CONTEXT_PACK_6_PATH, 'utf8')),
+    }),
+    getProfile: () => newProfile('Scoring Learner', 'scoring-learner'),
+  });
+  await sScoringController.open('pack:beginner-6');
+  sScoringController.setWordHelp(0);
+  sScoringController.setWordHelp(1);
+  sScoringController.setWordHelp(null);
+  assert.equal(sScoringController.view().selectedChoice, null, 'Word help lookup must never select a choice');
+  assert.equal(sScoringController.view().resolvedCount, 0, 'Word help lookup must never resolve a question');
 
-  const beforeScore = scoreContextSession(sScoring);
-  sScoring = setContextWordHelp(sScoring, 2);
-  const afterScore = scoreContextSession(sScoring);
-  assert.deepEqual(beforeScore, afterScore, 'Word help lookup must never alter session score');
+  sScoringController.choose(sScoringController.view().question.correctChoice);
+  const resolvedBefore = sScoringController.view().resolvedCount;
+  const choiceBefore = sScoringController.view().selectedChoice;
+  sScoringController.setWordHelp(2);
+  assert.equal(sScoringController.view().resolvedCount, resolvedBefore, 'Word help lookup must never alter resolvedCount');
+  assert.equal(sScoringController.view().selectedChoice, choiceBefore, 'Word help lookup must never alter selectedChoice');
 });
 
 test('Validator enforces all structural and mechanical checks on live/approved packs (approval status never skips structural validation)', () => {
@@ -1173,7 +1109,7 @@ test('SRS Progress Invariance: Populated Radicals, Kanji, and Vocabulary across 
   assert.deepEqual(learner.progress, populatedProgress);
 });
 
-test('Explicit dialogue formatting in Packs 8-10: separate A/B speaker turns, word-help indexing across turns, cloze secrecy, and ordinary sentences unchanged', () => {
+test('Explicit dialogue formatting in Packs 8-10: separate A/B speaker turns, word-help indexing across turns, cloze secrecy, and ordinary sentences unchanged', async () => {
   const pack8Raw = JSON.parse(fs.readFileSync('data/context-pack-8.json', 'utf8'));
   const pack9Raw = JSON.parse(fs.readFileSync('data/context-pack-9.json', 'utf8'));
   const pack10Raw = JSON.parse(fs.readFileSync('data/context-pack-10.json', 'utf8'));
@@ -1207,7 +1143,7 @@ test('Explicit dialogue formatting in Packs 8-10: separate A/B speaker turns, wo
   }
 
   // 3. Pack 10: conversational exercises use explicit dialogue turns; single-speaker exercises remain ordinary sentences
-  const pack10Session = createContextSession(pack10);
+  const pack10Questions = pack10.patterns.flatMap((p) => p.questions);
   const expectedDialogueIds = new Set([
     'question:de-means-1',
     'followup:de-means-1',
@@ -1216,7 +1152,7 @@ test('Explicit dialogue formatting in Packs 8-10: separate A/B speaker turns, wo
     'question:particle-yo-ne-2',
     'followup:particle-yo-ne-2',
   ]);
-  for (const q of pack10Session.questions) {
+  for (const q of pack10Questions) {
     for (const item of [q, q.followUp]) {
       if (expectedDialogueIds.has(item.id)) {
         assert.ok(Array.isArray(item.dialogue) && item.dialogue.length === 2, `${item.id} must have 2 explicit dialogue turns`);
@@ -1229,41 +1165,40 @@ test('Explicit dialogue formatting in Packs 8-10: separate A/B speaker turns, wo
   }
 
   // 4. Render checks in app.mjs for dialogue vs ordinary sentences, word help across turns, reading toggle, and cloze secrecy
-  const appCode = fs.readFileSync('app.mjs', 'utf8');
-  const c = vm.createContext({
-    session: createContextSession(pack8),
-    profile: () => ({ id: 'learner-1', name: 'Learner', progress: {}, contextPractice: {} }),
-    getItem: () => null,
-    glyph: () => '',
-    scoreContextSession,
+  const packsById = {
+    'pack:beginner-8': pack8Raw,
+    'pack:beginner-9': pack9Raw,
+  };
+  const controller = createContextPractice({
+    fetch: async (url) => {
+      const id = url.includes('pack-9') ? 'pack:beginner-9' : 'pack:beginner-8';
+      return { ok: true, json: async () => packsById[id] };
+    },
+    getProfile: () => newProfile('Dialogue Learner', 'dialogue-learner'),
   });
-  const renderSnippet = `
-    const esc = value => String(value ?? '').replace(/[&<>\"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[ch]));
-    const icon = () => '';
-    ${appCode.slice(appCode.indexOf('function renderContextSession('), appCode.indexOf('function leaveSession('))}
-  `;
-  vm.runInContext(renderSnippet, c);
+
+  await controller.open('pack:beginner-8');
 
   // Q1 in Pack 8 (comprehension dialogue):
   // A: これは何ですか。
   // B: 日本語の本です。
-  const htmlPack8Q1 = vm.runInContext('renderContextSession(session)', c);
+  const htmlPack8Q1 = renderContextSessionMarkup(controller.view());
   assert.match(htmlPack8Q1, /class="context-dialogue"/);
   assert.match(htmlPack8Q1, /<div class="context-dialogue-turn" data-speaker="A"><span class="context-speaker-label" aria-label="Speaker A">A:<\/span>/);
   assert.match(htmlPack8Q1, /<div class="context-dialogue-turn" data-speaker="B"><span class="context-speaker-label" aria-label="Speaker B">B:<\/span>/);
   assert.doesNotMatch(htmlPack8Q1, /context-dialogue-reading/, 'Readings hidden by default');
 
   // Toggle reading on -> each speaker turn shows its reading inside its turn
-  c.session = { ...c.session, showReading: true };
-  const htmlPack8Q1Reading = vm.runInContext('renderContextSession(session)', c);
+  controller.toggleReading();
+  const htmlPack8Q1Reading = renderContextSessionMarkup(controller.view());
   assert.match(htmlPack8Q1Reading, /これは なんですか。/);
   assert.match(htmlPack8Q1Reading, /にほんごの ほんです。/);
 
   // Tap a word in Speaker B's turn (index 6 is 日本語)
-  const bWordIdx = c.session.questions[0].words.findIndex((w) => w.text === '日本語');
+  const bWordIdx = controller.view().question.words.findIndex((w) => w.text === '日本語');
   assert.equal(bWordIdx, 6);
-  c.session = setContextWordHelp(c.session, bWordIdx);
-  const htmlPack8WordB = vm.runInContext('renderContextSession(session)', c);
+  controller.setWordHelp(bWordIdx);
+  const htmlPack8WordB = renderContextSessionMarkup(controller.view());
   assert.match(htmlPack8WordB, /class="context-word-btn is-active"[^>]*data-word-index="6"[^>]*>日本語<\/button>/);
   assert.match(htmlPack8WordB, /class="context-word-help-text" lang="ja">日本語<\/strong>/);
   assert.match(htmlPack8WordB, /class="context-word-help-kana" lang="ja">にほんご<\/span>/);
@@ -1272,14 +1207,16 @@ test('Explicit dialogue formatting in Packs 8-10: separate A/B speaker turns, wo
   // Q2 in Pack 8 (cloze dialogue):
   // A: その箱の中は（　）ですか。
   // B: お茶です。
-  c.session = { ...createContextSession(pack8), position: 1 };
-  const htmlPack8Q2 = vm.runInContext('renderContextSession(session)', c);
+  controller.choose(controller.view().question.correctChoice);
+  await controller.next();
+  const htmlPack8Q2 = renderContextSessionMarkup(controller.view());
   assert.match(htmlPack8Q2, /<span class="context-word-blank" aria-label="blank">（　）<\/span>/);
   assert.doesNotMatch(htmlPack8Q2, /<button[^>]*>（　）<\/button>/, 'Cloze blank must never be an interactive word button');
 
   // Ordinary sentence in Pack 9 Q1 renders <p class="context-sentence-jp"> without .context-dialogue
-  c.session = createContextSession(pack9);
-  const htmlPack9Q1 = vm.runInContext('renderContextSession(session)', c);
+  await controller.leave({ force: true });
+  await controller.open('pack:beginner-9');
+  const htmlPack9Q1 = renderContextSessionMarkup(controller.view());
   assert.doesNotMatch(htmlPack9Q1, /class="context-dialogue"/);
   assert.match(htmlPack9Q1, /<p class="context-sentence-jp" lang="ja" aria-label="私は今、冷たい水がほしいです。">/);
 
@@ -1746,6 +1683,165 @@ test('createContextPractice next() gates unresolved questions, saves on completi
   assert.equal(staleOut.stale, true);
   assert.equal(controller.view().active, false);
 });
+
+test('createContextPractice toggleReading() flips showReading, preserves state, and suppresses duplicate dialogue reading', async () => {
+  const pack8Raw = JSON.parse(fs.readFileSync(new URL('../data/context-pack-8.json', import.meta.url), 'utf8'));
+  const packs = { 'pack:beginner-1': packRaw, 'pack:beginner-8': pack8Raw };
+  const controller = createContextPractice({
+    fetch: async (url) => {
+      const id = url.includes('pack-8') ? 'pack:beginner-8' : 'pack:beginner-1';
+      return { ok: true, json: async () => packs[id] };
+    },
+    getProfile: () => newProfile('Reading Learner', 'learner-reading'),
+  });
+
+  // Idle toggle fails cleanly
+  assert.equal(controller.toggleReading().ok, false);
+
+  // Single-sentence pack: showReading starts false, toggles true/false, preserves selectedChoice & activeWordHelp
+  await controller.open('pack:beginner-1');
+  assert.equal(controller.view().showReading, false);
+  assert.equal(controller.view().reading, null);
+  assert.ok(controller.view().pattern.examples.every((ex) => ex.reading === null));
+
+  controller.choose('B');
+  const firstWordIdx = controller.view().question.words.findIndex((w) => !w.blank && !w.punctuation);
+  controller.setWordHelp?.(firstWordIdx);
+
+  const toggledOn = controller.toggleReading();
+  assert.equal(toggledOn.ok, true);
+  assert.equal(toggledOn.view.showReading, true);
+  assert.equal(toggledOn.view.selectedChoice, 'B');
+  assert.equal(toggledOn.view.reading, packRaw.patterns[0].questions[0].reading);
+  assert.equal(toggledOn.view.pattern.examples[0].reading, packRaw.patterns[0].examples[0].reading || null);
+
+  const toggledOff = controller.toggleReading();
+  assert.equal(toggledOff.ok, true);
+  assert.equal(toggledOff.view.showReading, false);
+  assert.equal(toggledOff.view.selectedChoice, 'B');
+  assert.equal(toggledOff.view.reading, null);
+
+  // Dialogue pack (Pack 8): top-level reading is suppressed when dialogue turns supply per-turn readings
+  await controller.leave({ force: true });
+  await controller.open('pack:beginner-8');
+  const q1WithTurns = pack8Raw.patterns[0].questions[0];
+  assert.ok(q1WithTurns.dialogue.some((t) => t.reading));
+  const dialOn = controller.toggleReading();
+  assert.equal(dialOn.ok, true);
+  assert.equal(dialOn.view.showReading, true);
+  assert.equal(dialOn.view.reading, null);
+  assert.ok(dialOn.view.dialogue.some((t) => Boolean(t.reading)));
+});
+
+test('createContextPractice setWordHelp() toggles activeWordHelp, preserves choice, and rejects cloze blanks and punctuation', async () => {
+  const controller = createContextPractice({
+    fetch: async () => ({ ok: true, json: async () => packRaw }),
+    getProfile: () => newProfile('Word Help Learner', 'learner-wh'),
+  });
+
+  // Idle rejects cleanly
+  assert.equal(controller.setWordHelp(0).ok, false);
+
+  await controller.open('pack:beginner-1');
+  const q1Words = controller.view().question.words;
+  const word0Idx = q1Words.findIndex((w) => !w.blank && !w.punctuation);
+  const word1Idx = q1Words.findIndex((w, i) => i > word0Idx && !w.blank && !w.punctuation);
+  const punctIdx = q1Words.findIndex((w) => w.punctuation);
+
+  // Set, toggle off, switch, and clear with null
+  const set0 = controller.setWordHelp(word0Idx);
+  assert.equal(set0.ok, true);
+  assert.equal(set0.view.activeWordHelp, word0Idx);
+
+  const toggleOff = controller.setWordHelp(word0Idx);
+  assert.equal(toggleOff.ok, true);
+  assert.equal(toggleOff.view.activeWordHelp, null);
+
+  controller.choose('B');
+  const set1 = controller.setWordHelp(word1Idx);
+  assert.equal(set1.ok, true);
+  assert.equal(set1.view.activeWordHelp, word1Idx);
+  assert.equal(set1.view.selectedChoice, 'B');
+
+  // Punctuation and out-of-bounds indices are rejected without altering activeWordHelp
+  if (punctIdx !== -1) {
+    const punctOut = controller.setWordHelp(punctIdx);
+    assert.equal(punctOut.ok, false);
+    assert.equal(controller.view().activeWordHelp, word1Idx);
+  }
+  assert.equal(controller.setWordHelp(-1).ok, false);
+  assert.equal(controller.setWordHelp(999).ok, false);
+  assert.equal(controller.setWordHelp(1.5).ok, false);
+  assert.equal(controller.view().activeWordHelp, word1Idx);
+
+  const cleared = controller.setWordHelp(null);
+  assert.equal(cleared.ok, true);
+  assert.equal(cleared.view.activeWordHelp, null);
+
+  // Advance to Q3 (cloze blank question) and verify cloze blank index is rejected
+  await controller.next(); // Q1 -> Q2
+  controller.choose(controller.view().question.correctChoice);
+  await controller.next(); // Q2 -> Q3
+  const q3Words = controller.view().question.words;
+  const blankIdx = q3Words.findIndex((w) => w.blank);
+  assert.ok(blankIdx >= 0);
+  const blankOut = controller.setWordHelp(blankIdx);
+  assert.equal(blankOut.ok, false);
+  assert.equal(controller.view().activeWordHelp, null);
+});
+
+test('createContextPractice view() projects pre-indexed tokens, trailingPunct, dialogue turns, and wordHelp', async () => {
+  const pack8Raw = JSON.parse(fs.readFileSync(new URL('../data/context-pack-8.json', import.meta.url), 'utf8'));
+  const packs = { 'pack:beginner-1': packRaw, 'pack:beginner-8': pack8Raw };
+  const controller = createContextPractice({
+    fetch: async (url) => {
+      const id = url.includes('pack-8') ? 'pack:beginner-8' : 'pack:beginner-1';
+      return { ok: true, json: async () => packs[id] };
+    },
+    getProfile: () => newProfile('Token Learner', 'learner-tok'),
+  });
+
+  // Single-sentence Pack 1 Q1: tokens with trailingPunct attached, wordHelp.available/activeWord
+  await controller.open('pack:beginner-1');
+  let v = controller.view();
+  assert.equal(v.dialogue, null);
+  assert.ok(Array.isArray(v.tokens) && v.tokens.length > 0);
+  assert.equal(v.wordHelp.available, true);
+  assert.equal(v.wordHelp.activeWord, null);
+
+  const lastToken = v.tokens[v.tokens.length - 1];
+  assert.equal(lastToken.kind, 'word');
+  assert.equal(lastToken.trailingPunct, '。');
+
+  const firstWord = v.tokens.find((t) => t.kind === 'word');
+  controller.setWordHelp(firstWord.wordIndex);
+  v = controller.view();
+  assert.equal(v.tokens.find((t) => t.wordIndex === firstWord.wordIndex).active, true);
+  assert.equal(v.wordHelp.activeWord.text, firstWord.text);
+  assert.equal(v.wordHelp.activeWord.wordIndex, firstWord.wordIndex);
+  assert.ok(v.wordHelp.activeWord.kana);
+  assert.ok(v.wordHelp.activeWord.meaning);
+
+  // Dialogue Pack 8 Q1: global wordIndex across A/B turns
+  await controller.leave({ force: true });
+  await controller.open('pack:beginner-8');
+  let dv = controller.view();
+  assert.ok(Array.isArray(dv.dialogue) && dv.dialogue.length >= 2);
+  assert.equal(dv.dialogue[0].speaker, 'A');
+  assert.equal(dv.dialogue[1].speaker, 'B');
+  const turnAWordCount = pack8Raw.patterns[0].questions[0].dialogue[0].words.length;
+  const turnBFirstWord = dv.dialogue[1].tokens.find((t) => t.kind === 'word');
+  assert.ok(turnBFirstWord.wordIndex >= turnAWordCount);
+
+  controller.setWordHelp(turnBFirstWord.wordIndex);
+  dv = controller.view();
+  assert.equal(dv.dialogue[1].tokens.find((t) => t.wordIndex === turnBFirstWord.wordIndex).active, true);
+  assert.equal(dv.wordHelp.activeWord.text, turnBFirstWord.text);
+  assert.equal(dv.wordHelp.activeWord.wordIndex, turnBFirstWord.wordIndex);
+});
+
+
+
 
 
 
