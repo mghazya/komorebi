@@ -1,7 +1,7 @@
 /**
  * Pure, DOM-free Subject View renderer.
  * Formats the Learning Engine's subjectInfo projection and explicit adapters
- * into HTML strings for detail/Lesson cards and the quiz "Item Info" drawer.
+ * into HTML strings for Subject detail/Lesson views and the quiz "Item Info" drawer.
  */
 
 import { subjectInfo } from './engine.mjs?v=20261105-reading-categories';
@@ -38,7 +38,7 @@ export function renderKanjiReadings(kanjiReadings, { esc = defaultEsc } = {}) {
   </div>`;
 }
 
-const defaultGlyph = (item) => (item?.character ? `<span lang="ja">${defaultEsc(item.character)}</span>` : '');
+const defaultGlyph = (subject) => (subject?.character ? `<span lang="ja">${defaultEsc(subject.character)}</span>` : '');
 
 /** Render clickable building-block chips, falling back cleanly for unresolved Subjects. */
 export function renderBuildingBlocks(components, { resolveSubject, glyph = defaultGlyph, esc = defaultEsc } = {}) {
@@ -148,8 +148,8 @@ export function renderSubjectSections(info, {
   ].join('');
 }
 
-const glyphLength = (item) => Math.min(4, Math.max(1, Array.from(item?.character || '').length || 1));
-const charLenClass = (item) => `char-len-${glyphLength(item)}`;
+const glyphLength = (subject) => Math.min(4, Math.max(1, Array.from(subject?.character || '').length || 1));
+const charLenClass = (subject) => `char-len-${glyphLength(subject)}`;
 const defaultFormatDate = (ts) => new Date(ts).toISOString();
 
 function renderStatusSection(info, status, resolveSubject, formatDate, esc) {
@@ -185,8 +185,8 @@ function renderKnowActions(info, context, canMarkKnown, esc) {
   return `<div class="know-actions"><button class="button secondary full-width" type="button" data-action="mark-known" data-item="${esc(info.id)}">Already know this · mark Guru</button>${note}</div>`;
 }
 
-/** Render the full Subject banner and detail sections for modal or Lesson cards. */
-export function renderSubjectDetails(item, {
+/** Render the full Subject banner and detail sections for modal or Lesson views. */
+export function renderSubjectDetails(subject, {
   context = 'detail',
   status = null,
   canMarkKnown = false,
@@ -196,11 +196,11 @@ export function renderSubjectDetails(item, {
   safeHref = defaultSafeHref,
   formatDate = defaultFormatDate,
 } = {}) {
-  const info = subjectInfo(item);
+  const info = subjectInfo(subject);
   if (!info) return '';
-  const cl = charLenClass(item);
+  const charLengthClass = charLenClass(subject);
 
-  const banner = `<div class="subject-banner ${esc(info.type)} ${cl}"><span class="subject-kind">${esc(info.type)} <span>•</span> LEVEL ${esc(info.level)}</span><div class="big-character ${cl}">${glyph(item, `${item.meaning} radical`)}</div><h2>${esc(info.meaning)}</h2>${info.readings.length ? `<p class="banner-reading" lang="ja">${esc(info.readings.join(' ・ '))}</p>` : ''}</div>`;
+  const banner = `<div class="subject-banner ${esc(info.type)} ${charLengthClass}"><span class="subject-kind">${esc(info.type)} <span>•</span> LEVEL ${esc(info.level)}</span><div class="big-character ${charLengthClass}">${glyph(subject, `${subject.meaning} radical`)}</div><h2>${esc(info.meaning)}</h2>${info.readings.length ? `<p class="banner-reading" lang="ja">${esc(info.readings.join(' ・ '))}</p>` : ''}</div>`;
 
   const trailingHtml = [
     context === 'detail' ? renderStatusSection(info, status, resolveSubject, formatDate, esc) : '',

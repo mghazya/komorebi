@@ -151,23 +151,23 @@ test('renderSubjectSections supports detail and drawer modes, unmapped kanji fal
   assert.doesNotMatch(vocabDrawer, /source-link/);
 });
 
-test('renderSubjectDetails renders banner, kanji readings, status in detail context, mark-known action, and lesson context', () => {
-  const mountain = {
-    id: 'kanji:山',
-    type: 'kanji',
-    level: 1,
-    character: '山',
-    meaning: 'Mountain',
-    meanings: ['Mountain'],
-    meaningMnemonic: 'Three peaks.',
-    readings: ['さん'],
-    readingMnemonic: 'Mount San.',
-    components: [{ id: 'radical:mountain', name: 'Mountain', character: '山' }],
-    sentences: [{ japanese: '山が高い。', english: 'The mountain is tall.' }],
-    sourceUrl: 'https://www.wanikani.com/kanji/%E5%B1%B1',
-  };
+const MOUNTAIN_SUBJECT = {
+  id: 'kanji:山',
+  type: 'kanji',
+  level: 1,
+  character: '山',
+  meaning: 'Mountain',
+  meanings: ['Mountain'],
+  meaningMnemonic: 'Three peaks.',
+  readings: ['さん'],
+  readingMnemonic: 'Mount San.',
+  components: [{ id: 'radical:mountain', name: 'Mountain', character: '山' }],
+  sentences: [{ japanese: '山が高い。', english: 'The mountain is tall.' }],
+  sourceUrl: 'https://www.wanikani.com/kanji/%E5%B1%B1',
+};
 
-  const detailHtml = renderSubjectDetails(mountain, {
+test('renderSubjectDetails renders banner, kanji readings, status in detail context, mark-known action, and lesson context', () => {
+  const detailHtml = renderSubjectDetails(MOUNTAIN_SUBJECT, {
     context: 'detail',
     status: {
       state: 'locked',
@@ -194,7 +194,7 @@ test('renderSubjectDetails renders banner, kanji readings, status in detail cont
   assert.match(detailHtml, /Skips early Apprentice waits\./);
   assert.match(detailHtml, /<a class="source-link" href="https:\/\/www\.wanikani\.com\/kanji\/%E5%B1%B1"/);
 
-  const lessonHtml = renderSubjectDetails(mountain, {
+  const lessonHtml = renderSubjectDetails(MOUNTAIN_SUBJECT, {
     context: 'lesson',
     status: { state: 'lesson', stageName: 'Lesson', unmetDependencies: [], availableAt: null },
     canMarkKnown: true,
@@ -207,21 +207,6 @@ test('renderSubjectDetails renders banner, kanji readings, status in detail cont
 });
 
 test('renderSubjectInfoDrawer gates on canShowInfo, toggles infoOpen, respects partial revealability, and filters safeHref', () => {
-  const mountain = {
-    id: 'kanji:山',
-    type: 'kanji',
-    level: 1,
-    character: '山',
-    meaning: 'Mountain',
-    meanings: ['Mountain'],
-    meaningMnemonic: 'Three peaks.',
-    readings: ['さん'],
-    readingMnemonic: 'Mount San.',
-    components: [{ id: 'radical:mountain', name: 'Mountain', character: '山' }],
-    sentences: [{ japanese: '山が高い。', english: 'The mountain is tall.' }],
-    sourceUrl: 'https://www.wanikani.com/kanji/%E5%B1%B1',
-  };
-
   const adapters = {
     resolveSubject: () => null,
     glyph: (i) => `<span>${esc(i.character)}</span>`,
@@ -230,13 +215,13 @@ test('renderSubjectInfoDrawer gates on canShowInfo, toggles infoOpen, respects p
     icon: (name) => `<svg data-icon="${name}"></svg>`,
   };
 
-  assert.equal(renderSubjectInfoDrawer({ canShowInfo: false, infoOpen: true, subjectInfo: subjectInfo(mountain) }, adapters), '');
+  assert.equal(renderSubjectInfoDrawer({ canShowInfo: false, infoOpen: true, subjectInfo: subjectInfo(MOUNTAIN_SUBJECT) }, adapters), '');
   assert.equal(renderSubjectInfoDrawer({ canShowInfo: true, infoOpen: true, subjectInfo: null }, adapters), '');
 
   const closedHtml = renderSubjectInfoDrawer({
     canShowInfo: true,
     infoOpen: false,
-    subjectInfo: subjectInfo(mountain, { revealMeaning: true, revealReading: false }),
+    subjectInfo: subjectInfo(MOUNTAIN_SUBJECT, { revealMeaning: true, revealReading: false }),
   }, adapters);
   assert.match(closedHtml, /class="info-toggle-btn" data-action="toggle-info"/);
   assert.match(closedHtml, /data-icon="eye"/);
@@ -246,7 +231,7 @@ test('renderSubjectInfoDrawer gates on canShowInfo, toggles infoOpen, respects p
   const partialOpenHtml = renderSubjectInfoDrawer({
     canShowInfo: true,
     infoOpen: true,
-    subjectInfo: subjectInfo(mountain, { revealMeaning: true, revealReading: false }),
+    subjectInfo: subjectInfo(MOUNTAIN_SUBJECT, { revealMeaning: true, revealReading: false }),
   }, adapters);
   assert.match(partialOpenHtml, /data-icon="eyeOff"/);
   assert.match(partialOpenHtml, /<span>Hide Item Info<\/span>/);
@@ -259,7 +244,7 @@ test('renderSubjectInfoDrawer gates on canShowInfo, toggles infoOpen, respects p
   const fullOpenUnsafeHtml = renderSubjectInfoDrawer({
     canShowInfo: true,
     infoOpen: true,
-    subjectInfo: subjectInfo({ ...mountain, sourceUrl: 'data:text/html,evil' }, { revealMeaning: true, revealReading: true }),
+    subjectInfo: subjectInfo({ ...MOUNTAIN_SUBJECT, sourceUrl: 'data:text/html,evil' }, { revealMeaning: true, revealReading: true }),
   }, adapters);
   assert.match(fullOpenUnsafeHtml, /MEANINGS/);
   assert.match(fullOpenUnsafeHtml, /READINGS/);
