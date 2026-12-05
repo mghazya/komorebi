@@ -141,7 +141,7 @@ test('Study Session submitAnswer leaves scores, placement answers and progress u
  }
 });
 
-test('readingsOf normalizes plain strings and { reading, text } objects while filtering empty values', () => {
+test('readingsOf extracts plain strings and { reading, text } objects while filtering empty values', () => {
  assert.deepEqual(readingsOf({ readings: ['やま', { reading: 'さん' }, { text: 'せん' }, '', { reading: '' }, null, undefined] }), ['やま', 'さん', 'せん']);
  assert.deepEqual(readingsOf({}), []);
  assert.deepEqual(readingsOf(null), []);

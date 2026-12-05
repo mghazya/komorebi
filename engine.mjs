@@ -664,8 +664,8 @@ const readingText = (value) => typeof value === 'string' ? value : value?.readin
 const meaningText = (value) => typeof value === 'string' ? value : value?.meaning || value?.text || '';
 
 /** Extract non-empty reading strings from a Subject (supports plain strings and { reading, text } objects). */
-export function readingsOf(item) {
-  return (item?.readings || []).map(readingText).filter(Boolean);
+export function readingsOf(subject) {
+  return (subject?.readings || []).map(readingText).filter(Boolean);
 }
 
 /** Standard Damerau-Levenshtein edit distance (supports transpositions) */
@@ -720,24 +720,24 @@ const READING_CATEGORIES = Object.keys(READING_LABELS);
 const PRIMARY_FALLBACK_ORDER = ['kunyomi', 'nanori', 'onyomi'];
 
 /** Classify a kanji Subject's readings against the Kanji Readings dataset (returns null for non-kanji). */
-export function classifyKanjiReadings(item) {
-  if (!item || item.type !== 'kanji') return null;
-  const data = KANJI_READINGS[item.character] || null;
+export function classifyKanjiReadings(subject) {
+  if (!subject || subject.type !== 'kanji') return null;
+  const data = KANJI_READINGS[subject.character] || null;
   const categories = {
     onyomi: [...(data?.onyomi || [])],
     kunyomi: [...(data?.kunyomi || [])],
     nanori: [...(data?.nanori || [])],
   };
   const normalizedByCategory = Object.fromEntries(
-    READING_CATEGORIES.map((type) => [type, categories[type].map(normalizeReading)])
+    READING_CATEGORIES.map((category) => [category, categories[category].map(normalizeReading)])
   );
-  const accepted = readingsOf(item).map(normalizeReading);
+  const accepted = readingsOf(subject).map(normalizeReading);
   const primaryType = data?.primaryType
     || (accepted.length
-      ? PRIMARY_FALLBACK_ORDER.find((type) => accepted.some((r) => normalizedByCategory[type].includes(r))) || null
+      ? PRIMARY_FALLBACK_ORDER.find((category) => accepted.some((r) => normalizedByCategory[category].includes(r))) || null
       : null);
   const matchingCategories = data && accepted.length
-    ? READING_CATEGORIES.filter((type) => accepted.every((r) => normalizedByCategory[type].includes(r)))
+    ? READING_CATEGORIES.filter((category) => accepted.every((r) => normalizedByCategory[category].includes(r)))
     : [];
   const taughtCategory = matchingCategories.includes(primaryType)
     ? primaryType
