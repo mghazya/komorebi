@@ -279,6 +279,115 @@ test('CLI supports stamp and verify subcommands against --root', () => {
   }
 });
 
+test('CRLF index.html produces LF SHA-256 hash and passes verification on both CRLF and LF copies', () => {
+  const crlfHtml = BASE_HTML.replace(/\n/g, '\r\n');
+  const lfHash = withStampedWorkspace(
+    {
+      'index.html': BASE_HTML,
+      'style.css': 'body {}',
+      'app.mjs': `import { x } from './engine.mjs';\nconsole.log(x);\n`,
+      'engine.mjs': `export const x = 1;\n`,
+    },
+    '20261206-eol',
+    (lfDir) => verifyReleaseAssets({ rootDir: lfDir }).hash,
+  );
+
+  withStampedWorkspace(
+    {
+      'index.html': crlfHtml,
+      'style.css': 'body {}',
+      'app.mjs': `import { x } from './engine.mjs';\nconsole.log(x);\n`,
+      'engine.mjs': `export const x = 1;\n`,
+    },
+    '20261206-eol',
+    (crlfDir) => {
+      const crlfReport = verifyReleaseAssets({ rootDir: crlfDir });
+      assert.equal(crlfReport.ok, true);
+      assert.equal(crlfReport.hash, lfHash, 'CRLF working copy must produce the same CSP hash as LF');
+
+      const htmlPath = path.join(crlfDir, 'index.html');
+      const lfNormalized = fs.readFileSync(htmlPath, 'utf8').replace(/\r\n/g, '\n');
+      fs.writeFileSync(htmlPath, lfNormalized, 'utf8');
+      const lfReport = verifyReleaseAssets({ rootDir: crlfDir });
+      assert.equal(lfReport.ok, true);
+      assert.equal(lfReport.hash, lfHash);
+    },
+  );
+});
+
+test('import extraction ignores non-import string literals and flags ?v= in dynamic imports without false positives', () => {
+  withStampedWorkspace(
+    {
+      'index.html': BASE_HTML,
+      'style.css': 'body {}',
+      'app.mjs': [
+        `import { x } from './engine.mjs';`,
+        `export const msg = "from './fake.mjs'";`,
+        `export const docsUrl = 'https://example.com/guide?v=2';`,
+        `console.log(x, msg, docsUrl);`,
+      ].join('\n'),
+      'engine.mjs': `export const x = 1;\n`,
+    },
+    '20261206-imports',
+    (dir) => {
+      const report = verifyReleaseAssets({ rootDir: dir });
+      assert.deepEqual(report.modules, ['./app.mjs', './engine.mjs']);
+
+      // Dynamic import with template literal ?v= must fail
+      fs.writeFileSync(
+        path.join(dir, 'engine.mjs'),
+        'export async function load(t) { return import(`./extra.mjs?v=${t}`); }\n',
+        'utf8',
+      );
+      assert.throws(() => verifyReleaseAssets({ rootDir: dir }), /\?v=/);
+    },
+  );
+});
+
+test('handles inline <script type="module"> in head, case-insensitive CSP keywords, and rejects invalid CLI flags', () => {
+  const inlineHeadHtml = `<!doctype html>
+<html>
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'SELF';">
+  <link rel="stylesheet" href="./style.css?v=old">
+  <script type="text/javascript">/* noop */</script><script type="module" src="./app.mjs?v=old"></script>
+</head>
+<body></body>
+</html>`;
+
+  withStampedWorkspace(
+    {
+      'index.html': inlineHeadHtml,
+      'style.css': 'body {}',
+      'app.mjs': `console.log('ok');\n`,
+    },
+    '20261206-head',
+    (dir) => {
+      const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+      assert.ok(html.indexOf('<script type="importmap">') < html.indexOf('<script type="module"'));
+      assert.equal(verifyReleaseAssets({ rootDir: dir }).ok, true);
+
+      // Case-insensitive 'UNSAFE-INLINE' must fail verification
+      fs.writeFileSync(
+        path.join(dir, 'index.html'),
+        html.replace("'SELF'", "'SELF' 'UNSAFE-INLINE'"),
+        'utf8',
+      );
+      assert.throws(() => verifyReleaseAssets({ rootDir: dir }), /unsafe-inline/i);
+    },
+  );
+
+  // Unknown CLI flag or missing flag value must exit non-zero
+  assert.throws(
+    () => execFileSync(process.execPath, ['scripts/release-assets.mjs', 'verify', '--bogus'], { stdio: 'pipe' }),
+    /Command failed/,
+  );
+  assert.throws(
+    () => execFileSync(process.execPath, ['scripts/release-assets.mjs', 'verify', '--root'], { stdio: 'pipe' }),
+    /Command failed/,
+  );
+});
+
 test('resolveVerificationConfig reads expected tag from entry HTML and honors CLI/env overrides', () => {
   const baseFiles = {
     'index.html': BASE_HTML,

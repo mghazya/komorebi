@@ -38,20 +38,18 @@ function stripComments(source) {
 }
 
 /**
- * Extract relative import/export-from/dynamic-import specifiers from a JS/MJS module.
- * @param {string} source
+ * Extract static relative import/export-from specifiers from a JS/MJS module.
+ * @param {string} sourceWithoutComments
  * @returns {string[]}
  */
-function extractRelativeSpecifiers(source) {
-  const cleaned = stripComments(source);
+function extractStaticRelativeSpecifiers(sourceWithoutComments) {
   const specifiers = [];
-  const fromRe = /(?:^|[;\n])\s*(?:import|export)\b[\s\S]*?\bfrom\s*['"](\.[^'"]+)['"]/g;
+  const fromRe = /(?:^|[;\n])\s*(?:import|export)\b[^;'"]*?\bfrom\s*['"](\.[^'"]+)['"]/g;
   const sideEffectRe = /(?:^|[;\n])\s*import\s*['"](\.[^'"]+)['"]/g;
-  const dynamicRe = /\bimport\s*\(\s*['"](\.[^'"]+)['"]\s*\)/g;
 
-  for (const re of [fromRe, sideEffectRe, dynamicRe]) {
+  for (const re of [fromRe, sideEffectRe]) {
     let m;
-    while ((m = re.exec(cleaned)) !== null) {
+    while ((m = re.exec(sourceWithoutComments)) !== null) {
       specifiers.push(m[1]);
     }
   }
@@ -59,9 +57,24 @@ function extractRelativeSpecifiers(source) {
 }
 
 /**
- * Discover all local browser JS modules reachable from app.mjs via relative imports.
+ * Extract dynamic import(...) specifiers (including template literals) from a JS/MJS module.
+ * @param {string} sourceWithoutComments
+ * @returns {string[]}
+ */
+function extractDynamicImportSpecifiers(sourceWithoutComments) {
+  const specifiers = [];
+  const dynamicRe = /\bimport\s*\(\s*(['"`])([^'"`\n]+)\1\s*\)/g;
+  let m;
+  while ((m = dynamicRe.exec(sourceWithoutComments)) !== null) {
+    specifiers.push(m[2]);
+  }
+  return specifiers;
+}
+
+/**
+ * Discover all local browser JS modules reachable from app.mjs via static relative imports.
  * @param {string} rootDir
- * @returns {{ modules: string[], importsByModule: Map<string, { specifiers: string[], sourceWithoutComments: string }> }}
+ * @returns {{ modules: string[], importsByModule: Map<string, string[]> }}
  */
 function discoverBrowserModuleGraph(rootDir) {
   const entryKey = './app.mjs';
@@ -84,15 +97,13 @@ function discoverBrowserModuleGraph(rootDir) {
     }
 
     visited.add(moduleKey);
-    const source = fs.readFileSync(absPath, 'utf8');
-    const rawSpecifiers = extractRelativeSpecifiers(source);
-    importsByModule.set(moduleKey, {
-      specifiers: rawSpecifiers,
-      sourceWithoutComments: stripComments(source),
-    });
+    const sourceWithoutComments = stripComments(fs.readFileSync(absPath, 'utf8'));
+    const staticSpecifiers = extractStaticRelativeSpecifiers(sourceWithoutComments);
+    const dynamicSpecifiers = extractDynamicImportSpecifiers(sourceWithoutComments);
+    importsByModule.set(moduleKey, [...staticSpecifiers, ...dynamicSpecifiers]);
 
     const moduleDir = path.dirname(absPath);
-    for (const rawSpec of rawSpecifiers) {
+    for (const rawSpec of staticSpecifiers) {
       const cleanSpec = rawSpec.split(/[?#]/)[0];
       if (!BROWSER_EXT_RE.test(cleanSpec)) continue;
 
@@ -160,7 +171,8 @@ export function readReleaseTag({ rootDir = ROOT, html } = {}) {
  * @returns {string}
  */
 function computeSha256Token(innerText) {
-  const digest = crypto.createHash('sha256').update(innerText, 'utf8').digest('base64');
+  const normalized = innerText.replace(/\r\n?/g, '\n');
+  const digest = crypto.createHash('sha256').update(normalized, 'utf8').digest('base64');
   return `'sha256-${digest}'`;
 }
 
@@ -213,10 +225,11 @@ function parseCspScriptSrc(html) {
  */
 function updateCspScriptSrc(html, hashToken) {
   const { meta, directives, scriptIdx, tokens } = parseCspScriptSrc(html);
-  const cleaned = tokens.filter(
-    (t) => t !== "'unsafe-inline'" && !SHA256_TOKEN_RE.test(t),
-  );
-  if (!cleaned.includes("'self'")) {
+  const cleaned = tokens.filter((t) => {
+    const lower = t.toLowerCase();
+    return lower !== "'unsafe-inline'" && !SHA256_TOKEN_RE.test(t);
+  });
+  if (!cleaned.some((t) => t.toLowerCase() === "'self'")) {
     cleaned.unshift("'self'");
   }
   cleaned.push(hashToken);
@@ -267,18 +280,19 @@ export function stampReleaseAssets({ rootDir = ROOT, tag }) {
   html = html.replace(appRe, `$1./app.mjs?v=${tag}$2`);
 
   // Remove any existing importmap script blocks cleanly before inserting the fresh one in <head>
-  html = html.replace(/[ \t]*<script\b[^>]*\btype=["']importmap["'][^>]*>[\s\S]*?<\/script>[ \t]*(?:\r?\n)?/gi, '');
+  const stripImportMapRe = new RegExp(`[ \\t]*${IMPORTMAP_SCRIPT_RE.source}[ \\t]*(?:\\r?\\n)?`, 'gi');
+  html = html.replace(stripImportMapRe, '');
 
   const headCloseIdx = html.search(/<\/head>/i);
   if (headCloseIdx === -1) {
     throw new Error('Could not find </head> in index.html');
   }
   const headSection = html.slice(0, headCloseIdx);
-  const moduleInHeadMatch = headSection.match(new RegExp(`^[ \\t]*${MODULE_SCRIPT_RE.source}`, 'im'));
+  const moduleInHeadMatch = headSection.match(MODULE_SCRIPT_RE);
   if (moduleInHeadMatch && moduleInHeadMatch.index !== undefined) {
     html =
       html.slice(0, moduleInHeadMatch.index) +
-      `  ${importMapTag}${eol}` +
+      `${importMapTag}${eol}` +
       html.slice(moduleInHeadMatch.index);
   } else {
     html =
@@ -306,12 +320,11 @@ export function verifyReleaseAssets({ rootDir = ROOT } = {}) {
   const errors = [];
   const { modules, importsByModule } = discoverBrowserModuleGraph(rootDir);
 
-  for (const [mod, { specifiers, sourceWithoutComments }] of importsByModule.entries()) {
-    const leakySpec = specifiers.find((spec) => /\?v=/i.test(spec));
-    if (leakySpec) {
-      errors.push(`Browser module ${mod} contains leftover ?v= query string in import "${leakySpec}"`);
-    } else if (/['"][^'"\n]*\?v=/i.test(sourceWithoutComments)) {
-      errors.push(`Browser module ${mod} contains leftover ?v= query string`);
+  for (const [mod, specifiers] of importsByModule.entries()) {
+    for (const spec of specifiers) {
+      if (/\?v=/i.test(spec)) {
+        errors.push(`Browser module ${mod} contains leftover ?v= query string in import "${spec}"`);
+      }
     }
   }
 
@@ -375,10 +388,11 @@ export function verifyReleaseAssets({ rootDir = ROOT } = {}) {
 
   try {
     const { tokens } = parseCspScriptSrc(html);
-    if (!tokens.includes("'self'")) {
+    const lowerTokens = tokens.map((t) => t.toLowerCase());
+    if (!lowerTokens.includes("'self'")) {
       errors.push("Content-Security-Policy script-src must include 'self'");
     }
-    if (tokens.includes("'unsafe-inline'")) {
+    if (lowerTokens.includes("'unsafe-inline'")) {
       errors.push("Content-Security-Policy script-src must never include 'unsafe-inline'");
     }
     const shaTokens = tokens.filter((t) => SHA256_TOKEN_RE.test(t));
@@ -406,11 +420,21 @@ function parseCliArgs(argv) {
   let tag = null;
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i];
-    if (arg === '--root' && rest[i + 1]) {
-      rootDir = path.resolve(rest[++i]);
-    } else if (arg === '--tag' && rest[i + 1]) {
-      tag = rest[++i];
-    } else if (!arg.startsWith('-') && tag === null) {
+    if (arg === '--root') {
+      const value = rest[++i];
+      if (!value || value.startsWith('-')) {
+        throw new Error('Missing value for --root');
+      }
+      rootDir = path.resolve(value);
+    } else if (arg === '--tag') {
+      const value = rest[++i];
+      if (!value || value.startsWith('-')) {
+        throw new Error('Missing value for --tag');
+      }
+      tag = value;
+    } else if (arg.startsWith('-')) {
+      throw new Error(`Unknown CLI flag: ${arg}`);
+    } else if (tag === null) {
       tag = arg;
     }
   }
@@ -418,8 +442,8 @@ function parseCliArgs(argv) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { command, rootDir, tag } = parseCliArgs(process.argv.slice(2));
   try {
+    const { command, rootDir, tag } = parseCliArgs(process.argv.slice(2));
     if (command === 'stamp') {
       const verified = stampReleaseAssets({ rootDir, tag });
       console.log(JSON.stringify(verified, null, 2));
