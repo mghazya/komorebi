@@ -1555,3 +1555,78 @@ test('createProfileStore start() and dispose() wire events for AUTH_STORAGE_KEY,
   assert.equal(events.listeners.get('focus')?.size, 0);
 });
 
+test('createProfileStore defers external-auth onOwnerChange until pendingConnect settles when AUTH_STORAGE_KEY changes while busy', async () => {
+  function createMemoryEvents() {
+    const listeners = new Map();
+    return {
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type).add(fn);
+      },
+      removeEventListener(type, fn) {
+        listeners.get(type)?.delete(fn);
+      },
+      async dispatch(type, event = {}) {
+        const set = listeners.get(type);
+        if (!set) return;
+        for (const fn of [...set]) await fn(event);
+      },
+    };
+  }
+
+  let releaseSave;
+  const saveInFlight = new Promise((resolve) => { releaseSave = resolve; });
+  const events = createMemoryEvents();
+  const cloud = createMemoryCloud({
+    configured: true,
+    session: { user: { id: 'u1', email: 'u1@example.com' } },
+    loadProfile: async () => {
+      const id = cloud.getSession()?.user?.id;
+      return {
+        profile: { id, name: id === 'u2' ? 'User Two' : 'User One', unlockedLevel: 1, progress: {} },
+        revision: 1,
+      };
+    },
+    saveProfile: async () => {
+      await saveInFlight;
+      return { profile: { id: 'u1', name: 'User One', unlockedLevel: 2, progress: {} }, revision: 2 };
+    },
+  });
+
+  const ownerChanges = [];
+  const store = createProfileStore({
+    storage: createMemoryStorage(),
+    cloud,
+    events,
+    hooks: { onOwnerChange: (ev) => ownerChanges.push(ev) },
+  });
+  await store.start();
+  assert.equal(store.view().ownerId, 'u1');
+
+  // Start an async save so busy === true
+  const savePromise = store.save((p) => ({ ...p, unlockedLevel: 2 }));
+  assert.equal(store.view().busy, true);
+
+  // Another tab switches Cloud Account to u2 while save is still in flight
+  cloud.setSession({ user: { id: 'u2', email: 'u2@example.com' } });
+  await events.dispatch('storage', { key: AUTH_STORAGE_KEY });
+
+  // Must NOT emit external-auth in temporary guest mode before deferred connect() completes
+  assert.equal(ownerChanges.length, 0);
+
+  // Release the in-flight u1 save; settle() should run deferred connect() for u2 and then emit external-auth
+  releaseSave();
+  await savePromise;
+
+  assert.equal(store.view().mode, 'cloud');
+  assert.equal(store.view().ownerId, 'u2');
+  assert.equal(store.view().profile.name, 'User Two');
+  assert.deepEqual(ownerChanges, [{
+    reason: 'external-auth',
+    mode: 'cloud',
+    ownerId: 'u2',
+    notice: null,
+  }]);
+  store.dispose();
+});
+
