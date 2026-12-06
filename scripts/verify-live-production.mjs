@@ -13,24 +13,32 @@ const DEFAULT_LIVE_URL = 'https://mghazya.github.io/komorebi/';
 
 /**
  * Resolve live verification settings (expected release tag from entry HTML, target URL, and browser path).
- * CLI flags (--url, --chrome/--browser) override environment variables, which override defaults.
+ * CLI flags (--url, --chrome/--browser, --tag) override environment variables, which override defaults.
  * @param {{ argv?: string[], env?: Record<string, string | undefined>, rootDir?: string }} [options]
  * @returns {{ liveUrl: string, chromePath: string, expectedTag: string, expectedQuery: string }}
  */
 export function resolveVerificationConfig({ argv = [], env = process.env, rootDir = ROOT } = {}) {
   let cliUrl = null;
   let cliChrome = null;
+  let cliTag = null;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === '--url' && argv[i + 1]) {
-      cliUrl = argv[++i];
-    } else if ((arg === '--chrome' || arg === '--browser') && argv[i + 1]) {
-      cliChrome = argv[++i];
+    if (arg === '--url' || arg === '--chrome' || arg === '--browser' || arg === '--tag') {
+      const value = argv[i + 1];
+      if (!value || value.startsWith('-')) {
+        throw new Error(`Missing value for CLI flag ${arg}`);
+      }
+      i += 1;
+      if (arg === '--url') cliUrl = value;
+      else if (arg === '--tag') cliTag = value;
+      else cliChrome = value;
+    } else {
+      throw new Error(`Unknown CLI argument: ${arg}`);
     }
   }
 
-  const expectedTag = readReleaseTag({ rootDir });
+  const expectedTag = cliTag || readReleaseTag({ rootDir });
   return {
     liveUrl: cliUrl || env.KOMOREBI_LIVE_URL || DEFAULT_LIVE_URL,
     chromePath: cliChrome || env.KOMOREBI_CHROME_PATH || env.CHROME_PATH || DEFAULT_CHROME_PATH,
@@ -40,17 +48,32 @@ export function resolveVerificationConfig({ argv = [], env = process.env, rootDi
 }
 
 /**
- * Assert that live script and stylesheet asset URLs contain the expected `?v=<tag>` query string.
+ * Extract the exact `v` query parameter from a relative or absolute asset URL.
+ * @param {string | null | undefined} assetUrl
+ * @returns {string | null}
+ */
+function extractVersionParam(assetUrl) {
+  if (typeof assetUrl !== 'string' || !assetUrl) return null;
+  try {
+    return new URL(assetUrl, 'https://komorebi.invalid').searchParams.get('v');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Assert that live script and stylesheet asset URLs have an exact `v` query parameter matching expectedTag.
  * @param {{ scriptSrc?: string | null, styleHref?: string | null }} tagInfo
  * @param {string} expectedTag
  */
 export function assertLiveAssetTags(tagInfo, expectedTag) {
-  const expectedQuery = `?v=${expectedTag}`;
-  if (!tagInfo?.scriptSrc?.includes(expectedQuery)) {
-    throw new Error(`Expected script tag to have ${expectedQuery}, got ${tagInfo?.scriptSrc}`);
-  }
-  if (!tagInfo?.styleHref?.includes(expectedQuery)) {
-    throw new Error(`Expected style tag to have ${expectedQuery}, got ${tagInfo?.styleHref}`);
+  for (const [kind, assetUrl] of [
+    ['script', tagInfo?.scriptSrc],
+    ['style', tagInfo?.styleHref],
+  ]) {
+    if (extractVersionParam(assetUrl) !== expectedTag) {
+      throw new Error(`Expected ${kind} tag to have ?v=${expectedTag}, got ${assetUrl}`);
+    }
   }
 }
 

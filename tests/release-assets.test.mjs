@@ -423,6 +423,19 @@ test('resolveVerificationConfig reads expected tag from entry HTML and honors CL
     });
     assert.equal(fromCli.liveUrl, 'https://preview.example.com/');
     assert.equal(fromCli.chromePath, '/custom/cli/chrome');
+
+    const withTagOverride = resolveVerificationConfig({
+      rootDir: dir,
+      argv: ['--tag', '20261206-override', '--browser', '/custom/browser'],
+      env: {},
+    });
+    assert.equal(withTagOverride.expectedTag, '20261206-override');
+    assert.equal(withTagOverride.expectedQuery, '?v=20261206-override');
+    assert.equal(withTagOverride.chromePath, '/custom/browser');
+
+    for (const badArgv of [['--url'], ['--chrome'], ['--browser'], ['--tag'], ['--unknown'], ['positional']]) {
+      assert.throws(() => resolveVerificationConfig({ rootDir: dir, argv: badArgv, env: {} }));
+    }
   });
 });
 
@@ -460,4 +473,40 @@ test('assertLiveAssetTags verifies live script and style tags match expected rel
       ),
     /\?v=20261206-live-check/,
   );
+
+  // Exact query-parameter matching must reject prefix collisions
+  assert.doesNotThrow(() =>
+    assertLiveAssetTags(
+      {
+        scriptSrc: 'https://mghazya.github.io/komorebi/app.mjs?v=v1',
+        styleHref: './style.css?v=v1',
+      },
+      'v1',
+    ),
+  );
+
+  for (const collision of ['v1-old', 'v10']) {
+    assert.throws(
+      () =>
+        assertLiveAssetTags(
+          {
+            scriptSrc: `./app.mjs?v=${collision}`,
+            styleHref: './style.css?v=v1',
+          },
+          'v1',
+        ),
+      /\?v=v1/,
+    );
+    assert.throws(
+      () =>
+        assertLiveAssetTags(
+          {
+            scriptSrc: './app.mjs?v=v1',
+            styleHref: `./style.css?v=${collision}`,
+          },
+          'v1',
+        ),
+      /\?v=v1/,
+    );
+  }
 });
