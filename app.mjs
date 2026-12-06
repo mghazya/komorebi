@@ -863,7 +863,7 @@ function bind(){
   if(action==='account')openAccount();
   if(action==='change-password')openAccount('new-password');
   if(action==='retry-cloud'){const out=await profileStore.retry();if(out.needsAuth)openAccount();else if(out.notice)toast(out.notice);}
-  if(action==='reload-cloud'){const pv=profileStore.view();if(pv.cloud.hasPending&&!window.confirm('Load the latest cloud copy and discard this device’s unsynced changes? Export a backup first if you want to keep both.'))return;const out=await profileStore.reload();if(out.notice)toast(out.notice);}
+  if(action==='reload-cloud')await confirmAndReloadCloud();
   if(action==='upload-guest'){const out=await profileStore.transferGuestToCloud();if(out.notice)toast(out.notice);}
   if(action==='profiles')openProfiles();
   if(action==='lessons'){startStudySession({mode:'lesson'});return;}
@@ -1001,6 +1001,12 @@ function dataBanner(){
  const f=curriculum.failedLevels;
  return `<div class="storage-warning" role="status">Study data for Level${f.length===1?'':'s'} ${esc(f.join(', '))} could not be loaded. Your saved progress for ${f.length===1?'it':'them'} is kept and nothing has been removed. <button class="text-button" data-action="reload-page">Reload</button></div>`;
 }
+async function confirmAndReloadCloud(){
+ const c=profileStore.view().cloud;
+ if(c.hasPending&&!window.confirm('Load the latest cloud copy and discard this device’s unsynced changes? Export a backup first if you want to keep both.'))return;
+ const out=await profileStore.reload();
+ if(out.notice)toast(out.notice);
+}
 function openAccount(mode='signin'){
  const modal=$('#modal');if(modal.open)modal.close();modal.className='auth-dialog';
  const pv=profileStore.view();
@@ -1011,7 +1017,7 @@ function openAccount(mode='signin'){
  if((mode==='new-password'||mode==='recovery')&&!pv.cloud.signedIn){toast('Sign in to change your password.');mode='signin';}
  if(pv.cloud.signedIn&&mode!=='new-password'&&mode!=='recovery'){
   modal.innerHTML=`<button class="modal-close" data-close aria-label="Close account">${icon('close')}</button><span class="eyebrow">YOUR OWN STUDY SPACE</span><h2 id="modal-title">${esc(pv.profile.name)}</h2><p>${esc(pv.cloud.email||'')}</p><div class="auth-note">${pv.cloud.error?esc(pv.cloud.error):'Your completed lessons and reviews are saved to this account. Sign in with the same email on another device to continue.'}</div><button class="button secondary full-width" id="refresh-cloud">Refresh from cloud</button><button class="button secondary full-width" id="cloud-export">Export progress backup</button><button class="button secondary full-width" id="change-password">${icon('lock')} Change password</button><button class="button primary full-width" id="signout">Sign out on this device</button><p id="auth-error" class="auth-error" role="alert"></p>`;
-  modal.showModal();$('[data-close]',modal).onclick=()=>modal.close();$('#cloud-export').onclick=exportProgress;$('#change-password').onclick=()=>openAccount('new-password');$('#refresh-cloud').onclick=async()=>{if(!leaveSession())return;modal.close();const c=profileStore.view().cloud;if(c.hasPending&&!window.confirm('Load the latest cloud copy and discard this device’s unsynced changes? Export a backup first if you want to keep both.'))return;const out=await profileStore.reload();if(out.notice)toast(out.notice);};
+  modal.showModal();$('[data-close]',modal).onclick=()=>modal.close();$('#cloud-export').onclick=exportProgress;$('#change-password').onclick=()=>openAccount('new-password');$('#refresh-cloud').onclick=async()=>{if(!leaveSession())return;modal.close();await confirmAndReloadCloud();};
   $('#signout').onclick=async()=>{if(!leaveSession())return;$('#signout').disabled=true;const out=await profileStore.signOut();if(!out.ok){$('#auth-error').textContent=out.notice||out.error||'Sign-out failed.';$('#signout').disabled=false;return;}modal.close();};return;
  }
  // 'new-password' = signed-in change (current password required, no email). 'recovery' = arriving from a
