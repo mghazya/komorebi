@@ -1,4 +1,4 @@
-import { AUTH_STORAGE_KEY, validateNewPassword, validatePasswordChange } from './cloud.mjs';
+import { AUTH_STORAGE_KEY, validateNewPassword, validatePasswordChange } from './cloud.mjs?v=20261028-reading-prompts';
 
 /**
  * Lossless learner-profile validation. A valid profile is returned as an exact deep copy:

@@ -892,6 +892,9 @@ test('Release readiness: fresh asset version tags, 360px / 200% zoom styling, cl
   assert.match(appCode, /profile\.mjs\?v=20261206-profile-store/, 'app.mjs must have fresh profile.mjs version tag');
   assert.match(appCode, /context\.mjs\?v=20261206-profile-store/, 'app.mjs must have fresh context.mjs version tag');
 
+  const profileCode = fs.readFileSync('profile.mjs', 'utf8');
+  assert.match(profileCode, /cloud\.mjs\?v=20261028-reading-prompts/, 'profile.mjs must match app.mjs cloud.mjs version tag');
+
   // 2. CSS supports long word-help cards at 360px viewport and 200% text size
   const css = fs.readFileSync('style.css', 'utf8');
   assert.match(css, /\.context-word-help-main[\s\S]*?overflow-wrap:\s*anywhere;/, 'context-word-help-main must support overflow-wrap: anywhere');
