@@ -24,12 +24,12 @@ import {
 } from '../context.mjs';
 import { runMechanicalChecks } from '../scripts/validate-context-packs.mjs';
 import {
+  createProfileStore,
   validateProfile,
   serializeBackup,
   parseBackupDocument,
   readBackupFile,
 } from '../profile.mjs';
-import { createCloudSync } from '../sync.mjs';
 import { newProfile } from '../engine.mjs';
 import { renderContextSessionMarkup } from './render-context-session-helper.mjs';
 
@@ -447,7 +447,8 @@ test('Storage verification: guest reload, backup round-trip, two-session sync, a
   const remoteRows = new Map();
   let activeSessionUser = { id: 'acct-disposable-a', email: 'a@example.com' };
 
-  const makeMockCloud = (getSessionFn) => ({
+  const makeMockCloud = (getSessionFn, extra = {}) => ({
+    isConfigured: true,
     getSession: getSessionFn,
     async loadProfile() {
       const s = getSessionFn();
@@ -468,6 +469,7 @@ test('Storage verification: guest reload, backup round-trip, two-session sync, a
       remoteRows.set(s.user.id, nextRow);
       return JSON.parse(JSON.stringify(nextRow));
     },
+    ...extra,
   });
 
   remoteRows.set('acct-disposable-a', {
@@ -488,38 +490,52 @@ test('Storage verification: guest reload, backup round-trip, two-session sync, a
     removeItem: (k) => m.delete(k),
   });
 
-  const syncSession1 = createCloudSync({
-    cloud: makeMockCloud(() => (activeSessionUser ? { user: activeSessionUser } : null)),
+  const profileStore1 = createProfileStore({
+    cloud: makeMockCloud(
+      () => (activeSessionUser ? { user: activeSessionUser } : null),
+      {
+        async signOut() {
+          activeSessionUser = null;
+        },
+        async signIn(email) {
+          activeSessionUser = { id: 'acct-disposable-b', email };
+          return { user: activeSessionUser };
+        },
+      },
+    ),
     storage: mockStore(storage1),
-    validate: validateProfile,
-    emptyProfile: (u) => newProfile(u.email, u.id),
+    events: null,
+    newProfile: (name, id) => newProfile(name, id),
   });
-  const syncSession2 = createCloudSync({
+  const profileStore2 = createProfileStore({
     cloud: makeMockCloud(() => ({ user: { id: 'acct-disposable-a', email: 'a@example.com' } })),
     storage: mockStore(storage2),
-    validate: validateProfile,
-    emptyProfile: (u) => newProfile(u.email, u.id),
+    events: null,
+    newProfile: (name, id) => newProfile(name, id),
   });
 
-  await syncSession1.connect();
-  await syncSession2.connect();
+  await profileStore1.start();
+  await profileStore2.start();
 
   const syncOutcome = await completePackWithOneFollowUp({
-    profile: syncSession1.state.profile,
-    saveProfile: (next) => syncSession1.update(next),
+    profile: profileStore1.view().profile,
+    saveProfile: (next) => profileStore1.save(next),
     now: 1762337000000,
   });
   assert.equal(syncOutcome.ok, true);
 
-  await syncSession2.reload();
-  assert.deepEqual(syncSession2.state.profile.contextPractice['pack:beginner-1'].lastScore, { correct: 5, total: 6 });
-  assert.deepEqual(syncSession2.state.profile.contextPractice['pack:beginner-1'].followUp.correct, 1);
+  await profileStore2.reload();
+  assert.deepEqual(profileStore2.view().profile.contextPractice['pack:beginner-1'].lastScore, { correct: 5, total: 6 });
+  assert.deepEqual(profileStore2.view().profile.contextPractice['pack:beginner-1'].followUp.correct, 1);
 
-  activeSessionUser = null;
-  syncSession1.reset(null);
-  activeSessionUser = { id: 'acct-disposable-b', email: 'b@example.com' };
-  await syncSession1.connect();
-  assert.equal(syncSession1.state.profile.contextPractice, undefined, 'Account B must not inherit Account A completion');
+  const signOutOutcome = await profileStore1.signOut();
+  assert.equal(signOutOutcome.ok, true);
+  const signInOutcome = await profileStore1.signIn('b@example.com', 'password123');
+  assert.equal(signInOutcome.ok, true);
+  assert.equal(profileStore1.view().profile.contextPractice, undefined, 'Account B must not inherit Account A completion');
+
+  profileStore1.dispose();
+  profileStore2.dispose();
 });
 
 test('End-to-end Practice in Context flow: miss original -> explain -> follow-up understood, miss follow-up -> worked example, and completion breakdown', async () => {
@@ -870,11 +886,11 @@ test('Release readiness: fresh asset version tags, 360px / 200% zoom styling, cl
   // 1. Fresh asset version tags
   const indexHtml = fs.readFileSync('index.html', 'utf8');
   assert.match(indexHtml, /href="\.\/style\.css\?v=20261109-packs-8-10-dialogue"/, 'index.html must have fresh style.css version tag');
-  assert.match(indexHtml, /src="\.\/app\.mjs\?v=20261205-subject-view"/, 'index.html must have fresh app.mjs version tag');
+  assert.match(indexHtml, /src="\.\/app\.mjs\?v=20261206-profile-store"/, 'index.html must have fresh app.mjs version tag');
 
   const appCode = fs.readFileSync('app.mjs', 'utf8');
-  assert.match(appCode, /profile\.mjs\?v=20261205-profile-store/, 'app.mjs must have fresh profile.mjs version tag');
-  assert.match(appCode, /context\.mjs\?v=20261205-context-practice/, 'app.mjs must have fresh context.mjs version tag');
+  assert.match(appCode, /profile\.mjs\?v=20261206-profile-store/, 'app.mjs must have fresh profile.mjs version tag');
+  assert.match(appCode, /context\.mjs\?v=20261206-profile-store/, 'app.mjs must have fresh context.mjs version tag');
 
   // 2. CSS supports long word-help cards at 360px viewport and 200% text size
   const css = fs.readFileSync('style.css', 'utf8');

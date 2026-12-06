@@ -3,11 +3,11 @@ import { PUSH_PUBLIC_KEY } from './push-config.mjs?v=20261028-reading-prompts';
 import { installQuizViewport } from './viewport.mjs?v=20261028-reading-prompts';
 installQuizViewport();
 import { newProfile, statusFor, stats, toHiragana, matchesSearch, viewFromHash, intervalFor, learnerLevel, levelProgress, hasPassed, lessonsStartedToday, daysStudiedOf, hasStudiedToday, recordStudyDay, localDateKey, readingsOf } from './engine.mjs?v=20261205-subject-view';
-import { createProfileStore, batchSizeOf, reviewBatchSizeOf, dailyLessonTargetOf, unknownProgressIds, serializeBackup } from './profile.mjs?v=20261205-profile-store';
+import { createProfileStore, batchSizeOf, reviewBatchSizeOf, dailyLessonTargetOf, unknownProgressIds, serializeBackup } from './profile.mjs?v=20261206-profile-store';
 import { loadCurriculum, sanitizeSvg, svgDataUrl, isSafeImagePath } from './curriculum.mjs?v=20261028-reading-prompts';
-import { createStudySession } from './study-session.mjs?v=20261205-subject-view';
+import { createStudySession } from './study-session.mjs?v=20261206-profile-store';
 import { renderSubjectDetails, renderSubjectInfoDrawer } from './subject-view.mjs?v=20261205-subject-view';
-import { createContextPractice } from './context.mjs?v=20261205-context-practice';
+import { createContextPractice } from './context.mjs?v=20261206-profile-store';
 
 import { createCloudClient, MIN_PASSWORD_LENGTH } from './cloud.mjs?v=20261028-reading-prompts';
 import { CLOUD_CONFIG } from './config.js?v=20261028-reading-prompts';

@@ -30,7 +30,7 @@ import {
   subjectKindLabel,
   toHiragana,
 } from './engine.mjs?v=20261205-subject-view';
-import { batchSizeOf, reviewBatchSizeOf } from './profile.mjs?v=20261205-profile-store';
+import { batchSizeOf, reviewBatchSizeOf } from './profile.mjs?v=20261206-profile-store';
 import {
   ACTIVE_REVIEW_POOL_SIZE,
   feedbackSummary,

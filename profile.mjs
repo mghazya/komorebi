@@ -127,7 +127,7 @@ function defaultStorage() {
  * Owns komorebi.study.v1 persistence, lossless loading, degraded-storage fallback,
  * and cross-tab optimistic concurrency checks without touching DOM globals.
  */
-export function createGuestStore(adapters = {}) {
+function createGuestStore(adapters = {}) {
   const storage = adapters.storage !== undefined ? adapters.storage : defaultStorage();
   const randomId = adapters.randomId || defaultRandomId;
   const createProfile = adapters.createProfile || ((name) => ({
