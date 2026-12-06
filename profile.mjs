@@ -743,10 +743,11 @@ export function createProfileStore(adapters = {}) {
   async function reload() {
     const blocked = busyGuard();
     if (blocked) return blocked;
+    const wasInCloud = view().mode === 'cloud';
     const id = currentUserId() || cloudState.ownerId;
     if (id) clearDraft(id);
     await connect();
-    if (view().mode === 'cloud') emitOwnerChange('cloud-reload', null);
+    if (wasInCloud || view().mode === 'cloud') emitOwnerChange('cloud-reload', null);
     return { ok: !cloudState.error, blocked: false, notice: cloudState.error || null };
   }
 
@@ -773,27 +774,34 @@ export function createProfileStore(adapters = {}) {
     return null;
   }
 
+  async function saveCloudBackup(validated) {
+    const blocked = cloudEmptyGuard('Import is only available for an empty cloud account. Export the existing progress first.');
+    if (blocked) return blocked;
+    const outcome = await save(validated);
+    if (!outcome.ok) return outcome;
+    return {
+      ok: true,
+      blocked: false,
+      notice: outcome.notice || 'Backup saved to your cloud account.',
+    };
+  }
+
   async function importBackup(file) {
-    const guardCloudImport = () => cloudEmptyGuard('Import is only available for an empty cloud account. Export the existing progress first.');
     const blockedBusy = busyGuard();
     if (blockedBusy) return blockedBusy;
-    if (cloudState.profile) {
-      const blocked = guardCloudImport();
+    const startedInCloud = Boolean(cloudState.profile);
+    if (startedInCloud) {
+      const blocked = cloudEmptyGuard('Import is only available for an empty cloud account. Export the existing progress first.');
       if (blocked) return blocked;
     }
     const capturedEpoch = epoch;
     const capturedOwner = cloudState.ownerId;
-    const startedInCloud = Boolean(cloudState.profile);
     if (startedInCloud) setBusy(true, 'Importing progress backup…');
     let validated;
     try {
       validated = await readBackupFile(file);
     } catch (error) {
-      if (startedInCloud) {
-        busy = false;
-        busyMessage = null;
-        emitChange();
-      }
+      if (startedInCloud) await settle();
       return {
         ok: false,
         blocked: false,
@@ -803,35 +811,13 @@ export function createProfileStore(adapters = {}) {
       };
     }
     if (startedInCloud) {
-      busy = false;
-      busyMessage = null;
+      await settle();
       if (capturedEpoch !== epoch || currentUserId() !== capturedOwner) {
-        emitChange();
         return { ok: false, blocked: false, notice: null };
       }
-      const blocked = guardCloudImport();
-      if (blocked) {
-        emitChange();
-        return blocked;
-      }
-      const outcome = await save(validated);
-      if (!outcome.ok) return outcome;
-      return {
-        ok: true,
-        blocked: false,
-        notice: outcome.notice || 'Backup saved to your cloud account.',
-      };
     }
     if (cloudState.profile) {
-      const blocked = guardCloudImport();
-      if (blocked) return blocked;
-      const outcome = await save(validated);
-      if (!outcome.ok) return outcome;
-      return {
-        ok: true,
-        blocked: false,
-        notice: outcome.notice || 'Backup saved to your cloud account.',
-      };
+      return saveCloudBackup(validated);
     }
     return runGuestMutation(
       () => guestStore.importProfile(validated),

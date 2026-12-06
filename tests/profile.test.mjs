@@ -943,6 +943,134 @@ test('createProfileStore cloud importBackup() and transferGuestToCloud() enforce
   assert.equal(secondTransfer.blocked, true);
 });
 
+test('createProfileStore reload() emits cloud-reload on AUTH_REQUIRED cloud-to-guest fallback and skips guest-to-guest', async () => {
+  // 1. Guest-only reload() does NOT emit cloud-reload
+  const guestEvents = [];
+  const guestStore = createProfileStore({
+    storage: createMemoryStorage(),
+    hooks: { onOwnerChange: (e) => guestEvents.push(e) },
+  });
+  await guestStore.start();
+  await guestStore.reload();
+  assert.equal(guestEvents.length, 0);
+
+  // 2. Cloud mode under AUTH_REQUIRED (session expired) -> reload() resets to guest and emits cloud-reload
+  const cloudEvents = [];
+  const cloud = createMemoryCloud({
+    session: { user: { id: 'u1', email: 'aki@example.com' } },
+    loadProfile: async () => ({
+      profile: { id: 'u1', name: 'Aki', unlockedLevel: 2, progress: {} },
+      revision: 1,
+    }),
+  });
+  const store = createProfileStore({
+    storage: createMemoryStorage(),
+    cloud,
+    hooks: { onOwnerChange: (e) => cloudEvents.push(e) },
+  });
+  await store.start();
+  cloud.setSession(null);
+  await store.save((cur) => ({ ...cur, unlockedLevel: 3 }));
+  assert.equal(store.view().mode, 'cloud');
+  assert.equal(store.view().cloud.errorCode, 'AUTH_REQUIRED');
+
+  await store.reload();
+  assert.equal(store.view().mode, 'guest');
+  assert.deepEqual(cloudEvents[cloudEvents.length - 1], {
+    reason: 'cloud-reload',
+    mode: 'guest',
+    ownerId: store.view().ownerId,
+    notice: null,
+  });
+});
+
+test('createProfileStore cloud importBackup() settles via settle() to coalesce pendingConnect on read failure and stale-epoch exit', async () => {
+  // 1. readBackupFile failure coalesces pendingConnect
+  let loadCalls = 0;
+  let resolveText;
+  const cloud1 = createMemoryCloud({
+    session: { user: { id: 'u1', email: 'aki@example.com' } },
+    loadProfile: async () => {
+      loadCalls += 1;
+      return {
+        profile: { id: 'u1', name: 'Aki', unlockedLevel: loadCalls, progress: {} },
+        revision: loadCalls,
+      };
+    },
+  });
+  const store1 = createProfileStore({ storage: createMemoryStorage(), cloud: cloud1 });
+  await store1.start();
+  assert.equal(loadCalls, 1);
+
+  const badFile = {
+    size: 16,
+    text: () => new Promise((resolve) => { resolveText = resolve; }),
+  };
+  const importPromise = store1.importBackup(badFile);
+  assert.equal(store1.view().busy, true);
+
+  // Trigger connect() while busy -> sets pendingConnect
+  const pendingStart = store1.start();
+  resolveText('{not-json');
+  const importResult = await importPromise;
+  await pendingStart;
+
+  assert.equal(importResult.ok, false);
+  assert.equal(importResult.blocked, false);
+  assert.equal(loadCalls, 2);
+  assert.equal(store1.view().profile.unlockedLevel, 2);
+  assert.equal(store1.view().busy, false);
+
+  // 2. Stale-owner exit after valid readBackupFile coalesces pendingConnect without saving to new account
+  let loadCalls2 = 0;
+  let saveCalls2 = 0;
+  let resolveText2;
+  const cloud2 = createMemoryCloud({
+    session: { user: { id: 'u1', email: 'aki@example.com' } },
+    loadProfile: async () => {
+      loadCalls2 += 1;
+      const uid = cloud2.getSession().user.id;
+      return {
+        profile: { id: uid, name: uid === 'u1' ? 'Aki' : 'Mika', unlockedLevel: 1, progress: {} },
+        revision: 1,
+      };
+    },
+    saveProfile: async (profile, revision) => {
+      saveCalls2 += 1;
+      return { profile, revision: revision + 1 };
+    },
+  });
+  const store2 = createProfileStore({ storage: createMemoryStorage(), cloud: cloud2 });
+  await store2.start();
+
+  const validContent = JSON.stringify({
+    app: BACKUP_APP,
+    version: BACKUP_VERSION,
+    exportedAt: '2026-12-06T00:00:00.000Z',
+    profile: { id: 'old', name: 'Imported', unlockedLevel: 5, progress: { 'rad-1': { stage: 2, availableAt: 1000 } } },
+  });
+  const slowValidFile = {
+    size: Buffer.byteLength(validContent, 'utf8'),
+    text: () => new Promise((resolve) => { resolveText2 = resolve; }),
+  };
+  const importPromise2 = store2.importBackup(slowValidFile);
+  assert.equal(store2.view().busy, true);
+
+  // Switch session and trigger connect() while import is reading file
+  cloud2.setSession({ user: { id: 'u2', email: 'mika@example.com' } });
+  const pendingStart2 = store2.start();
+  resolveText2(validContent);
+  const importResult2 = await importPromise2;
+  await pendingStart2;
+
+  assert.equal(importResult2.ok, false);
+  assert.equal(saveCalls2, 0);
+  assert.equal(loadCalls2, 2);
+  assert.equal(store2.view().ownerId, 'u2');
+  assert.equal(store2.view().profile.name, 'Mika');
+  assert.equal(store2.view().busy, false);
+});
+
 test('createProfileStore start() invokes cloud.initializeFromUrl() when configured, surfaces recovery, and captures thrown errors', async () => {
   // 1. Recovery flow establishes session and connects Cloud Account
   let initCalls = 0;
