@@ -29,15 +29,15 @@ import {
   subjectInfo,
   subjectKindLabel,
   toHiragana,
-} from './engine.mjs?v=20261205-subject-view';
-import { batchSizeOf, reviewBatchSizeOf } from './profile.mjs?v=20261206-profile-store';
+} from './engine.mjs';
+import { batchSizeOf, reviewBatchSizeOf } from './profile.mjs';
 import {
   ACTIVE_REVIEW_POOL_SIZE,
   feedbackSummary,
   hintBanners,
   questionsForItem,
   revealableParts,
-} from './quiz.mjs?v=20261205-subject-view';
+} from './quiz.mjs';
 
 const REVIEW_SESSION_KEY = (profileId) => `komorebi.review-session.${profileId}`;
 const BLOCKED_SAVE_NOTICE = 'Resolve the cloud connection before making more changes.';

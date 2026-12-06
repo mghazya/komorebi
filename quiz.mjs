@@ -4,7 +4,7 @@
  * longer waiting in the queue. This keeps a correct meaning from giving away the reading that is
  * asked next (and vice versa if the order is ever randomized).
  */
-import { readingsOf, classifyKanjiReadings } from './engine.mjs?v=20261205-subject-view';
+import { readingsOf, classifyKanjiReadings } from './engine.mjs';
 
 const READING_CATEGORY_NAMES = {
   onyomi: 'on’yomi',

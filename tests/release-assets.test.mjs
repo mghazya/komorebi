@@ -10,6 +10,10 @@ import {
   stampReleaseAssets,
   verifyReleaseAssets,
 } from '../scripts/release-assets.mjs';
+import {
+  assertLiveAssetTags,
+  resolveVerificationConfig,
+} from '../scripts/verify-live-production.mjs';
 
 test('stampReleaseAssets rejects empty or malformed release tags', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'release-assets-tag-'));
@@ -273,4 +277,78 @@ test('CLI supports stamp and verify subcommands against --root', () => {
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('resolveVerificationConfig reads expected tag from entry HTML and honors CLI/env overrides', () => {
+  const baseFiles = {
+    'index.html': BASE_HTML,
+    'style.css': 'body {}',
+    'app.mjs': `import { x } from './engine.mjs';\nconsole.log(x);\n`,
+    'engine.mjs': `export const x = 1;\n`,
+  };
+  withStampedWorkspace(baseFiles, '20261206-live-check', (dir) => {
+    const defaults = resolveVerificationConfig({ rootDir: dir, argv: [], env: {} });
+    assert.equal(defaults.expectedTag, '20261206-live-check');
+    assert.equal(defaults.expectedQuery, '?v=20261206-live-check');
+    assert.match(defaults.liveUrl, /^https:\/\//);
+    assert.ok(defaults.chromePath.length > 0);
+
+    const fromEnv = resolveVerificationConfig({
+      rootDir: dir,
+      argv: [],
+      env: {
+        KOMOREBI_LIVE_URL: 'http://127.0.0.1:8080/',
+        KOMOREBI_CHROME_PATH: '/custom/env/chrome',
+      },
+    });
+    assert.equal(fromEnv.liveUrl, 'http://127.0.0.1:8080/');
+    assert.equal(fromEnv.chromePath, '/custom/env/chrome');
+
+    const fromCli = resolveVerificationConfig({
+      rootDir: dir,
+      argv: ['--url', 'https://preview.example.com/', '--chrome', '/custom/cli/chrome'],
+      env: {
+        KOMOREBI_LIVE_URL: 'http://127.0.0.1:8080/',
+        KOMOREBI_CHROME_PATH: '/custom/env/chrome',
+      },
+    });
+    assert.equal(fromCli.liveUrl, 'https://preview.example.com/');
+    assert.equal(fromCli.chromePath, '/custom/cli/chrome');
+  });
+});
+
+test('assertLiveAssetTags verifies live script and style tags match expected release tag', () => {
+  assert.doesNotThrow(() =>
+    assertLiveAssetTags(
+      {
+        scriptSrc: './app.mjs?v=20261206-live-check',
+        styleHref: './style.css?v=20261206-live-check',
+      },
+      '20261206-live-check',
+    ),
+  );
+
+  assert.throws(
+    () =>
+      assertLiveAssetTags(
+        {
+          scriptSrc: './app.mjs?v=20261107-context-word-help',
+          styleHref: './style.css?v=20261206-live-check',
+        },
+        '20261206-live-check',
+      ),
+    /\?v=20261206-live-check/,
+  );
+
+  assert.throws(
+    () =>
+      assertLiveAssetTags(
+        {
+          scriptSrc: './app.mjs?v=20261206-live-check',
+          styleHref: './style.css?v=stale',
+        },
+        '20261206-live-check',
+      ),
+    /\?v=20261206-live-check/,
+  );
 });

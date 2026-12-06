@@ -6,7 +6,7 @@
  * Completion is stored under `profile.contextPractice[packId]` and never touches
  * `profile.progress` (SRS stages or review dates), `profile.unlockedLevel`, or `profile.history`.
  */
-import { isSafeDataPath } from './curriculum.mjs?v=20261028-reading-prompts';
+import { isSafeDataPath } from './curriculum.mjs';
 
 export const CONTEXT_PACK_1_PATH = './data/context-pack-1.json';
 export const CONTEXT_PACK_2_PATH = './data/context-pack-2.json';

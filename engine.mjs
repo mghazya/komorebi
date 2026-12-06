@@ -1,4 +1,4 @@
-import { KANJI_READINGS } from './kanji-readings.mjs?v=20261105-reading-categories';
+import { KANJI_READINGS } from './kanji-readings.mjs';
 /**
  * Komorebi's WaniKani-inspired learning engine. No storage or DOM dependencies.
  *

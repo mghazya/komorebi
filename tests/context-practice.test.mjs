@@ -23,6 +23,7 @@ import {
   createContextPractice,
 } from '../context.mjs';
 import { runMechanicalChecks } from '../scripts/validate-context-packs.mjs';
+import { verifyReleaseAssets } from '../scripts/release-assets.mjs';
 import {
   createProfileStore,
   validateProfile,
@@ -882,18 +883,11 @@ test('Tap-to-read word help: interactive words, cloze blank hiding, contextual r
   }
 });
 
-test('Release readiness: fresh asset version tags, 360px / 200% zoom styling, cloze secrecy, and scoring invariance', async () => {
-  // 1. Fresh asset version tags
-  const indexHtml = fs.readFileSync('index.html', 'utf8');
-  assert.match(indexHtml, /href="\.\/style\.css\?v=20261109-packs-8-10-dialogue"/, 'index.html must have fresh style.css version tag');
-  assert.match(indexHtml, /src="\.\/app\.mjs\?v=20261206-profile-store"/, 'index.html must have fresh app.mjs version tag');
-
-  const appCode = fs.readFileSync('app.mjs', 'utf8');
-  assert.match(appCode, /profile\.mjs\?v=20261206-profile-store/, 'app.mjs must have fresh profile.mjs version tag');
-  assert.match(appCode, /context\.mjs\?v=20261206-profile-store/, 'app.mjs must have fresh context.mjs version tag');
-
-  const profileCode = fs.readFileSync('profile.mjs', 'utf8');
-  assert.match(profileCode, /cloud\.mjs\?v=20261028-reading-prompts/, 'profile.mjs must match app.mjs cloud.mjs version tag');
+test('Release readiness: centralized asset versioning, 360px / 200% zoom styling, cloze secrecy, and scoring invariance', async () => {
+  // 1. Structural release asset versioning invariants (clean imports, uniform tag, complete importmap, valid CSP hash)
+  const releaseAssets = verifyReleaseAssets();
+  assert.equal(releaseAssets.ok, true);
+  assert.ok(releaseAssets.tag, 'index.html must define a unified release tag');
 
   // 2. CSS supports long word-help cards at 360px viewport and 200% text size
   const css = fs.readFileSync('style.css', 'utf8');

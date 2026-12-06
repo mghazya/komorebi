@@ -4,7 +4,7 @@
  * into HTML strings for Subject detail/Lesson views and the quiz "Item Info" drawer.
  */
 
-import { subjectInfo } from './engine.mjs?v=20261205-subject-view';
+import { subjectInfo } from './engine.mjs';
 
 const defaultEsc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;',
