@@ -1449,6 +1449,90 @@ test('Study Session view().subjectInfo gates meaning, reading, and sentences by 
   assert.equal(doneOut.view.subjectInfo, null);
 });
 
+test('Study Session normalizes structured { ok, blocked, notice } saveProfile outcomes', async () => {
+  let saveResult = { ok: true };
+  const h = makeHarness({
+    items: [SAMPLE_ITEMS[0]],
+    saveProfile: async (next) => {
+      if (saveResult && saveResult.ok) h.setProfile(next);
+      return saveResult;
+    },
+  });
+
+  // 1. { ok: true } without notice on lesson completion
+  h.controller.start({ mode: 'lesson' });
+  h.controller.stepLesson('next');
+  await h.controller.submitAnswer({ answer: 'Ground' });
+  saveResult = { ok: true };
+  const okPlain = await h.controller.continueAnswer();
+  assertUniformOutcome(okPlain);
+  assert.equal(okPlain.ok, true);
+  assert.equal(okPlain.blocked, false);
+  assert.equal(okPlain.saveFailed, false);
+  assert.equal(okPlain.notice, null);
+  assert.equal(okPlain.view.phase, 'done');
+
+  // 2. { ok: true, notice } propagates when no higher-priority outcome notice is set
+  h.setProfile(newProfile());
+  h.controller.start({ mode: 'lesson' });
+  h.controller.stepLesson('next');
+  await h.controller.submitAnswer({ answer: 'Ground' });
+  saveResult = { ok: true, notice: 'Synced to cloud.' };
+  const okNotice = await h.controller.continueAnswer();
+  assert.equal(okNotice.ok, true);
+  assert.equal(okNotice.notice, 'Synced to cloud.');
+
+  // 3. { ok: true, notice } does not overwrite higher-priority outcome notice (e.g. markKnown)
+  h.setProfile(newProfile());
+  h.controller.start({ mode: 'practice', items: [SAMPLE_ITEMS[0]] });
+  saveResult = { ok: true, notice: 'Synced to cloud.' };
+  const markOut = await h.controller.markKnown('rad-1');
+  assert.equal(markOut.ok, true);
+  assert.match(markOut.notice, /Guru I/i);
+
+  // 4. { ok: false, blocked: true, notice } rolls back and surfaces custom notice
+  h.setProfile(newProfile());
+  h.controller.start({ mode: 'lesson' });
+  h.controller.stepLesson('next');
+  await h.controller.submitAnswer({ answer: 'Ground' });
+  saveResult = { ok: false, blocked: true, notice: 'Reconnect your cloud account.' };
+  const blockedCustom = await h.controller.continueAnswer();
+  assert.equal(blockedCustom.ok, false);
+  assert.equal(blockedCustom.blocked, true);
+  assert.equal(blockedCustom.saveFailed, true);
+  assert.equal(blockedCustom.notice, 'Reconnect your cloud account.');
+  assert.equal(blockedCustom.view.phase, 'quiz');
+
+  // 5. { ok: false, blocked: true } without notice falls back to standard cloud connection notice
+  saveResult = { ok: false, blocked: true };
+  const blockedDefault = await h.controller.continueAnswer();
+  assert.equal(blockedDefault.ok, false);
+  assert.equal(blockedDefault.blocked, true);
+  assert.equal(blockedDefault.saveFailed, true);
+  assert.equal(blockedDefault.notice, 'Resolve the cloud connection before making more changes.');
+  assert.equal(blockedDefault.view.phase, 'quiz');
+
+  // 6. { ok: false, blocked: false, notice } surfaces custom failure notice
+  saveResult = { ok: false, blocked: false, notice: 'Saved locally as a draft.' };
+  const failCustom = await h.controller.continueAnswer();
+  assert.equal(failCustom.ok, false);
+  assert.equal(failCustom.blocked, false);
+  assert.equal(failCustom.saveFailed, true);
+  assert.equal(failCustom.notice, 'Saved locally as a draft.');
+  assert.equal(failCustom.view.phase, 'quiz');
+
+  // 7. { ok: false, blocked: false, notice: '' | null } falls back to default failure notice
+  for (const emptyNotice of ['', null]) {
+    saveResult = { ok: false, blocked: false, notice: emptyNotice };
+    const failDefault = await h.controller.continueAnswer();
+    assert.equal(failDefault.ok, false);
+    assert.equal(failDefault.blocked, false);
+    assert.equal(failDefault.saveFailed, true);
+    assert.equal(failDefault.notice, 'Your progress could not be saved. Please try again.');
+    assert.equal(failDefault.view.phase, 'quiz');
+  }
+});
+
 
 
 

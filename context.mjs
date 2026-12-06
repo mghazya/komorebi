@@ -692,6 +692,31 @@ function buildContextTokens(tokenList, startIdx = 0, activeWordHelp = null) {
   return tokens;
 }
 
+const BLOCKED_SAVE_NOTICE = 'Resolve the cloud connection before making more changes.';
+const DEFAULT_CONTEXT_FAIL_NOTICE = 'Your completion could not be saved right now, so your profile is unchanged.';
+
+function normalizeSaveResult(result, failNotice) {
+  if (result === true) {
+    return { ok: true, blocked: false, notice: null };
+  }
+  if (result === 'blocked') {
+    return { ok: false, blocked: true, notice: BLOCKED_SAVE_NOTICE };
+  }
+  if (result && typeof result === 'object') {
+    const ok = Boolean(result.ok);
+    const blocked = !ok && Boolean(result.blocked);
+    const rawNotice = typeof result.notice === 'string' && result.notice.trim()
+      ? result.notice
+      : null;
+    return {
+      ok,
+      blocked,
+      notice: rawNotice || (ok ? null : (blocked ? BLOCKED_SAVE_NOTICE : failNotice)),
+    };
+  }
+  return { ok: false, blocked: false, notice: failNotice };
+}
+
 /**
  * Create a Practice in Context controller behind an HTML-free seam.
  * @param {object} adapters
@@ -1109,7 +1134,7 @@ export function createContextPractice(adapters = {}) {
       return makeOutcome({ ok: false, blocked: true });
     }
 
-    const failSave = (notice = 'Your completion could not be saved right now, so your profile is unchanged.') => {
+    const failSave = (notice = DEFAULT_CONTEXT_FAIL_NOTICE, blocked = false) => {
       session = {
         ...session,
         score,
@@ -1120,6 +1145,7 @@ export function createContextPractice(adapters = {}) {
       onChange?.(view());
       return makeOutcome({
         ok: false,
+        blocked,
         saveFailed: true,
         completed: true,
         notice,
@@ -1156,12 +1182,9 @@ export function createContextPractice(adapters = {}) {
     }
 
     saving = false;
-    if (result !== true) {
-      return failSave(
-        result === 'blocked'
-          ? 'Resolve the cloud connection before making more changes.'
-          : undefined
-      );
+    const normalized = normalizeSaveResult(result, DEFAULT_CONTEXT_FAIL_NOTICE);
+    if (!normalized.ok) {
+      return failSave(normalized.notice, normalized.blocked);
     }
 
     session = {
@@ -1173,6 +1196,7 @@ export function createContextPractice(adapters = {}) {
     return makeOutcome({
       ok: true,
       completed: true,
+      ...(normalized.notice ? { notice: normalized.notice } : {}),
     });
   }
 

@@ -40,6 +40,29 @@ import {
 } from './quiz.mjs?v=20261205-subject-view';
 
 const REVIEW_SESSION_KEY = (profileId) => `komorebi.review-session.${profileId}`;
+const BLOCKED_SAVE_NOTICE = 'Resolve the cloud connection before making more changes.';
+
+function normalizeSaveResult(result, failNotice) {
+  if (result === true) {
+    return { ok: true, blocked: false, notice: null };
+  }
+  if (result === 'blocked') {
+    return { ok: false, blocked: true, notice: BLOCKED_SAVE_NOTICE };
+  }
+  if (result && typeof result === 'object') {
+    const ok = Boolean(result.ok);
+    const blocked = !ok && Boolean(result.blocked);
+    const rawNotice = typeof result.notice === 'string' && result.notice.trim()
+      ? result.notice
+      : null;
+    return {
+      ok,
+      blocked,
+      notice: rawNotice || (ok ? null : (blocked ? BLOCKED_SAVE_NOTICE : failNotice)),
+    };
+  }
+  return { ok: false, blocked: false, notice: failNotice };
+}
 
 const defaultReviewStore = () => {
   try {
@@ -383,24 +406,26 @@ export function createStudySession(adapters = {}) {
       busy = false;
     }
 
-    if (result !== true) {
+    const normalized = normalizeSaveResult(result, failNotice);
+    if (!normalized.ok) {
       session = snapshot;
       onChange?.(view());
       return makeOutcome({
         ok: false,
+        blocked: normalized.blocked,
         saveFailed: true,
-        notice: result === 'blocked'
-          ? 'Resolve the cloud connection before making more changes.'
-          : failNotice,
+        notice: normalized.notice,
       });
     }
 
     const successMeta = onSuccess ? onSuccess(nextProfile) : null;
+    const outcomeNotice = successMeta?.notice || normalized.notice || null;
     onChange?.(view());
     return makeOutcome({
       ok: true,
       levelUnlocked: unlocked,
       ...(successMeta || {}),
+      notice: outcomeNotice,
     });
   }
 

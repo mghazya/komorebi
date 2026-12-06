@@ -1656,6 +1656,91 @@ test('createContextPractice next() gates unresolved questions, saves on completi
   assert.equal(controller.view().active, false);
 });
 
+test('createContextPractice normalizes structured { ok, blocked, notice } saveProfile outcomes', async () => {
+  const NOW = 1762335000000;
+  let activeProfile = newProfile('Learner', 'learner-save-contract');
+  let saveResult = { ok: true };
+  const controller = createContextPractice({
+    fetch: async () => ({ ok: true, json: async () => packRaw }),
+    getProfile: () => activeProfile,
+    saveProfile: async (nextProfile) => {
+      if (saveResult && saveResult.ok) activeProfile = nextProfile;
+      return saveResult;
+    },
+    now: () => NOW,
+  });
+
+  const answerAllThroughLast = async () => {
+    await controller.open('pack:beginner-1');
+    for (let i = 0; i < 6; i += 1) {
+      controller.choose(controller.view().question.correctChoice);
+      if (i < 5) await controller.next();
+    }
+  };
+
+  // 1. { ok: true } without notice
+  await answerAllThroughLast();
+  saveResult = { ok: true };
+  const okPlain = await controller.next();
+  assert.equal(okPlain.ok, true);
+  assert.equal(okPlain.blocked, false);
+  assert.equal(okPlain.saveFailed, false);
+  assert.equal(okPlain.notice, null);
+  assert.equal(okPlain.view.phase, 'done');
+  assert.equal(okPlain.view.saveFailed, false);
+
+  // 2. { ok: true, notice } propagates notice
+  await answerAllThroughLast();
+  saveResult = { ok: true, notice: 'Saved to cloud.' };
+  const okNotice = await controller.next();
+  assert.equal(okNotice.ok, true);
+  assert.equal(okNotice.notice, 'Saved to cloud.');
+  assert.equal(okNotice.view.phase, 'done');
+
+  // 3. { ok: false, blocked: true, notice } keeps session open with saveFailed/blocked and custom notice
+  await answerAllThroughLast();
+  saveResult = { ok: false, blocked: true, notice: 'Reconnect your cloud account.' };
+  const blockedCustom = await controller.next();
+  assert.equal(blockedCustom.ok, false);
+  assert.equal(blockedCustom.blocked, true);
+  assert.equal(blockedCustom.saveFailed, true);
+  assert.equal(blockedCustom.notice, 'Reconnect your cloud account.');
+  assert.equal(blockedCustom.view.phase, 'done');
+  assert.equal(blockedCustom.view.saveFailed, true);
+
+  // 4. { ok: false, blocked: true } without notice falls back to standard cloud connection notice
+  await answerAllThroughLast();
+  saveResult = { ok: false, blocked: true };
+  const blockedDefault = await controller.next();
+  assert.equal(blockedDefault.ok, false);
+  assert.equal(blockedDefault.blocked, true);
+  assert.equal(blockedDefault.saveFailed, true);
+  assert.equal(blockedDefault.notice, 'Resolve the cloud connection before making more changes.');
+  assert.equal(blockedDefault.view.phase, 'done');
+
+  // 5. { ok: false, blocked: false, notice } surfaces custom failure notice
+  await answerAllThroughLast();
+  saveResult = { ok: false, blocked: false, notice: 'Saved locally as a draft.' };
+  const failCustom = await controller.next();
+  assert.equal(failCustom.ok, false);
+  assert.equal(failCustom.blocked, false);
+  assert.equal(failCustom.saveFailed, true);
+  assert.equal(failCustom.notice, 'Saved locally as a draft.');
+  assert.equal(failCustom.view.phase, 'done');
+
+  // 6. { ok: false, blocked: false, notice: '' | null } falls back to default completion failure notice
+  for (const emptyNotice of ['', null]) {
+    await answerAllThroughLast();
+    saveResult = { ok: false, blocked: false, notice: emptyNotice };
+    const failDefault = await controller.next();
+    assert.equal(failDefault.ok, false);
+    assert.equal(failDefault.blocked, false);
+    assert.equal(failDefault.saveFailed, true);
+    assert.equal(failDefault.notice, 'Your completion could not be saved right now, so your profile is unchanged.');
+    assert.equal(failDefault.view.phase, 'done');
+  }
+});
+
 test('createContextPractice toggleReading() flips showReading, preserves state, and suppresses duplicate dialogue reading', async () => {
   const pack8Raw = JSON.parse(fs.readFileSync(new URL('../data/context-pack-8.json', import.meta.url), 'utf8'));
   const packs = { 'pack:beginner-1': packRaw, 'pack:beginner-8': pack8Raw };
