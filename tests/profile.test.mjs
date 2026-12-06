@@ -32,6 +32,22 @@ function createMemoryStorage(initial = {}) {
       writes.push([key, value]);
       map.set(key, value);
     },
+    removeItem(key) {
+      map.delete(key);
+    },
+  };
+}
+
+function createMemoryCloud({ configured = true, session = null, loadProfile, saveProfile } = {}) {
+  let currentSession = session;
+  return {
+    isConfigured: configured,
+    getSession: () => currentSession,
+    setSession(next) {
+      currentSession = next;
+    },
+    loadProfile: loadProfile || (async () => null),
+    saveProfile: saveProfile || (async (profile, revision) => ({ profile, revision: revision + 1 })),
   };
 }
 
@@ -875,5 +891,347 @@ test('createProfileStore importBackup() validates via readBackupFile, creates is
     notice: goodOutcome.notice,
   });
   assert.equal(changes.length, 1);
+});
+
+test('createProfileStore start() connects cloud session, creates newProfile when server is empty, restores matching draft with PENDING, and falls back to placeholder on error', async () => {
+  // 1. Server returns null -> builds newProfile with userId
+  const cloud1 = createMemoryCloud({
+    session: { user: { id: 'u1', email: 'aki@example.com' } },
+    loadProfile: async () => null,
+  });
+  const store1 = createProfileStore({
+    storage: createMemoryStorage(),
+    cloud: cloud1,
+    newProfile: (name, id) => ({
+      id: id || 'fallback',
+      name,
+      unlockedLevel: 1,
+      progress: {},
+      settings: { batchSize: 5, reviewBatchSize: 0, dailyLessonTarget: 15 },
+    }),
+  });
+  const start1 = await store1.start();
+  assert.equal(start1.ok, true);
+  const v1 = store1.view();
+  assert.equal(v1.mode, 'cloud');
+  assert.equal(v1.ownerId, 'u1');
+  assert.equal(v1.profile.id, 'u1');
+  assert.equal(v1.profile.name, 'aki');
+  assert.equal(v1.cloud.configured, true);
+  assert.equal(v1.cloud.signedIn, true);
+  assert.equal(v1.cloud.userId, 'u1');
+  assert.equal(v1.cloud.email, 'aki@example.com');
+  assert.equal(v1.cloud.revision, 0);
+  assert.equal(v1.cloud.hasPending, false);
+  assert.equal(v1.cloud.placeholder, false);
+  assert.equal(v1.cloud.error, '');
+  assert.equal(v1.cloud.errorCode, '');
+  assert.equal(v1.capabilities.importTarget, 'cloud');
+  assert.equal(v1.capabilities.canImportBackup, true);
+
+  // 2. Server returns profile + valid per-owner draft exists -> restores draft with PENDING
+  const draftProfile = { id: 'u1', name: 'Aki', unlockedLevel: 3, progress: { 'rad-1': { stage: 2, availableAt: 100 } } };
+  const storage2 = createMemoryStorage({
+    [`${DRAFT_KEY}:u1`]: JSON.stringify({ userId: 'u1', revision: 4, profile: draftProfile }),
+    // Foreign draft under u1 key must be ignored
+    [`${DRAFT_KEY}:u2`]: JSON.stringify({ userId: 'u1', revision: 1, profile: { id: 'u1', name: 'Wrong', progress: {} } }),
+  });
+  const cloud2 = createMemoryCloud({
+    session: { user: { id: 'u1', email: 'aki@example.com' } },
+    loadProfile: async () => ({
+      profile: { id: 'u1', name: 'Aki', unlockedLevel: 2, progress: {} },
+      revision: 4,
+    }),
+  });
+  const store2 = createProfileStore({ storage: storage2, cloud: cloud2 });
+  await store2.start();
+  const v2 = store2.view();
+  assert.equal(v2.mode, 'cloud');
+  assert.equal(v2.profile.unlockedLevel, 3);
+  assert.deepEqual(v2.profile.progress['rad-1'], { stage: 2, availableAt: 100 });
+  assert.equal(v2.cloud.revision, 4);
+  assert.equal(v2.cloud.hasPending, true);
+  assert.equal(v2.cloud.errorCode, 'PENDING');
+  assert.ok(v2.cloud.error.length > 0);
+  assert.equal(v2.cloud.placeholder, false);
+  assert.equal(v2.capabilities.canSave, false);
+
+  // 3. loadProfile throws -> falls back to placeholder with cloud.placeholder = true
+  const cloud3 = createMemoryCloud({
+    session: { user: { id: 'u3', email: 'sora@example.com' } },
+    loadProfile: async () => {
+      const err = new Error('Network unreachable');
+      err.code = 'NETWORK_ERROR';
+      throw err;
+    },
+  });
+  const store3 = createProfileStore({ storage: createMemoryStorage(), cloud: cloud3 });
+  await store3.start();
+  const v3 = store3.view();
+  assert.equal(v3.mode, 'cloud');
+  assert.equal(v3.ownerId, 'u3');
+  assert.equal(v3.profile.id, 'u3');
+  assert.equal(v3.cloud.placeholder, true);
+  assert.equal(v3.cloud.error, 'Network unreachable');
+  assert.equal(v3.cloud.errorCode, 'NETWORK_ERROR');
+  assert.equal(v3.capabilities.canSave, false);
+  assert.equal(v3.capabilities.canImportBackup, false);
+  assert.equal(v3.capabilities.canTransferGuest, false);
+});
+
+test('createProfileStore cloud save(), CAS CONFLICT, retry(), and reload() support two-session sync', async () => {
+  let serverRecord = {
+    profile: { id: 'u1', name: 'Aki', unlockedLevel: 1, progress: {} },
+    revision: 1,
+  };
+  const makeDeviceCloud = () => createMemoryCloud({
+    session: { user: { id: 'u1', email: 'aki@example.com' } },
+    loadProfile: async () => JSON.parse(JSON.stringify(serverRecord)),
+    saveProfile: async (profile, revision) => {
+      if (revision !== serverRecord.revision) {
+        const err = new Error('Progress was updated on another device.');
+        err.code = 'CONFLICT';
+        throw err;
+      }
+      serverRecord = {
+        profile: JSON.parse(JSON.stringify(profile)),
+        revision: serverRecord.revision + 1,
+      };
+      return JSON.parse(JSON.stringify(serverRecord));
+    },
+  });
+
+  const storageA = createMemoryStorage();
+  const ownerChangesA = [];
+  const storeA = createProfileStore({
+    storage: storageA,
+    cloud: makeDeviceCloud(),
+    hooks: { onOwnerChange: (e) => ownerChangesA.push(e) },
+  });
+  const storeB = createProfileStore({
+    storage: createMemoryStorage(),
+    cloud: makeDeviceCloud(),
+  });
+
+  await storeA.start();
+  await storeB.start();
+
+  // Device B saves first -> revision 2 on server
+  const saveB = await storeB.save((cur) => ({
+    ...cur,
+    progress: { ...cur.progress, 'rad-1': { stage: 2, availableAt: 5000 } },
+  }));
+  assert.deepEqual(saveB, { ok: true, blocked: false, notice: null });
+  assert.equal(storeB.view().cloud.revision, 2);
+
+  // Device A saves against stale revision 1 -> CONFLICT, retains draft under DRAFT_KEY:u1
+  const saveA = await storeA.save((cur) => ({
+    ...cur,
+    progress: { ...cur.progress, 'kan-1': { stage: 1, availableAt: 6000 } },
+  }));
+  assert.equal(saveA.ok, false);
+  assert.equal(saveA.blocked, false);
+  const vA1 = storeA.view();
+  assert.equal(vA1.cloud.errorCode, 'CONFLICT');
+  assert.equal(vA1.cloud.hasPending, true);
+  assert.ok(storageA.raw(`${DRAFT_KEY}:u1`));
+  assert.equal(vA1.capabilities.canSave, false);
+
+  // Blocked while cloud.error is set
+  const blockedSave = await storeA.save((cur) => cur);
+  assert.equal(blockedSave.ok, false);
+  assert.equal(blockedSave.blocked, true);
+
+  // retry() attempts to push pending draft and still hits CONFLICT
+  const retryA = await storeA.retry();
+  assert.equal(retryA.ok, false);
+  assert.equal(retryA.needsAuth, false);
+  assert.equal(storeA.view().cloud.hasPending, true);
+
+  // reload() clears draft, fetches Device B's revision 2, and emits cloud-reload
+  const reloadA = await storeA.reload();
+  assert.equal(reloadA.ok, true);
+  const vA2 = storeA.view();
+  assert.equal(vA2.cloud.revision, 2);
+  assert.equal(vA2.cloud.hasPending, false);
+  assert.equal(vA2.cloud.error, '');
+  assert.equal(storageA.raw(`${DRAFT_KEY}:u1`), null);
+  assert.deepEqual(vA2.profile.progress, { 'rad-1': { stage: 2, availableAt: 5000 } });
+  assert.deepEqual(ownerChangesA[ownerChangesA.length - 1], {
+    reason: 'cloud-reload',
+    mode: 'cloud',
+    ownerId: 'u1',
+    notice: null,
+  });
+});
+
+test('createProfileStore enforces AUTH_REQUIRED mode stickiness, two-account draft isolation, busy lock, and stale-epoch cancellation', async () => {
+  // 1. AUTH_REQUIRED mode stickiness + retry() needsAuth
+  const storage = createMemoryStorage();
+  const cloud = createMemoryCloud({
+    session: { user: { id: 'u1', email: 'aki@example.com' } },
+    loadProfile: async () => ({
+      profile: { id: 'u1', name: 'Aki', unlockedLevel: 2, progress: {} },
+      revision: 1,
+    }),
+  });
+  const store = createProfileStore({ storage, cloud });
+  await store.start();
+
+  // Session expires before save
+  cloud.setSession(null);
+  const authFail = await store.save((cur) => ({ ...cur, unlockedLevel: 3 }));
+  assert.equal(authFail.ok, false);
+  assert.equal(authFail.blocked, false);
+  assert.equal(store.view().mode, 'cloud');
+  assert.equal(store.view().ownerId, 'u1');
+  assert.equal(store.view().profile.name, 'Aki');
+  assert.equal(store.view().cloud.errorCode, 'AUTH_REQUIRED');
+  assert.equal(store.view().cloud.signedIn, false);
+
+  const retryNeedsAuth = await store.retry();
+  assert.equal(retryNeedsAuth.ok, false);
+  assert.equal(retryNeedsAuth.needsAuth, true);
+
+  // 2. Busy lock blocks overlapping save & stale-epoch cancellation discards slow response
+  let resolveSlowSave;
+  const storage2 = createMemoryStorage();
+  const cloud2 = createMemoryCloud({
+    session: { user: { id: 'u1', email: 'aki@example.com' } },
+    loadProfile: async () => ({
+      profile: { id: 'u1', name: 'Aki', unlockedLevel: 1, progress: {} },
+      revision: 1,
+    }),
+    saveProfile: () => new Promise((resolve) => { resolveSlowSave = resolve; }),
+  });
+  const store2 = createProfileStore({ storage: storage2, cloud: cloud2 });
+  await store2.start();
+
+  const inflight = store2.save((cur) => ({ ...cur, unlockedLevel: 9 }));
+  assert.equal(store2.view().busy, true);
+
+  const overlap = await store2.save((cur) => ({ ...cur, unlockedLevel: 10 }));
+  assert.equal(overlap.ok, false);
+  assert.equal(overlap.blocked, true);
+
+  // Switch account mid-flight (simulating account change)
+  cloud2.setSession({ user: { id: 'u2', email: 'mika@example.com' } });
+  resolveSlowSave({
+    profile: { id: 'u1', name: 'Aki', unlockedLevel: 9, progress: {} },
+    revision: 2,
+  });
+  const inflightResult = await inflight;
+  assert.equal(inflightResult.ok, false);
+  // u1's draft must NOT be deleted when stale response is discarded
+  assert.ok(storage2.raw(`${DRAFT_KEY}:u1`));
+  assert.equal(store2.view().busy, false);
+
+  // Reloading under u2 must not adopt u1's draft
+  await store2.reload();
+  assert.equal(store2.view().ownerId, 'u2');
+  assert.equal(store2.view().cloud.hasPending, false);
+  assert.ok(storage2.raw(`${DRAFT_KEY}:u1`));
+});
+
+test('createProfileStore cloud importBackup() and transferGuestToCloud() enforce empty-cloud, non-empty-guest, and healthy-state guards', async () => {
+  const makeFile = (profile) => {
+    const content = JSON.stringify({
+      app: BACKUP_APP,
+      version: BACKUP_VERSION,
+      exportedAt: '2026-12-06T00:00:00.000Z',
+      profile,
+    });
+    return { size: Buffer.byteLength(content, 'utf8'), async text() { return content; } };
+  };
+
+  // 1. Guest mode -> transferGuestToCloud() is blocked
+  const guestOnly = createProfileStore({ storage: createMemoryStorage() });
+  await guestOnly.start();
+  const transferInGuest = await guestOnly.transferGuestToCloud();
+  assert.equal(transferInGuest.ok, false);
+  assert.equal(transferInGuest.blocked, true);
+
+  // 2. Empty cloud + empty guest -> transferGuestToCloud() blocked; importBackup() succeeds
+  let serverRecord = {
+    profile: { id: 'u1', name: 'Aki', unlockedLevel: 1, progress: {} },
+    revision: 1,
+  };
+  const storage = createMemoryStorage();
+  const cloud = createMemoryCloud({
+    session: { user: { id: 'u1', email: 'aki@example.com' } },
+    loadProfile: async () => JSON.parse(JSON.stringify(serverRecord)),
+    saveProfile: async (profile, revision) => {
+      serverRecord = { profile: JSON.parse(JSON.stringify(profile)), revision: revision + 1 };
+      return JSON.parse(JSON.stringify(serverRecord));
+    },
+  });
+  const store = createProfileStore({ storage, cloud });
+  await store.start();
+  assert.equal(store.view().capabilities.canTransferGuest, false);
+  assert.equal(store.view().capabilities.canImportBackup, true);
+  assert.equal(store.view().capabilities.importTarget, 'cloud');
+
+  const emptyGuestTransfer = await store.transferGuestToCloud();
+  assert.equal(emptyGuestTransfer.ok, false);
+  assert.equal(emptyGuestTransfer.blocked, true);
+
+  // Import valid backup into empty healthy cloud account
+  const imported = await store.importBackup(makeFile({
+    id: 'guest-99',
+    name: 'Imported Aki',
+    unlockedLevel: 3,
+    progress: { 'rad-1': { stage: 2, availableAt: 1000 } },
+  }));
+  assert.equal(imported.ok, true);
+  assert.equal(imported.blocked, false);
+  assert.equal(store.view().profile.id, 'u1');
+  assert.equal(store.view().profile.unlockedLevel, 3);
+  assert.deepEqual(store.view().profile.progress, { 'rad-1': { stage: 2, availableAt: 1000 } });
+  assert.equal(store.view().capabilities.canImportBackup, false);
+
+  // Non-empty cloud -> importBackup() blocked
+  const nonEmptyImport = await store.importBackup(makeFile({
+    id: 'guest-100',
+    name: 'Another',
+    unlockedLevel: 2,
+    progress: {},
+  }));
+  assert.equal(nonEmptyImport.ok, false);
+  assert.equal(nonEmptyImport.blocked, true);
+
+  // 3. Empty cloud + non-empty guest -> transferGuestToCloud() succeeds
+  let serverRecord3 = {
+    profile: { id: 'u3', name: 'Sora', unlockedLevel: 1, progress: {} },
+    revision: 0,
+  };
+  const guestData = {
+    version: 1,
+    activeProfileId: 'g1',
+    profiles: [{ id: 'g1', name: 'Guest Sora', unlockedLevel: 2, progress: { 'kan-1': { stage: 3, availableAt: 2000 } } }],
+  };
+  const storage3 = createMemoryStorage({ [GUEST_STORAGE_KEY]: JSON.stringify(guestData) });
+  const cloud3 = createMemoryCloud({
+    session: { user: { id: 'u3', email: 'sora@example.com' } },
+    loadProfile: async () => JSON.parse(JSON.stringify(serverRecord3)),
+    saveProfile: async (profile, revision) => {
+      serverRecord3 = { profile: JSON.parse(JSON.stringify(profile)), revision: revision + 1 };
+      return JSON.parse(JSON.stringify(serverRecord3));
+    },
+  });
+  const store3 = createProfileStore({ storage: storage3, cloud: cloud3 });
+  await store3.start();
+  assert.equal(store3.view().capabilities.canTransferGuest, true);
+
+  const transferred = await store3.transferGuestToCloud();
+  assert.equal(transferred.ok, true);
+  assert.equal(transferred.blocked, false);
+  assert.equal(store3.view().profile.id, 'u3');
+  assert.deepEqual(store3.view().profile.progress, { 'kan-1': { stage: 3, availableAt: 2000 } });
+  assert.equal(store3.view().capabilities.canTransferGuest, false);
+
+  // Non-empty cloud -> transferGuestToCloud() blocked
+  const secondTransfer = await store3.transferGuestToCloud();
+  assert.equal(secondTransfer.ok, false);
+  assert.equal(secondTransfer.blocked, true);
 });
 
