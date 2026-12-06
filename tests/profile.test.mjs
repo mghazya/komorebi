@@ -1237,7 +1237,7 @@ test('createProfileStore cloud importBackup() and transferGuestToCloud() enforce
 });
 
 test('createProfileStore start() invokes cloud.initializeFromUrl() when configured, surfaces recovery, and captures thrown errors', async () => {
-  // 1. Recovery flow establishes session and connects cloud profile
+  // 1. Recovery flow establishes session and connects Cloud Account
   let initCalls = 0;
   let loadCalls = 0;
   const cloudRecovery = createMemoryCloud({
@@ -1334,16 +1334,17 @@ test('createProfileStore signUp() and signIn() handle email confirmation, connec
     cloud.setSession({ user: { id: 'u-auth', email } });
     return { requiresEmailConfirmation: false, session: cloud.getSession() };
   };
-  cloud.signIn = async (email, password) => {
+  const makeSignIn = (targetCloud) => async (email, password) => {
     calls.push(['signIn', email, password]);
     if (password === 'wrong') {
       const err = new Error('The email or password is incorrect.');
       err.code = 'AUTH_ERROR';
       throw err;
     }
-    cloud.setSession({ user: { id: 'u-auth', email } });
-    return cloud.getSession();
+    targetCloud.setSession({ user: { id: 'u-auth', email } });
+    return targetCloud.getSession();
   };
+  cloud.signIn = makeSignIn(cloud);
 
   const store = createProfileStore({
     storage: createMemoryStorage(),
@@ -1384,15 +1385,7 @@ test('createProfileStore signUp() and signIn() handle email confirmation, connec
     session: null,
     loadProfile: cloud.loadProfile,
   });
-  cloud2.signIn = async (email, password) => {
-    if (password === 'wrong') {
-      const err = new Error('The email or password is incorrect.');
-      err.code = 'AUTH_ERROR';
-      throw err;
-    }
-    cloud2.setSession({ user: { id: 'u-auth', email } });
-    return cloud2.getSession();
-  };
+  cloud2.signIn = makeSignIn(cloud2);
   const ownerChanges2 = [];
   const store3 = createProfileStore({
     storage: createMemoryStorage(),

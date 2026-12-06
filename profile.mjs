@@ -842,6 +842,12 @@ export function createProfileStore(adapters = {}) {
 
   const resolveRedirect = (options) => (options && options.redirectTo !== undefined ? options.redirectTo : redirectTo?.());
 
+  function authErrorOutcome(error, fallbackMessage, defaultCode = 'AUTH_ERROR', extra = {}) {
+    const message = error?.message || fallbackMessage;
+    const code = error?.code || defaultCode;
+    return { ok: false, blocked: false, ...extra, notice: message, error: message, code };
+  }
+
   async function authenticateCloud(reason, busyLabel, runAuth) {
     const blocked = busyGuard();
     if (blocked) return { ...blocked, requiresEmailConfirmation: false, error: null, code: null };
@@ -849,9 +855,7 @@ export function createProfileStore(adapters = {}) {
     try {
       const result = await runAuth();
       if (result?.requiresEmailConfirmation) {
-        busy = false;
-        busyMessage = null;
-        emitChange();
+        setBusy(false);
         return {
           ok: true,
           blocked: false,
@@ -875,19 +879,8 @@ export function createProfileStore(adapters = {}) {
         code: null,
       };
     } catch (error) {
-      busy = false;
-      busyMessage = null;
-      emitChange();
-      const message = error?.message || 'Sign-in failed.';
-      const code = error?.code || 'AUTH_ERROR';
-      return {
-        ok: false,
-        blocked: false,
-        requiresEmailConfirmation: false,
-        notice: message,
-        error: message,
-        code,
-      };
+      setBusy(false);
+      return authErrorOutcome(error, 'Sign-in failed.', 'AUTH_ERROR', { requiresEmailConfirmation: false });
     }
   }
 
@@ -926,19 +919,13 @@ export function createProfileStore(adapters = {}) {
       }
       await cloud.signOut();
       resetCloud(null, null);
-      busy = false;
-      busyMessage = null;
       const notice = 'Signed out. Your cloud progress is safe.' + (cleanupWarning ? ` ${cleanupWarning}` : '');
       emitOwnerChange('sign-out', notice);
-      emitChange();
+      setBusy(false);
       return { ok: true, blocked: false, notice, error: null, code: null };
     } catch (error) {
-      busy = false;
-      busyMessage = null;
-      emitChange();
-      const message = error?.message || 'Sign-out failed.';
-      const code = error?.code || 'AUTH_ERROR';
-      return { ok: false, blocked: false, notice: message, error: message, code };
+      setBusy(false);
+      return authErrorOutcome(error, 'Sign-out failed.');
     }
   }
 
@@ -948,9 +935,7 @@ export function createProfileStore(adapters = {}) {
     setBusy(true, 'Sending password reset…');
     try {
       await cloud.requestPasswordReset(email, resolveRedirect(options));
-      busy = false;
-      busyMessage = null;
-      emitChange();
+      setBusy(false);
       return {
         ok: true,
         blocked: false,
@@ -959,12 +944,8 @@ export function createProfileStore(adapters = {}) {
         code: null,
       };
     } catch (error) {
-      busy = false;
-      busyMessage = null;
-      emitChange();
-      const message = error?.message || 'Could not send reset link.';
-      const code = error?.code || 'AUTH_ERROR';
-      return { ok: false, blocked: false, notice: message, error: message, code };
+      setBusy(false);
+      return authErrorOutcome(error, 'Could not send reset link.');
     }
   }
 
@@ -990,9 +971,7 @@ export function createProfileStore(adapters = {}) {
     try {
       if (isRecovery) await cloud.updatePassword(password);
       else await cloud.changePassword(currentPassword, password);
-      busy = false;
-      busyMessage = null;
-      emitChange();
+      setBusy(false);
       return {
         ok: true,
         blocked: false,
@@ -1003,21 +982,15 @@ export function createProfileStore(adapters = {}) {
         code: null,
       };
     } catch (error) {
-      busy = false;
-      busyMessage = null;
       const code = error?.code || 'ERROR';
       if (code === 'CURRENT_PASSWORD_INVALID') {
-        emitChange();
-        const message = 'Current password is incorrect.';
-        return {
-          ok: false,
-          blocked: false,
-          invalidField: 'current',
-          authRequired: false,
-          error: message,
+        setBusy(false);
+        return authErrorOutcome(
+          { message: 'Current password is incorrect.', code },
+          'Current password is incorrect.',
           code,
-          notice: message,
-        };
+          { invalidField: 'current', authRequired: false },
+        );
       }
       if (code === 'AUTH_REQUIRED') {
         const message = 'Your session has expired. Please sign in again.';
@@ -1025,28 +998,11 @@ export function createProfileStore(adapters = {}) {
           cloudState.error = message;
           cloudState.errorCode = 'AUTH_REQUIRED';
         }
-        emitChange();
-        return {
-          ok: false,
-          blocked: false,
-          invalidField: null,
-          authRequired: true,
-          error: message,
-          code,
-          notice: message,
-        };
+        setBusy(false);
+        return authErrorOutcome({ message, code }, message, code, { invalidField: null, authRequired: true });
       }
-      emitChange();
-      const message = error?.message || 'Could not update password.';
-      return {
-        ok: false,
-        blocked: false,
-        invalidField: null,
-        authRequired: false,
-        error: message,
-        code,
-        notice: message,
-      };
+      setBusy(false);
+      return authErrorOutcome(error, 'Could not update password.', 'ERROR', { invalidField: null, authRequired: false });
     }
   }
 
