@@ -5,10 +5,12 @@ import {
   BACKUP_APP,
   BACKUP_MAX_BYTES,
   BACKUP_VERSION,
+  DRAFT_KEY,
   GUEST_STORAGE_KEY,
   MAX_NAME_LENGTH,
   ProfileError,
   createGuestStore,
+  createProfileStore,
   readBackupFile,
 } from '../profile.mjs';
 
@@ -508,5 +510,370 @@ test('readBackupFile() rejects invalid files and schemas while leaving guest sto
   assert.equal(storage.raw(), initialRaw);
   assert.equal(store.profiles().length, 1);
   assert.equal(store.activeProfile().id, 'p1');
+});
+
+test('createProfileStore start() loads guest storage losslessly, handles empty/corrupted storage, and projects frozen view()', async () => {
+  assert.equal(DRAFT_KEY, 'komorebi.cloud-draft.v1');
+
+  // 1. Empty storage initializes Learner 1 in memory without eager writes
+  const emptyStorage = createMemoryStorage();
+  const emptyStore = createProfileStore({
+    storage: emptyStorage,
+    newProfile: makeCreateProfile(),
+  });
+  const startOutcome = await emptyStore.start();
+  assert.deepEqual(startOutcome, {
+    ok: true,
+    recovery: false,
+    notice: null,
+    error: null,
+    code: null,
+  });
+
+  const view = emptyStore.view();
+  assert.equal(Object.isFrozen(view), true);
+  assert.equal(view.mode, 'guest');
+  assert.equal(view.ownerId, view.profile.id);
+  assert.equal(view.profile.name, 'Learner 1');
+  assert.equal(view.busy, false);
+  assert.equal(view.busyMessage, null);
+  assert.deepEqual(view.guest, {
+    activeId: view.profile.id,
+    profiles: view.guest.profiles,
+    storageOK: true,
+    activeSubjectCount: 0,
+  });
+  assert.equal(view.guest.profiles.length, 1);
+  assert.deepEqual(view.cloud, {
+    configured: false,
+    signedIn: false,
+    userId: null,
+    email: null,
+    revision: 0,
+    hasPending: false,
+    placeholder: false,
+    error: '',
+    errorCode: '',
+  });
+  assert.deepEqual(view.capabilities, {
+    canSave: true,
+    canSignOut: false,
+    canTransferGuest: false,
+    canImportBackup: true,
+    importTarget: 'guest',
+  });
+  assert.equal(emptyStorage.writes.length, 0);
+
+  // 2. Lossless multi-profile load
+  const stored = {
+    version: 1,
+    activeProfileId: 'p1',
+    extraTopField: 'kept',
+    profiles: [
+      {
+        id: 'p1',
+        name: 'Aki',
+        unlockedLevel: 3,
+        extraProfileField: { badge: 'gold' },
+        progress: {
+          'rad-1': { stage: 2, availableAt: 1000 },
+          'future-99': { stage: 6, availableAt: 9999 },
+        },
+      },
+      { id: 'p2', name: 'Ren', unlockedLevel: 1, progress: {} },
+    ],
+  };
+  const populatedStorage = createMemoryStorage({
+    [GUEST_STORAGE_KEY]: JSON.stringify(stored),
+  });
+  const populatedStore = createProfileStore({
+    storage: populatedStorage,
+    newProfile: makeCreateProfile(),
+  });
+  await populatedStore.start();
+  const popView = populatedStore.view();
+  assert.equal(popView.ownerId, 'p1');
+  assert.equal(popView.guest.activeId, 'p1');
+  assert.equal(popView.guest.profiles.length, 2);
+  assert.equal(popView.guest.storageOK, true);
+  assert.equal(popView.guest.activeSubjectCount, 2);
+  assert.deepEqual(popView.profile.progress['future-99'], { stage: 6, availableAt: 9999 });
+  assert.deepEqual(popView.profile.extraProfileField, { badge: 'gold' });
+  assert.equal(populatedStorage.writes.length, 0);
+
+  // 3. Corrupted storage preserves raw bytes and sets storageOK: false
+  const rawCorrupted = '{corrupted';
+  const corruptedStorage = createMemoryStorage({ [GUEST_STORAGE_KEY]: rawCorrupted });
+  const corruptedStore = createProfileStore({
+    storage: corruptedStorage,
+    newProfile: makeCreateProfile(),
+  });
+  const corruptedStart = await corruptedStore.start();
+  assert.deepEqual(corruptedStart, {
+    ok: true,
+    recovery: false,
+    notice: null,
+    error: null,
+    code: null,
+  });
+  const corruptedView = corruptedStore.view();
+  assert.equal(corruptedView.guest.storageOK, false);
+  assert.equal(corruptedView.profile.name, 'Learner 1');
+  assert.equal(corruptedStorage.raw(), rawCorrupted);
+  assert.equal(corruptedStorage.writes.length, 0);
+
+  corruptedStore.dispose();
+});
+
+test('createProfileStore save() supports full-profile and updater forms, degraded storage, and cross-tab conflicts', async () => {
+  // 1. Full-profile and updater saves persist and notify onChange
+  const storage = createMemoryStorage();
+  const changes = [];
+  const ownerChanges = [];
+  const store = createProfileStore({
+    storage,
+    newProfile: makeCreateProfile(),
+    hooks: {
+      onChange: (v) => changes.push(v),
+      onOwnerChange: (evt) => ownerChanges.push(evt),
+    },
+  });
+  await store.start();
+
+  const fullOutcome = await store.save({
+    ...store.view().profile,
+    progress: { 'rad-1': { stage: 1, availableAt: 1000 } },
+  });
+  assert.deepEqual(fullOutcome, { ok: true, blocked: false, notice: null });
+  assert.equal(store.view().guest.activeSubjectCount, 1);
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].guest.activeSubjectCount, 1);
+  assert.equal(ownerChanges.length, 0);
+
+  const updaterOutcome = await store.save((current) => ({
+    ...current,
+    progress: { ...current.progress, 'kan-1': { stage: 2, availableAt: 2000 } },
+  }));
+  assert.deepEqual(updaterOutcome, { ok: true, blocked: false, notice: null });
+  assert.equal(store.view().guest.activeSubjectCount, 2);
+  assert.equal(changes.length, 2);
+  assert.deepEqual(JSON.parse(storage.raw()).profiles[0].progress, {
+    'rad-1': { stage: 1, availableAt: 1000 },
+    'kan-1': { stage: 2, availableAt: 2000 },
+  });
+
+  // 2. Degraded storage (throwing setItem) returns { ok: true, blocked: false, notice }
+  const quotaStorage = {
+    getItem: () => null,
+    setItem() {
+      throw new Error('QuotaExceededError');
+    },
+  };
+  const quotaChanges = [];
+  const quotaStore = createProfileStore({
+    storage: quotaStorage,
+    newProfile: makeCreateProfile(),
+    hooks: { onChange: (v) => quotaChanges.push(v) },
+  });
+  await quotaStore.start();
+  const degradedOutcome = await quotaStore.save((current) => ({
+    ...current,
+    progress: { 'rad-1': { stage: 1, availableAt: 500 } },
+  }));
+  assert.equal(degradedOutcome.ok, true);
+  assert.equal(degradedOutcome.blocked, false);
+  assert.equal(typeof degradedOutcome.notice, 'string');
+  assert.ok(degradedOutcome.notice.length > 0);
+  assert.equal(quotaStore.view().guest.storageOK, false);
+  assert.equal(quotaStore.view().guest.activeSubjectCount, 1);
+  assert.equal(quotaChanges.length, 1);
+
+  // 3. Cross-tab conflict reloads latest storage, fires onOwnerChange('guest-conflict'), returns ok: false, and allows retry
+  const initial = {
+    version: 1,
+    activeProfileId: 'p1',
+    profiles: [{ id: 'p1', name: 'Learner 1', unlockedLevel: 1, progress: {} }],
+  };
+  const conflictStorage = createMemoryStorage({ [GUEST_STORAGE_KEY]: JSON.stringify(initial) });
+  const conflictEvents = [];
+  const conflictChanges = [];
+  const conflictStore = createProfileStore({
+    storage: conflictStorage,
+    newProfile: makeCreateProfile(),
+    hooks: {
+      onOwnerChange: (evt) => conflictEvents.push(evt),
+      onChange: (v) => conflictChanges.push(v),
+    },
+  });
+  await conflictStore.start();
+
+  // External tab writes newer progress
+  const tab2 = {
+    version: 1,
+    activeProfileId: 'p1',
+    profiles: [{ id: 'p1', name: 'Learner 1', unlockedLevel: 2, progress: { 'rad-1': { stage: 5, availableAt: 9000 } } }],
+  };
+  conflictStorage.setRaw(GUEST_STORAGE_KEY, JSON.stringify(tab2));
+
+  const conflictOutcome = await conflictStore.save((current) => ({
+    ...current,
+    progress: { ...current.progress, 'kan-1': { stage: 1, availableAt: 1000 } },
+  }));
+  assert.equal(conflictOutcome.ok, false);
+  assert.equal(conflictOutcome.blocked, false);
+  assert.equal(typeof conflictOutcome.notice, 'string');
+  assert.ok(conflictOutcome.notice.length > 0);
+  assert.equal(conflictStorage.writes.length, 0);
+  assert.equal(conflictStore.view().profile.unlockedLevel, 2);
+  assert.deepEqual(conflictStore.view().profile.progress['rad-1'], { stage: 5, availableAt: 9000 });
+  assert.equal(conflictEvents.length, 1);
+  assert.deepEqual(conflictEvents[0], {
+    reason: 'guest-conflict',
+    mode: 'guest',
+    ownerId: 'p1',
+    notice: conflictOutcome.notice,
+  });
+  assert.equal(conflictChanges.length, 1);
+
+  // Retry succeeds against refreshed storage
+  const retryOutcome = await conflictStore.save((current) => ({
+    ...current,
+    progress: { ...current.progress, 'kan-1': { stage: 1, availableAt: 1000 } },
+  }));
+  assert.deepEqual(retryOutcome, { ok: true, blocked: false, notice: null });
+  assert.equal(conflictStorage.writes.length, 1);
+});
+
+test('createProfileStore selectGuest() and createGuest() switch/create profiles, reject invalid inputs, and fire onOwnerChange', async () => {
+  const storage = createMemoryStorage();
+  const changes = [];
+  const ownerChanges = [];
+  const store = createProfileStore({
+    storage,
+    newProfile: makeCreateProfile(),
+    hooks: {
+      onChange: (v) => changes.push(v),
+      onOwnerChange: (evt) => ownerChanges.push(evt),
+    },
+  });
+  await store.start();
+  const initialId = store.view().ownerId;
+
+  // Reject blank/whitespace/non-string names without mutating storage
+  assert.deepEqual(store.createGuest(''), { ok: false, blocked: false, notice: null });
+  assert.deepEqual(store.createGuest('   \t\n '), { ok: false, blocked: false, notice: null });
+  assert.deepEqual(store.createGuest(null), { ok: false, blocked: false, notice: null });
+  assert.equal(store.view().guest.profiles.length, 1);
+  assert.equal(storage.writes.length, 0);
+  assert.equal(changes.length, 0);
+  assert.equal(ownerChanges.length, 0);
+
+  // Reject unknown profileId without mutating storage
+  assert.deepEqual(store.selectGuest('missing-id'), { ok: false, blocked: false, notice: null });
+  assert.equal(store.view().ownerId, initialId);
+  assert.equal(storage.writes.length, 0);
+  assert.equal(changes.length, 0);
+  assert.equal(ownerChanges.length, 0);
+
+  // Create trims name, activates, persists, and emits guest-add
+  const addOutcome = store.createGuest('  Mika  ');
+  assert.deepEqual(addOutcome, { ok: true, blocked: false, notice: null });
+  const mikaId = store.view().ownerId;
+  assert.notEqual(mikaId, initialId);
+  assert.equal(store.view().profile.name, 'Mika');
+  assert.equal(store.view().guest.profiles.length, 2);
+  assert.equal(storage.writes.length, 1);
+  assert.deepEqual(ownerChanges[0], {
+    reason: 'guest-add',
+    mode: 'guest',
+    ownerId: mikaId,
+    notice: null,
+  });
+  assert.equal(changes.length, 1);
+
+  // Select switches back, persists, and emits guest-select
+  const selectOutcome = store.selectGuest(initialId);
+  assert.deepEqual(selectOutcome, { ok: true, blocked: false, notice: null });
+  assert.equal(store.view().ownerId, initialId);
+  assert.equal(storage.writes.length, 2);
+  assert.deepEqual(ownerChanges[1], {
+    reason: 'guest-select',
+    mode: 'guest',
+    ownerId: initialId,
+    notice: null,
+  });
+  assert.equal(changes.length, 2);
+});
+
+test('createProfileStore importBackup() validates via readBackupFile, creates isolated (imported) guest profile, and catches ProfileError', async () => {
+  const storage = createMemoryStorage();
+  const changes = [];
+  const ownerChanges = [];
+  let seq = 0;
+  const store = createProfileStore({
+    storage,
+    newProfile: makeCreateProfile(),
+    randomId: () => `imported-${++seq}`,
+    hooks: {
+      onChange: (v) => changes.push(v),
+      onOwnerChange: (evt) => ownerChanges.push(evt),
+    },
+  });
+  await store.start();
+  const initialId = store.view().ownerId;
+
+  const makeFile = (content, size) => ({
+    size: size ?? Buffer.byteLength(content, 'utf8'),
+    async text() {
+      return content;
+    },
+  });
+
+  // Invalid backup rejects cleanly into { ok: false, blocked: false, notice } without modifying storage
+  const badOutcome = await store.importBackup(makeFile('{not-json'));
+  assert.equal(badOutcome.ok, false);
+  assert.equal(badOutcome.blocked, false);
+  assert.equal(typeof badOutcome.notice, 'string');
+  assert.ok(badOutcome.notice.length > 0);
+  assert.equal(storage.writes.length, 0);
+  assert.equal(store.view().ownerId, initialId);
+  assert.equal(changes.length, 0);
+  assert.equal(ownerChanges.length, 0);
+
+  // Valid backup creates isolated (imported) profile within MAX_NAME_LENGTH, activates it, and emits guest-import
+  const longName = 'K'.repeat(45);
+  const backupDoc = {
+    app: BACKUP_APP,
+    version: BACKUP_VERSION,
+    exportedAt: '2026-12-06T00:00:00.000Z',
+    profile: {
+      id: 'old-id',
+      name: longName,
+      unlockedLevel: 4,
+      extraProfileField: { badge: 'silver' },
+      progress: { 'future-99': { stage: 6, availableAt: 9999 } },
+    },
+  };
+  const goodOutcome = await store.importBackup(makeFile(JSON.stringify(backupDoc)));
+  assert.equal(goodOutcome.ok, true);
+  assert.equal(goodOutcome.blocked, false);
+  assert.equal(typeof goodOutcome.notice, 'string');
+  assert.ok(goodOutcome.notice.length > 0);
+
+  const view = store.view();
+  assert.equal(view.ownerId, 'imported-1');
+  assert.equal(view.guest.profiles.length, 2);
+  assert.equal(view.profile.name, `${'K'.repeat(38)} (imported)`);
+  assert.ok(view.profile.name.length <= MAX_NAME_LENGTH);
+  assert.deepEqual(view.profile.progress['future-99'], { stage: 6, availableAt: 9999 });
+  assert.deepEqual(view.profile.extraProfileField, { badge: 'silver' });
+  assert.equal(storage.writes.length, 1);
+  assert.deepEqual(ownerChanges[0], {
+    reason: 'guest-import',
+    mode: 'guest',
+    ownerId: 'imported-1',
+    notice: goodOutcome.notice,
+  });
+  assert.equal(changes.length, 1);
 });
 

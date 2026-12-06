@@ -103,6 +103,7 @@ export async function readBackupFile(file) {
 }
 
 export const GUEST_STORAGE_KEY = 'komorebi.study.v1';
+export const DRAFT_KEY = 'komorebi.cloud-draft.v1';
 
 function defaultRandomId() {
   if (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') {
@@ -268,4 +269,184 @@ export function createGuestStore(adapters = {}) {
     addProfile,
     importProfile,
   };
+}
+
+function defaultEvents() {
+  return typeof globalThis.addEventListener === 'function' ? globalThis : null;
+}
+
+const DEFAULT_CLOUD_ADAPTER = Object.freeze({
+  isConfigured: () => false,
+  getSession: () => null,
+});
+
+/**
+ * Create the unified Profile Store behind one HTML-free seam.
+ * Manages Guest Profile persistence (and, in subsequent steps, Cloud Account sync and auth).
+ */
+export function createProfileStore(adapters = {}) {
+  const storage = adapters.storage !== undefined ? adapters.storage : defaultStorage();
+  const randomId = adapters.randomId || defaultRandomId;
+  const newProfile = adapters.newProfile || ((name = 'Learner 1', id = randomId()) => ({
+    id,
+    name,
+    unlockedLevel: 1,
+    progress: {},
+    settings: { batchSize: 5, reviewBatchSize: 0, dailyLessonTarget: 15 },
+  }));
+  const cloud = adapters.cloud || DEFAULT_CLOUD_ADAPTER;
+  const events = adapters.events !== undefined ? adapters.events : defaultEvents();
+  const hooks = adapters.hooks || {};
+  void events; // Wired in auth/cross-tab lifecycle
+
+  let pendingGuestOutcome = null;
+  const guestStore = createGuestStore({
+    storage,
+    randomId,
+    createProfile: (name) => newProfile(name),
+    hooks: {
+      onConflict: () => {
+        pendingGuestOutcome = {
+          conflict: true,
+          notice: 'Progress changed in another tab. Your latest saved progress has been loaded. Please retry.',
+        };
+      },
+      onStorageWarning: (message) => {
+        pendingGuestOutcome = {
+          storageWarning: true,
+          notice: message,
+        };
+      },
+    },
+  });
+
+  function emitChange() {
+    hooks.onChange?.(view());
+  }
+
+  function emitOwnerChange(reason, notice = null) {
+    const current = view();
+    hooks.onOwnerChange?.({
+      reason,
+      mode: current.mode,
+      ownerId: current.ownerId,
+      notice,
+    });
+  }
+
+  function view() {
+    const active = guestStore.activeProfile();
+    const profiles = guestStore.profiles();
+    const storageOK = guestStore.storageOK();
+    const configured = Boolean(cloud?.isConfigured?.());
+    return Object.freeze({
+      mode: 'guest',
+      ownerId: active.id,
+      profile: active,
+      busy: false,
+      busyMessage: null,
+      guest: Object.freeze({
+        activeId: active.id,
+        profiles,
+        storageOK,
+        activeSubjectCount: Object.keys(active.progress || {}).length,
+      }),
+      cloud: Object.freeze({
+        configured,
+        signedIn: false,
+        userId: null,
+        email: null,
+        revision: 0,
+        hasPending: false,
+        placeholder: false,
+        error: '',
+        errorCode: '',
+      }),
+      capabilities: Object.freeze({
+        canSave: true,
+        canSignOut: false,
+        canTransferGuest: false,
+        canImportBackup: true,
+        importTarget: 'guest',
+      }),
+    });
+  }
+
+  async function start() {
+    guestStore.load();
+    return {
+      ok: true,
+      recovery: false,
+      notice: null,
+      error: null,
+      code: null,
+    };
+  }
+
+  function dispose() {
+    // Listeners will be detached here when registered in start()
+  }
+
+  function runGuestMutation(mutate, ownerReason = null, successNotice = null) {
+    pendingGuestOutcome = null;
+    const ok = mutate();
+    const outcome = pendingGuestOutcome;
+    pendingGuestOutcome = null;
+    if (!ok) {
+      if (outcome?.conflict) {
+        emitOwnerChange('guest-conflict', outcome.notice);
+        emitChange();
+        return { ok: false, blocked: false, notice: outcome.notice };
+      }
+      return { ok: false, blocked: false, notice: null };
+    }
+    const notice = outcome?.storageWarning ? outcome.notice : successNotice;
+    if (ownerReason) emitOwnerChange(ownerReason, notice);
+    emitChange();
+    return { ok: true, blocked: false, notice };
+  }
+
+  async function save(nextOrUpdater) {
+    const current = guestStore.activeProfile();
+    const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(deepCopy(current)) : nextOrUpdater;
+    return runGuestMutation(() => guestStore.saveProfile(next));
+  }
+
+  function selectGuest(profileId) {
+    return runGuestMutation(() => guestStore.selectProfile(profileId), 'guest-select');
+  }
+
+  function createGuest(name) {
+    return runGuestMutation(() => guestStore.addProfile(name), 'guest-add');
+  }
+
+  async function importBackup(file) {
+    let validated;
+    try {
+      validated = await readBackupFile(file);
+    } catch (error) {
+      return {
+        ok: false,
+        blocked: false,
+        notice: error instanceof ProfileError
+          ? error.message
+          : (error?.message || 'That backup could not be imported. Your progress is unchanged.'),
+      };
+    }
+    return runGuestMutation(
+      () => guestStore.importProfile(validated),
+      'guest-import',
+      'Backup imported as a new learner profile.',
+    );
+  }
+
+  return Object.freeze({
+    start,
+    dispose,
+    view,
+    save,
+    selectGuest,
+    createGuest,
+    importBackup,
+  });
 }
