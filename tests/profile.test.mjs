@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { AUTH_STORAGE_KEY } from '../cloud.mjs';
 import {
   BACKUP_APP,
   BACKUP_MAX_BYTES,
@@ -1233,5 +1234,496 @@ test('createProfileStore cloud importBackup() and transferGuestToCloud() enforce
   const secondTransfer = await store3.transferGuestToCloud();
   assert.equal(secondTransfer.ok, false);
   assert.equal(secondTransfer.blocked, true);
+});
+
+test('createProfileStore start() invokes cloud.initializeFromUrl() when configured, surfaces recovery, and captures thrown errors', async () => {
+  // 1. Recovery flow establishes session and connects cloud profile
+  let initCalls = 0;
+  let loadCalls = 0;
+  const cloudRecovery = createMemoryCloud({
+    configured: true,
+    session: null,
+    loadProfile: async () => {
+      loadCalls += 1;
+      return { profile: { id: 'u-rec', name: 'Rec', unlockedLevel: 3, progress: {} }, revision: 2 };
+    },
+  });
+  cloudRecovery.initializeFromUrl = async () => {
+    initCalls += 1;
+    cloudRecovery.setSession({ user: { id: 'u-rec', email: 'rec@example.com' } });
+    return { session: cloudRecovery.getSession(), recovery: true };
+  };
+
+  const store1 = createProfileStore({
+    storage: createMemoryStorage(),
+    cloud: cloudRecovery,
+  });
+  const outcome1 = await store1.start();
+  assert.equal(initCalls, 1);
+  assert.equal(loadCalls, 1);
+  assert.deepEqual(outcome1, {
+    ok: true,
+    recovery: true,
+    notice: null,
+    error: null,
+    code: null,
+  });
+  assert.equal(store1.view().mode, 'cloud');
+  assert.equal(store1.view().ownerId, 'u-rec');
+  assert.equal(store1.view().profile.name, 'Rec');
+
+  // 2. initializeFromUrl() throws -> captured into view().cloud.error / errorCode and returned
+  const cloudErr = createMemoryCloud({ configured: true, session: null });
+  cloudErr.initializeFromUrl = async () => {
+    const err = new Error('This email link is invalid or expired.');
+    err.code = 'AUTH_ERROR';
+    throw err;
+  };
+  const changes = [];
+  const store2 = createProfileStore({
+    storage: createMemoryStorage(),
+    cloud: cloudErr,
+    hooks: { onChange: (v) => changes.push(v) },
+  });
+  const outcome2 = await store2.start();
+  assert.deepEqual(outcome2, {
+    ok: false,
+    recovery: false,
+    error: 'This email link is invalid or expired.',
+    code: 'AUTH_ERROR',
+    notice: 'This email link is invalid or expired.',
+  });
+  assert.equal(store2.view().mode, 'guest');
+  assert.equal(store2.view().cloud.error, 'This email link is invalid or expired.');
+  assert.equal(store2.view().cloud.errorCode, 'AUTH_ERROR');
+  assert.ok(changes.length >= 1);
+
+  // 3. Unconfigured cloud skips initializeFromUrl()
+  let unconfiguredInitCalls = 0;
+  const cloudOff = createMemoryCloud({ configured: false, session: null });
+  cloudOff.initializeFromUrl = async () => {
+    unconfiguredInitCalls += 1;
+    return null;
+  };
+  const store3 = createProfileStore({
+    storage: createMemoryStorage(),
+    cloud: cloudOff,
+  });
+  const outcome3 = await store3.start();
+  assert.equal(unconfiguredInitCalls, 0);
+  assert.equal(outcome3.ok, true);
+  assert.equal(outcome3.recovery, false);
+});
+
+test('createProfileStore signUp() and signIn() handle email confirmation, connect Cloud Account, and emit onOwnerChange', async () => {
+  const calls = [];
+  const ownerChanges = [];
+  const cloud = createMemoryCloud({
+    configured: true,
+    session: null,
+    loadProfile: async () => ({
+      profile: { id: 'u-auth', name: 'Ren', unlockedLevel: 4, progress: { 'kan-1': { stage: 2, availableAt: 100 } } },
+      revision: 3,
+    }),
+  });
+  cloud.signUp = async (email, password, redirect) => {
+    calls.push(['signUp', email, password, redirect]);
+    if (email === 'confirm@example.com') {
+      return { requiresEmailConfirmation: true };
+    }
+    cloud.setSession({ user: { id: 'u-auth', email } });
+    return { requiresEmailConfirmation: false, session: cloud.getSession() };
+  };
+  cloud.signIn = async (email, password) => {
+    calls.push(['signIn', email, password]);
+    if (password === 'wrong') {
+      const err = new Error('The email or password is incorrect.');
+      err.code = 'AUTH_ERROR';
+      throw err;
+    }
+    cloud.setSession({ user: { id: 'u-auth', email } });
+    return cloud.getSession();
+  };
+
+  const store = createProfileStore({
+    storage: createMemoryStorage(),
+    cloud,
+    redirectTo: () => 'https://komorebi.example/app',
+    hooks: { onOwnerChange: (ev) => ownerChanges.push(ev) },
+  });
+  await store.start();
+
+  // 1. signUp with requiresEmailConfirmation stays in guest mode and does not emit onOwnerChange
+  const confirmOutcome = await store.signUp('confirm@example.com', 'password123');
+  assert.equal(confirmOutcome.ok, true);
+  assert.equal(confirmOutcome.blocked, false);
+  assert.equal(confirmOutcome.requiresEmailConfirmation, true);
+  assert.ok(confirmOutcome.notice.includes('Check your email'));
+  assert.equal(store.view().mode, 'guest');
+  assert.equal(ownerChanges.length, 0);
+  assert.deepEqual(calls[0], ['signUp', 'confirm@example.com', 'password123', 'https://komorebi.example/app']);
+
+  // 2. signUp with options.redirectTo and immediate session connects cloud and emits 'sign-up'
+  const immediateOutcome = await store.signUp('ren@example.com', 'password123', { redirectTo: 'https://custom.example/' });
+  assert.equal(immediateOutcome.ok, true);
+  assert.equal(immediateOutcome.requiresEmailConfirmation, false);
+  assert.equal(store.view().mode, 'cloud');
+  assert.equal(store.view().ownerId, 'u-auth');
+  assert.equal(store.view().profile.name, 'Ren');
+  assert.deepEqual(calls[1], ['signUp', 'ren@example.com', 'password123', 'https://custom.example/']);
+  assert.deepEqual(ownerChanges[0], {
+    reason: 'sign-up',
+    mode: 'cloud',
+    ownerId: 'u-auth',
+    notice: immediateOutcome.notice,
+  });
+
+  // 3. signIn failure returns error outcome without crashing
+  const cloud2 = createMemoryCloud({
+    configured: true,
+    session: null,
+    loadProfile: cloud.loadProfile,
+  });
+  cloud2.signIn = async (email, password) => {
+    if (password === 'wrong') {
+      const err = new Error('The email or password is incorrect.');
+      err.code = 'AUTH_ERROR';
+      throw err;
+    }
+    cloud2.setSession({ user: { id: 'u-auth', email } });
+    return cloud2.getSession();
+  };
+  const ownerChanges2 = [];
+  const store3 = createProfileStore({
+    storage: createMemoryStorage(),
+    cloud: cloud2,
+    hooks: { onOwnerChange: (ev) => ownerChanges2.push(ev) },
+  });
+  await store3.start();
+
+  const badSignIn = await store3.signIn('ren@example.com', 'wrong');
+  assert.equal(badSignIn.ok, false);
+  assert.equal(badSignIn.blocked, false);
+  assert.equal(badSignIn.error, 'The email or password is incorrect.');
+  assert.equal(badSignIn.code, 'AUTH_ERROR');
+  assert.equal(store3.view().mode, 'guest');
+  assert.equal(ownerChanges2.length, 0);
+
+  // 4. signIn success connects cloud and emits 'sign-in'
+  const goodSignIn = await store3.signIn('ren@example.com', 'password123');
+  assert.equal(goodSignIn.ok, true);
+  assert.equal(goodSignIn.blocked, false);
+  assert.equal(store3.view().mode, 'cloud');
+  assert.equal(store3.view().ownerId, 'u-auth');
+  assert.deepEqual(ownerChanges2[0], {
+    reason: 'sign-in',
+    mode: 'cloud',
+    ownerId: 'u-auth',
+    notice: goodSignIn.notice,
+  });
+});
+
+test('createProfileStore signOut() blocks on pending draft, tolerates cleanupNotifications warning/throw, resets to guest, and emits onOwnerChange', async () => {
+  // 1. Blocked when cloud.hasPending is true
+  const cloud1 = createMemoryCloud({
+    configured: true,
+    session: { user: { id: 'u1', email: 'a@example.com' } },
+    loadProfile: async () => ({
+      profile: { id: 'u1', name: 'Aki', unlockedLevel: 1, progress: {} },
+      revision: 1,
+    }),
+    saveProfile: async () => {
+      const err = new Error('Network unavailable');
+      err.code = 'NETWORK_ERROR';
+      throw err;
+    },
+  });
+  let signOutCalls1 = 0;
+  cloud1.signOut = async () => { signOutCalls1 += 1; };
+
+  const store1 = createProfileStore({
+    storage: createMemoryStorage(),
+    cloud: cloud1,
+  });
+  await store1.start();
+  await store1.save((p) => ({ ...p, unlockedLevel: 2 }));
+  assert.equal(store1.view().cloud.hasPending, true);
+
+  const blockedSignOut = await store1.signOut();
+  assert.equal(blockedSignOut.ok, false);
+  assert.equal(blockedSignOut.blocked, true);
+  assert.ok(blockedSignOut.notice.includes('pending'));
+  assert.equal(signOutCalls1, 0);
+  assert.equal(store1.view().mode, 'cloud');
+
+  // 2. Non-fatal cleanupNotifications warning is appended to notice without aborting sign-out
+  const cloud2 = createMemoryCloud({
+    configured: true,
+    session: { user: { id: 'u2', email: 'b@example.com' } },
+    loadProfile: async () => ({
+      profile: { id: 'u2', name: 'Beni', unlockedLevel: 1, progress: {} },
+      revision: 1,
+    }),
+  });
+  let signOutCalls2 = 0;
+  cloud2.signOut = async () => {
+    signOutCalls2 += 1;
+    cloud2.setSession(null);
+  };
+  const ownerChanges2 = [];
+  const store2 = createProfileStore({
+    storage: createMemoryStorage(),
+    cloud: cloud2,
+    cleanupNotifications: async () => ({ ok: false, message: 'Could not unregister push.' }),
+    hooks: { onOwnerChange: (ev) => ownerChanges2.push(ev) },
+  });
+  await store2.start();
+  assert.equal(store2.view().mode, 'cloud');
+
+  const okSignOut = await store2.signOut();
+  assert.equal(signOutCalls2, 1);
+  assert.equal(okSignOut.ok, true);
+  assert.equal(okSignOut.blocked, false);
+  assert.ok(okSignOut.notice.includes('Signed out.'));
+  assert.ok(okSignOut.notice.includes('Could not unregister push.'));
+  assert.equal(store2.view().mode, 'guest');
+  assert.deepEqual(ownerChanges2[0], {
+    reason: 'sign-out',
+    mode: 'guest',
+    ownerId: store2.view().guest.activeId,
+    notice: okSignOut.notice,
+  });
+
+  // 3. Thrown cleanupNotifications error also does not abort sign-out
+  const cloud3 = createMemoryCloud({
+    configured: true,
+    session: { user: { id: 'u3', email: 'c@example.com' } },
+    loadProfile: async () => ({
+      profile: { id: 'u3', name: 'Chie', unlockedLevel: 1, progress: {} },
+      revision: 1,
+    }),
+  });
+  cloud3.signOut = async () => { cloud3.setSession(null); };
+  const store3 = createProfileStore({
+    storage: createMemoryStorage(),
+    cloud: cloud3,
+    cleanupNotifications: async () => { throw new Error('Push service down'); },
+  });
+  await store3.start();
+  const okSignOut3 = await store3.signOut();
+  assert.equal(okSignOut3.ok, true);
+  assert.ok(okSignOut3.notice.includes('Push service down'));
+  assert.equal(store3.view().mode, 'guest');
+});
+
+test('createProfileStore requestPasswordReset() and setPassword() validate locally, handle CURRENT_PASSWORD_INVALID, AUTH_REQUIRED, and recovery', async () => {
+  const calls = [];
+  const cloud = createMemoryCloud({
+    configured: true,
+    session: { user: { id: 'u1', email: 'aki@example.com' } },
+    loadProfile: async () => ({
+      profile: { id: 'u1', name: 'Aki', unlockedLevel: 1, progress: {} },
+      revision: 1,
+    }),
+  });
+  cloud.requestPasswordReset = async (email, redirect) => {
+    calls.push(['reset', email, redirect]);
+    return { sent: true };
+  };
+  cloud.changePassword = async (currentPassword, newPassword) => {
+    calls.push(['change', currentPassword, newPassword]);
+    if (currentPassword === 'wrong-current') {
+      const err = new Error('Current password is incorrect.');
+      err.code = 'CURRENT_PASSWORD_INVALID';
+      throw err;
+    }
+    if (currentPassword === 'expired-session') {
+      cloud.setSession(null);
+      const err = new Error('Your session has expired. Please sign in again.');
+      err.code = 'AUTH_REQUIRED';
+      throw err;
+    }
+    return cloud.getSession();
+  };
+  cloud.updatePassword = async (newPassword) => {
+    calls.push(['update', newPassword]);
+    return cloud.getSession();
+  };
+
+  const store = createProfileStore({
+    storage: createMemoryStorage(),
+    cloud,
+    redirectTo: () => 'https://komorebi.example/',
+  });
+  await store.start();
+
+  // 1. requestPasswordReset delegates with redirectTo fallback or override
+  const reset1 = await store.requestPasswordReset('aki@example.com');
+  assert.equal(reset1.ok, true);
+  assert.ok(reset1.notice.includes('reset link'));
+  assert.deepEqual(calls[0], ['reset', 'aki@example.com', 'https://komorebi.example/']);
+
+  const reset2 = await store.requestPasswordReset('aki@example.com', { redirectTo: 'https://other.example/' });
+  assert.equal(reset2.ok, true);
+  assert.deepEqual(calls[1], ['reset', 'aki@example.com', 'https://other.example/']);
+
+  // 2. Local validation rejects mismatched or short passwords without calling cloud
+  const invalidRecovery = await store.setPassword({
+    password: 'short',
+    confirmation: 'short',
+  });
+  assert.equal(invalidRecovery.ok, false);
+  assert.equal(invalidRecovery.code, 'INVALID_PASSWORD');
+  assert.equal(calls.length, 2);
+
+  const invalidChange = await store.setPassword({
+    currentPassword: '',
+    password: 'newpassword1',
+    confirmation: 'newpassword1',
+  });
+  assert.equal(invalidChange.ok, false);
+  assert.equal(invalidChange.code, 'INVALID_PASSWORD');
+  assert.equal(calls.length, 2);
+
+  // 3. Recovery update (currentPassword === undefined) calls updatePassword
+  const recoveryOk = await store.setPassword({
+    password: 'newpassword1',
+    confirmation: 'newpassword1',
+  });
+  assert.equal(recoveryOk.ok, true);
+  assert.deepEqual(calls[2], ['update', 'newpassword1']);
+
+  // 4. CURRENT_PASSWORD_INVALID surfaces invalidField: 'current' without dropping session
+  const badCurrent = await store.setPassword({
+    currentPassword: 'wrong-current',
+    password: 'newpassword2',
+    confirmation: 'newpassword2',
+  });
+  assert.equal(badCurrent.ok, false);
+  assert.equal(badCurrent.invalidField, 'current');
+  assert.equal(badCurrent.authRequired, false);
+  assert.equal(badCurrent.code, 'CURRENT_PASSWORD_INVALID');
+  assert.equal(store.view().mode, 'cloud');
+  assert.equal(store.view().cloud.signedIn, true);
+  assert.equal(store.view().cloud.errorCode, '');
+
+  // 5. AUTH_REQUIRED promotes into view().cloud.error / errorCode and sets authRequired: true
+  const expired = await store.setPassword({
+    currentPassword: 'expired-session',
+    password: 'newpassword3',
+    confirmation: 'newpassword3',
+  });
+  assert.equal(expired.ok, false);
+  assert.equal(expired.authRequired, true);
+  assert.equal(expired.code, 'AUTH_REQUIRED');
+  assert.equal(store.view().mode, 'cloud');
+  assert.equal(store.view().cloud.errorCode, 'AUTH_REQUIRED');
+  assert.ok(store.view().cloud.error.length > 0);
+});
+
+test('createProfileStore start() and dispose() wire events for AUTH_STORAGE_KEY, GUEST_STORAGE_KEY, and gated focus refresh', async () => {
+  function createMemoryEvents() {
+    const listeners = new Map();
+    return {
+      listeners,
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type).add(fn);
+      },
+      removeEventListener(type, fn) {
+        listeners.get(type)?.delete(fn);
+      },
+      async dispatch(type, event = {}) {
+        const set = listeners.get(type);
+        if (!set) return;
+        for (const fn of [...set]) await fn(event);
+      },
+    };
+  }
+
+  const events = createMemoryEvents();
+  const storage = createMemoryStorage({
+    [GUEST_STORAGE_KEY]: JSON.stringify({
+      version: 1,
+      activeProfileId: 'g1',
+      profiles: [{ id: 'g1', name: 'Guest 1', unlockedLevel: 1, progress: {} }],
+    }),
+  });
+  let serverRecord = {
+    profile: { id: 'u1', name: 'Cloud U1', unlockedLevel: 2, progress: {} },
+    revision: 1,
+  };
+  let loadCalls = 0;
+  const cloud = createMemoryCloud({
+    configured: true,
+    session: null,
+    loadProfile: async () => {
+      loadCalls += 1;
+      return JSON.parse(JSON.stringify(serverRecord));
+    },
+  });
+
+  let allowRefresh = false;
+  const ownerChanges = [];
+  const store = createProfileStore({
+    storage,
+    cloud,
+    events,
+    canBackgroundRefresh: () => allowRefresh,
+    hooks: { onOwnerChange: (ev) => ownerChanges.push(ev) },
+  });
+
+  await store.start();
+  assert.equal(events.listeners.get('storage')?.size, 1);
+  assert.equal(events.listeners.get('focus')?.size, 1);
+
+  // 1. GUEST_STORAGE_KEY change while signed out reloads guest storage and emits 'external-guest'
+  storage.setRaw(GUEST_STORAGE_KEY, JSON.stringify({
+    version: 1,
+    activeProfileId: 'g1',
+    profiles: [{ id: 'g1', name: 'Updated Guest', unlockedLevel: 3, progress: {} }],
+  }));
+  await events.dispatch('storage', { key: GUEST_STORAGE_KEY });
+  assert.equal(store.view().profile.name, 'Updated Guest');
+  assert.equal(ownerChanges.at(-1)?.reason, 'external-guest');
+  assert.equal(ownerChanges.at(-1)?.mode, 'guest');
+
+  // 2. AUTH_STORAGE_KEY change from guest -> signed-in u1 connects u1 and emits 'external-auth'
+  cloud.setSession({ user: { id: 'u1', email: 'u1@example.com' } });
+  await events.dispatch('storage', { key: AUTH_STORAGE_KEY });
+  assert.equal(store.view().mode, 'cloud');
+  assert.equal(store.view().ownerId, 'u1');
+  assert.equal(store.view().profile.name, 'Cloud U1');
+  assert.equal(ownerChanges.at(-1)?.reason, 'external-auth');
+  assert.equal(ownerChanges.at(-1)?.mode, 'cloud');
+  assert.equal(ownerChanges.at(-1)?.ownerId, 'u1');
+
+  // 3. focus refresh is gated by canBackgroundRefresh()
+  const loadsBeforeFocus = loadCalls;
+  serverRecord = {
+    profile: { id: 'u1', name: 'Cloud U1', unlockedLevel: 5, progress: {} },
+    revision: 2,
+  };
+  allowRefresh = false;
+  await events.dispatch('focus');
+  assert.equal(loadCalls, loadsBeforeFocus);
+  assert.equal(store.view().profile.unlockedLevel, 2);
+
+  allowRefresh = true;
+  await events.dispatch('focus');
+  assert.equal(loadCalls, loadsBeforeFocus + 1);
+  assert.equal(store.view().profile.unlockedLevel, 5);
+
+  // 4. AUTH_STORAGE_KEY change from u1 -> signed-out resets to guest and emits 'external-auth'
+  cloud.setSession(null);
+  await events.dispatch('storage', { key: AUTH_STORAGE_KEY });
+  assert.equal(store.view().mode, 'guest');
+  assert.equal(ownerChanges.at(-1)?.reason, 'external-auth');
+  assert.equal(ownerChanges.at(-1)?.mode, 'guest');
+
+  // 5. dispose() removes listeners so subsequent events are ignored
+  store.dispose();
+  assert.equal(events.listeners.get('storage')?.size, 0);
+  assert.equal(events.listeners.get('focus')?.size, 0);
 });
 
