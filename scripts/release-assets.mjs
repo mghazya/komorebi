@@ -10,6 +10,19 @@ const VALID_TAG_RE = /^[A-Za-z0-9._-]+$/;
 const EXCLUDED_ROOT_FILES = new Set(['server.mjs', 'sw.js']);
 const EXCLUDED_DIRS = new Set(['tests', 'scripts', 'node_modules', '.git']);
 const BROWSER_EXT_RE = /\.(?:mjs|js)$/i;
+const SHA256_TOKEN_RE = /^'sha256-[^']+'$/i;
+const IMPORTMAP_SCRIPT_RE = /<script\b[^>]*\btype=["']importmap["'][^>]*>([\s\S]*?)<\/script>/gi;
+const MODULE_SCRIPT_RE = /<script\b[^>]*\btype=["']module["']/i;
+
+/**
+ * Return true if a root-relative POSIX path belongs to an excluded file or directory.
+ * @param {string} relPosix
+ * @returns {boolean}
+ */
+function isExcludedBrowserPath(relPosix) {
+  const topDir = relPosix.split('/')[0];
+  return EXCLUDED_ROOT_FILES.has(relPosix) || EXCLUDED_DIRS.has(topDir);
+}
 
 /**
  * Strip JS comments so commented-out imports are not walked.
@@ -25,17 +38,18 @@ function stripComments(source) {
 }
 
 /**
- * Extract static relative import/export-from specifiers from a JS/MJS module.
+ * Extract relative import/export-from/dynamic-import specifiers from a JS/MJS module.
  * @param {string} source
  * @returns {string[]}
  */
-function extractStaticRelativeSpecifiers(source) {
+function extractRelativeSpecifiers(source) {
   const cleaned = stripComments(source);
   const specifiers = [];
-  const fromRe = /\b(?:import|export)\b[\s\S]*?\bfrom\s*['"](\.[^'"]+)['"]/g;
+  const fromRe = /(?:^|[;\n])\s*(?:import|export)\b[\s\S]*?\bfrom\s*['"](\.[^'"]+)['"]/g;
   const sideEffectRe = /(?:^|[;\n])\s*import\s*['"](\.[^'"]+)['"]/g;
+  const dynamicRe = /\bimport\s*\(\s*['"](\.[^'"]+)['"]\s*\)/g;
 
-  for (const re of [fromRe, sideEffectRe]) {
+  for (const re of [fromRe, sideEffectRe, dynamicRe]) {
     let m;
     while ((m = re.exec(cleaned)) !== null) {
       specifiers.push(m[1]);
@@ -45,9 +59,9 @@ function extractStaticRelativeSpecifiers(source) {
 }
 
 /**
- * Discover all local browser JS modules reachable from app.mjs via static relative imports.
+ * Discover all local browser JS modules reachable from app.mjs via relative imports.
  * @param {string} rootDir
- * @returns {{ modules: string[], importsByModule: Map<string, string[]> }}
+ * @returns {{ modules: string[], importsByModule: Map<string, { specifiers: string[], sourceWithoutComments: string }> }}
  */
 function discoverBrowserModuleGraph(rootDir) {
   const entryKey = './app.mjs';
@@ -60,8 +74,7 @@ function discoverBrowserModuleGraph(rootDir) {
     if (visited.has(moduleKey)) continue;
 
     const relFromRoot = moduleKey.slice(2); // strip "./"
-    const topDir = relFromRoot.split('/')[0];
-    if (EXCLUDED_ROOT_FILES.has(relFromRoot) || EXCLUDED_DIRS.has(topDir)) {
+    if (isExcludedBrowserPath(relFromRoot)) {
       continue;
     }
 
@@ -72,8 +85,11 @@ function discoverBrowserModuleGraph(rootDir) {
 
     visited.add(moduleKey);
     const source = fs.readFileSync(absPath, 'utf8');
-    const rawSpecifiers = extractStaticRelativeSpecifiers(source);
-    importsByModule.set(moduleKey, rawSpecifiers);
+    const rawSpecifiers = extractRelativeSpecifiers(source);
+    importsByModule.set(moduleKey, {
+      specifiers: rawSpecifiers,
+      sourceWithoutComments: stripComments(source),
+    });
 
     const moduleDir = path.dirname(absPath);
     for (const rawSpec of rawSpecifiers) {
@@ -82,10 +98,7 @@ function discoverBrowserModuleGraph(rootDir) {
 
       const resolvedAbs = path.resolve(moduleDir, cleanSpec);
       const relPosix = path.relative(rootDir, resolvedAbs).split(path.sep).join('/');
-      if (relPosix.startsWith('..')) continue;
-
-      const top = relPosix.split('/')[0];
-      if (EXCLUDED_ROOT_FILES.has(relPosix) || EXCLUDED_DIRS.has(top)) continue;
+      if (relPosix.startsWith('..') || isExcludedBrowserPath(relPosix)) continue;
 
       const targetKey = `./${relPosix}`;
       if (!visited.has(targetKey)) {
@@ -142,10 +155,6 @@ export function readReleaseTag({ rootDir = ROOT, html } = {}) {
 }
 
 /**
- * Stamp a unified release tag onto the entry HTML.
- * @param {{ rootDir?: string, tag: string }} options
- */
-/**
  * Compute the CSP `'sha256-...'` token for the exact UTF-8 inner text of an inline script.
  * @param {string} innerText
  * @returns {string}
@@ -155,20 +164,36 @@ function computeSha256Token(innerText) {
   return `'sha256-${digest}'`;
 }
 
-const CSP_META_RE = /(<meta\b[^>]*http-equiv=["']Content-Security-Policy["'][^>]*\bcontent=)(?:"([^"]*)"|'([^']*)')([^>]*>)/i;
+/**
+ * Find the Content-Security-Policy <meta> tag regardless of attribute order.
+ * @param {string} html
+ * @returns {{ tag: string, index: number, content: string, contentMatch: RegExpMatchArray }}
+ */
+function findCspMetaTag(html) {
+  const metaRe = /<meta\b[^>]*>/gi;
+  let m;
+  while ((m = metaRe.exec(html)) !== null) {
+    const tag = m[0];
+    if (/\bhttp-equiv=["']Content-Security-Policy["']/i.test(tag)) {
+      const contentMatch = tag.match(/(\bcontent=)(?:"([^"]*)"|'([^']*)')/i);
+      if (!contentMatch) {
+        throw new Error('Content-Security-Policy meta tag is missing a content attribute');
+      }
+      const content = contentMatch[2] !== undefined ? contentMatch[2] : contentMatch[3];
+      return { tag, index: m.index, content, contentMatch };
+    }
+  }
+  throw new Error('Could not find Content-Security-Policy meta tag in index.html');
+}
 
 /**
  * Parse directives from the Content-Security-Policy meta tag.
  * @param {string} html
- * @returns {{ directives: string[], scriptIdx: number, tokens: string[] }}
+ * @returns {{ meta: ReturnType<typeof findCspMetaTag>, directives: string[], scriptIdx: number, tokens: string[] }}
  */
 function parseCspScriptSrc(html) {
-  const match = html.match(CSP_META_RE);
-  if (!match) {
-    throw new Error('Could not find Content-Security-Policy meta tag in index.html');
-  }
-  const content = match[2] !== undefined ? match[2] : match[3];
-  const directives = content
+  const meta = findCspMetaTag(html);
+  const directives = meta.content
     .split(';')
     .map((d) => d.trim())
     .filter(Boolean);
@@ -177,7 +202,7 @@ function parseCspScriptSrc(html) {
     throw new Error('Content-Security-Policy meta tag is missing a script-src directive');
   }
   const tokens = directives[scriptIdx].split(/\s+/).slice(1).filter(Boolean);
-  return { directives, scriptIdx, tokens };
+  return { meta, directives, scriptIdx, tokens };
 }
 
 /**
@@ -187,9 +212,9 @@ function parseCspScriptSrc(html) {
  * @returns {string}
  */
 function updateCspScriptSrc(html, hashToken) {
-  const { directives, scriptIdx, tokens } = parseCspScriptSrc(html);
+  const { meta, directives, scriptIdx, tokens } = parseCspScriptSrc(html);
   const cleaned = tokens.filter(
-    (t) => t !== "'unsafe-inline'" && !/^'sha256-[^']+'$/i.test(t),
+    (t) => t !== "'unsafe-inline'" && !SHA256_TOKEN_RE.test(t),
   );
   if (!cleaned.includes("'self'")) {
     cleaned.unshift("'self'");
@@ -197,10 +222,12 @@ function updateCspScriptSrc(html, hashToken) {
   cleaned.push(hashToken);
   directives[scriptIdx] = `script-src ${cleaned.join(' ')}`;
 
-  return html.replace(CSP_META_RE, (_, prefix, dqContent, _sqContent, suffix) => {
-    const quote = dqContent !== undefined ? '"' : "'";
-    return `${prefix}${quote}${directives.join('; ')};${quote}${suffix}`;
-  });
+  const quote = meta.contentMatch[2] !== undefined ? '"' : "'";
+  const updatedTag = meta.tag.replace(
+    meta.contentMatch[0],
+    `${meta.contentMatch[1]}${quote}${directives.join('; ')};${quote}`,
+  );
+  return html.slice(0, meta.index) + updatedTag + html.slice(meta.index + meta.tag.length);
 }
 
 /**
@@ -247,7 +274,7 @@ export function stampReleaseAssets({ rootDir = ROOT, tag }) {
     throw new Error('Could not find </head> in index.html');
   }
   const headSection = html.slice(0, headCloseIdx);
-  const moduleInHeadMatch = headSection.match(/^[ \t]*<script\b[^>]*\btype=["']module["']/im);
+  const moduleInHeadMatch = headSection.match(new RegExp(`^[ \\t]*${MODULE_SCRIPT_RE.source}`, 'im'));
   if (moduleInHeadMatch && moduleInHeadMatch.index !== undefined) {
     html =
       html.slice(0, moduleInHeadMatch.index) +
@@ -266,7 +293,7 @@ export function stampReleaseAssets({ rootDir = ROOT, tag }) {
   fs.writeFileSync(tmpPath, html, 'utf8');
   fs.renameSync(tmpPath, indexPath);
 
-  return { ok: true, tag, rootDir, modules, hash: hashToken };
+  return verifyReleaseAssets({ rootDir });
 }
 
 /**
@@ -279,11 +306,12 @@ export function verifyReleaseAssets({ rootDir = ROOT } = {}) {
   const errors = [];
   const { modules, importsByModule } = discoverBrowserModuleGraph(rootDir);
 
-  for (const [mod, specifiers] of importsByModule.entries()) {
-    for (const spec of specifiers) {
-      if (/\?v=/i.test(spec)) {
-        errors.push(`Browser module ${mod} contains leftover ?v= query string in import "${spec}"`);
-      }
+  for (const [mod, { specifiers, sourceWithoutComments }] of importsByModule.entries()) {
+    const leakySpec = specifiers.find((spec) => /\?v=/i.test(spec));
+    if (leakySpec) {
+      errors.push(`Browser module ${mod} contains leftover ?v= query string in import "${leakySpec}"`);
+    } else if (/['"][^'"\n]*\?v=/i.test(sourceWithoutComments)) {
+      errors.push(`Browser module ${mod} contains leftover ?v= query string`);
     }
   }
 
@@ -297,7 +325,7 @@ export function verifyReleaseAssets({ rootDir = ROOT } = {}) {
     errors.push(err.message);
   }
 
-  const importMapMatches = [...html.matchAll(/<script\b[^>]*\btype=["']importmap["'][^>]*>([\s\S]*?)<\/script>/gi)];
+  const importMapMatches = [...html.matchAll(IMPORTMAP_SCRIPT_RE)];
   let expectedHash = null;
 
   if (importMapMatches.length !== 1) {
@@ -305,7 +333,7 @@ export function verifyReleaseAssets({ rootDir = ROOT } = {}) {
   } else {
     const mapMatch = importMapMatches[0];
     const headCloseIdx = html.search(/<\/head>/i);
-    const appScriptIdx = html.search(/<script\b[^>]*\btype=["']module["']/i);
+    const appScriptIdx = html.search(MODULE_SCRIPT_RE);
     if (headCloseIdx === -1 || mapMatch.index > headCloseIdx) {
       errors.push('<script type="importmap"> must be placed inside <head>');
     }
@@ -353,7 +381,7 @@ export function verifyReleaseAssets({ rootDir = ROOT } = {}) {
     if (tokens.includes("'unsafe-inline'")) {
       errors.push("Content-Security-Policy script-src must never include 'unsafe-inline'");
     }
-    const shaTokens = tokens.filter((t) => /^'sha256-[^']+'$/i.test(t));
+    const shaTokens = tokens.filter((t) => SHA256_TOKEN_RE.test(t));
     if (shaTokens.length !== 1) {
       errors.push(`Content-Security-Policy script-src must contain exactly one 'sha256-...' hash, found ${shaTokens.length}`);
     } else if (expectedHash && shaTokens[0] !== expectedHash) {
@@ -393,9 +421,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const { command, rootDir, tag } = parseCliArgs(process.argv.slice(2));
   try {
     if (command === 'stamp') {
-      const stamped = stampReleaseAssets({ rootDir, tag });
-      const verified = verifyReleaseAssets({ rootDir });
-      console.log(JSON.stringify({ ...stamped, verified: verified.ok }, null, 2));
+      const verified = stampReleaseAssets({ rootDir, tag });
+      console.log(JSON.stringify(verified, null, 2));
     } else if (command === 'verify') {
       const result = verifyReleaseAssets({ rootDir });
       console.log(JSON.stringify(result, null, 2));

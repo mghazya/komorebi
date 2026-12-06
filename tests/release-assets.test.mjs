@@ -154,6 +154,16 @@ test('stampReleaseAssets stamps style.css, app.mjs, sorted importmap in head, an
   }
 });
 
+function withStampedWorkspace(files, tag, fn) {
+  const tmpDir = createTempWorkspace(files);
+  try {
+    stampReleaseAssets({ rootDir: tmpDir, tag });
+    return fn(tmpDir);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
 test('verifyReleaseAssets passes on a freshly stamped workspace and rejects structural violations', () => {
   const baseFiles = {
     'index.html': BASE_HTML,
@@ -164,82 +174,75 @@ test('verifyReleaseAssets passes on a freshly stamped workspace and rejects stru
   };
 
   // 1. Freshly stamped workspace passes
-  const validDir = createTempWorkspace(baseFiles);
-  try {
-    stampReleaseAssets({ rootDir: validDir, tag: '20261206-v1' });
-    const report = verifyReleaseAssets({ rootDir: validDir });
+  withStampedWorkspace(baseFiles, '20261206-v1', (dir) => {
+    const report = verifyReleaseAssets({ rootDir: dir });
     assert.equal(report.ok, true);
     assert.equal(report.tag, '20261206-v1');
     assert.deepEqual(report.modules, ['./app.mjs', './config.js', './engine.mjs']);
     assert.deepEqual(report.errors, []);
-  } finally {
-    fs.rmSync(validDir, { recursive: true, force: true });
-  }
+  });
 
-  // 2. Leftover ?v= in any browser module fails
-  const leakyDir = createTempWorkspace(baseFiles);
-  try {
-    stampReleaseAssets({ rootDir: leakyDir, tag: '20261206-v1' });
+  // 2. Leftover ?v= in any browser module fails (both static and dynamic/string)
+  withStampedWorkspace(baseFiles, '20261206-v1', (dir) => {
     fs.writeFileSync(
-      path.join(leakyDir, 'app.mjs'),
+      path.join(dir, 'app.mjs'),
       `import { x } from './engine.mjs?v=20261206-v1';\nimport { CFG } from './config.js';\nconsole.log(x, CFG);\n`,
       'utf8',
     );
-    assert.throws(() => verifyReleaseAssets({ rootDir: leakyDir }), /\?v=/);
-  } finally {
-    fs.rmSync(leakyDir, { recursive: true, force: true });
-  }
+    assert.throws(() => verifyReleaseAssets({ rootDir: dir }), /\?v=/);
+  });
 
   // 3. Unmapped imported browser module fails
-  const unmappedDir = createTempWorkspace(baseFiles);
-  try {
-    stampReleaseAssets({ rootDir: unmappedDir, tag: '20261206-v1' });
-    fs.writeFileSync(path.join(unmappedDir, 'extra.mjs'), 'export const extra = 1;\n', 'utf8');
+  withStampedWorkspace(baseFiles, '20261206-v1', (dir) => {
+    fs.writeFileSync(path.join(dir, 'extra.mjs'), 'export const extra = 1;\n', 'utf8');
     fs.writeFileSync(
-      path.join(unmappedDir, 'engine.mjs'),
+      path.join(dir, 'engine.mjs'),
       `import { extra } from './extra.mjs';\nexport const x = extra;\n`,
       'utf8',
     );
-    assert.throws(() => verifyReleaseAssets({ rootDir: unmappedDir }), /extra\.mjs/);
-  } finally {
-    fs.rmSync(unmappedDir, { recursive: true, force: true });
-  }
+    assert.throws(() => verifyReleaseAssets({ rootDir: dir }), /extra\.mjs/);
+  });
 
   // 4. Mismatched tag between style.css, app.mjs, and importmap fails
-  const mismatchDir = createTempWorkspace(baseFiles);
-  try {
-    stampReleaseAssets({ rootDir: mismatchDir, tag: '20261206-v1' });
-    const htmlPath = path.join(mismatchDir, 'index.html');
+  withStampedWorkspace(baseFiles, '20261206-v1', (dir) => {
+    const htmlPath = path.join(dir, 'index.html');
     const html = fs.readFileSync(htmlPath, 'utf8').replace('./style.css?v=20261206-v1', './style.css?v=20261109-old');
     fs.writeFileSync(htmlPath, html, 'utf8');
-    assert.throws(() => verifyReleaseAssets({ rootDir: mismatchDir }), /mismatch/i);
-  } finally {
-    fs.rmSync(mismatchDir, { recursive: true, force: true });
-  }
+    assert.throws(() => verifyReleaseAssets({ rootDir: dir }), /mismatch/i);
+  });
+
+  withStampedWorkspace(baseFiles, '20261206-v1', (dir) => {
+    const htmlPath = path.join(dir, 'index.html');
+    const html = fs.readFileSync(htmlPath, 'utf8').replace('"./engine.mjs?v=20261206-v1"', '"./engine.mjs?v=20261109-old"');
+    fs.writeFileSync(htmlPath, html, 'utf8');
+    assert.throws(() => verifyReleaseAssets({ rootDir: dir }), /expected "\.\/engine\.mjs\?v=20261206-v1"/);
+  });
 
   // 5. Tampered importmap or stale CSP hash fails
-  const tamperedDir = createTempWorkspace(baseFiles);
-  try {
-    stampReleaseAssets({ rootDir: tamperedDir, tag: '20261206-v1' });
-    const htmlPath = path.join(tamperedDir, 'index.html');
+  withStampedWorkspace(baseFiles, '20261206-v1', (dir) => {
+    const htmlPath = path.join(dir, 'index.html');
     const html = fs.readFileSync(htmlPath, 'utf8').replace('"./engine.mjs?v=20261206-v1"', '"./engine.mjs?v=20261206-v1" ');
     fs.writeFileSync(htmlPath, html, 'utf8');
-    assert.throws(() => verifyReleaseAssets({ rootDir: tamperedDir }), /sha256|hash/i);
-  } finally {
-    fs.rmSync(tamperedDir, { recursive: true, force: true });
-  }
+    assert.throws(() => verifyReleaseAssets({ rootDir: dir }), /sha256|hash/i);
+  });
 
   // 6. unsafe-inline in script-src fails
-  const unsafeDir = createTempWorkspace(baseFiles);
-  try {
-    stampReleaseAssets({ rootDir: unsafeDir, tag: '20261206-v1' });
-    const htmlPath = path.join(unsafeDir, 'index.html');
+  withStampedWorkspace(baseFiles, '20261206-v1', (dir) => {
+    const htmlPath = path.join(dir, 'index.html');
     const html = fs.readFileSync(htmlPath, 'utf8').replace("script-src 'self'", "script-src 'self' 'unsafe-inline'");
     fs.writeFileSync(htmlPath, html, 'utf8');
-    assert.throws(() => verifyReleaseAssets({ rootDir: unsafeDir }), /unsafe-inline/i);
-  } finally {
-    fs.rmSync(unsafeDir, { recursive: true, force: true });
-  }
+    assert.throws(() => verifyReleaseAssets({ rootDir: dir }), /unsafe-inline/i);
+  });
+
+  // 7. CSP meta tag with content attribute before http-equiv works
+  const reorderedCspHtml = BASE_HTML.replace(
+    '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\'; style-src \'self\' \'unsafe-inline\';">',
+    '<meta content="default-src \'self\'; script-src \'self\'; style-src \'self\' \'unsafe-inline\';" http-equiv="Content-Security-Policy">',
+  );
+  withStampedWorkspace({ ...baseFiles, 'index.html': reorderedCspHtml }, '20261206-v1', (dir) => {
+    const report = verifyReleaseAssets({ rootDir: dir });
+    assert.equal(report.ok, true);
+  });
 });
 
 test('CLI supports stamp and verify subcommands against --root', () => {
