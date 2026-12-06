@@ -337,8 +337,7 @@ export function createProfileStore(adapters = {}) {
   let epoch = 0;
   let busy = false;
   let busyMessage = null;
-  let pendingConnect = false;
-  let pendingOwnerChangeReason = null;
+  let pendingConnect = null;
   let listenersAttached = false;
 
   const isCloudConfigured = () => Boolean(typeof cloud?.isConfigured === 'function' ? cloud.isConfigured() : cloud?.isConfigured);
@@ -412,21 +411,20 @@ export function createProfileStore(adapters = {}) {
     busyMessage = null;
     emitChange();
     if (!pendingConnect) return;
-    pendingConnect = false;
-    const ownerReason = pendingOwnerChangeReason;
-    pendingOwnerChangeReason = null;
+    const { ownerReason } = pendingConnect;
+    pendingConnect = null;
     await connect();
     if (ownerReason) emitOwnerChange(ownerReason, null);
   }
 
   async function connect() {
     if (busy) {
-      pendingConnect = true;
+      if (!pendingConnect) pendingConnect = { ownerReason: null };
       return;
     }
     const auth = currentSession();
     if (!auth) {
-      pendingConnect = false;
+      pendingConnect = null;
       resetCloud(null, null);
       emitChange();
       return;
@@ -550,16 +548,14 @@ export function createProfileStore(adapters = {}) {
         resetCloud(userId, currentSession()?.user?.email || null);
         if (userId) {
           if (busy) {
-            pendingConnect = true;
-            pendingOwnerChangeReason = 'external-auth';
+            pendingConnect = { ownerReason: 'external-auth' };
             emitChange();
           } else {
             await connect();
             emitOwnerChange('external-auth', null);
           }
         } else {
-          pendingConnect = false;
-          pendingOwnerChangeReason = null;
+          pendingConnect = null;
           emitChange();
           emitOwnerChange('external-auth', null);
         }
@@ -852,7 +848,7 @@ export function createProfileStore(adapters = {}) {
 
   async function runAuthTask(
     busyLabel,
-    { blockedExtra = {}, errorDefaults = {}, fallbackError = 'Request failed.', defaultCode = 'AUTH_ERROR', mapError } = {},
+    { blockedExtra = {}, fallbackError = 'Request failed.', mapError } = {},
     task,
   ) {
     const blocked = busyGuard();
@@ -861,9 +857,9 @@ export function createProfileStore(adapters = {}) {
     try {
       return await task();
     } catch (error) {
-      setBusy(false);
-      if (mapError) return mapError(error);
-      return authErrorOutcome(error, fallbackError, defaultCode, errorDefaults);
+      return mapError ? mapError(error) : authErrorOutcome(error, fallbackError, 'AUTH_ERROR', blockedExtra);
+    } finally {
+      if (busy || pendingConnect) await settle();
     }
   }
 
@@ -872,13 +868,11 @@ export function createProfileStore(adapters = {}) {
       busyLabel,
       {
         blockedExtra: { requiresEmailConfirmation: false },
-        errorDefaults: { requiresEmailConfirmation: false },
         fallbackError: 'Sign-in failed.',
       },
       async () => {
         const result = await runAuth();
         if (result?.requiresEmailConfirmation) {
-          setBusy(false);
           return {
             ok: true,
             blocked: false,
@@ -888,8 +882,7 @@ export function createProfileStore(adapters = {}) {
             code: null,
           };
         }
-        busy = false;
-        busyMessage = null;
+        await settle();
         await connect();
         const notice = !cloudState.error ? 'You’re signed in. Your progress is connected.' : null;
         emitOwnerChange(reason, notice);
@@ -939,7 +932,6 @@ export function createProfileStore(adapters = {}) {
       resetCloud(null, null);
       const notice = 'Signed out. Your cloud progress is safe.' + (cleanupWarning ? ` ${cleanupWarning}` : '');
       emitOwnerChange('sign-out', notice);
-      setBusy(false);
       return { ok: true, blocked: false, notice, error: null, code: null };
     });
   }
@@ -947,7 +939,6 @@ export function createProfileStore(adapters = {}) {
   function requestPasswordReset(email, options = {}) {
     return runAuthTask('Sending password reset…', { fallbackError: 'Could not send reset link.' }, async () => {
       await cloud.requestPasswordReset(email, resolveRedirect(options));
-      setBusy(false);
       return {
         ok: true,
         blocked: false,
@@ -980,9 +971,6 @@ export function createProfileStore(adapters = {}) {
       'Updating password…',
       {
         blockedExtra: { invalidField: null, authRequired: false },
-        errorDefaults: { invalidField: null, authRequired: false },
-        fallbackError: 'Could not update password.',
-        defaultCode: 'ERROR',
         mapError: (error) => {
           const code = error?.code || 'ERROR';
           if (code === 'CURRENT_PASSWORD_INVALID') {
@@ -999,7 +987,6 @@ export function createProfileStore(adapters = {}) {
               cloudState.error = message;
               cloudState.errorCode = 'AUTH_REQUIRED';
             }
-            emitChange();
             return authErrorOutcome({ message, code }, message, code, { invalidField: null, authRequired: true });
           }
           return authErrorOutcome(error, 'Could not update password.', 'ERROR', { invalidField: null, authRequired: false });
@@ -1008,7 +995,6 @@ export function createProfileStore(adapters = {}) {
       async () => {
         if (isRecovery) await cloud.updatePassword(password);
         else await cloud.changePassword(currentPassword, password);
-        setBusy(false);
         return {
           ok: true,
           blocked: false,

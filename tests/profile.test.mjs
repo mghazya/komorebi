@@ -51,6 +51,25 @@ function createMemoryCloud({ configured = true, session = null, loadProfile, sav
   };
 }
 
+function createMemoryEvents() {
+  const listeners = new Map();
+  return {
+    listeners,
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      listeners.get(type)?.delete(fn);
+    },
+    async dispatch(type, event = {}) {
+      const set = listeners.get(type);
+      if (!set) return;
+      for (const fn of [...set]) await fn(event);
+    },
+  };
+}
+
 function makeCreateProfile() {
   let seq = 0;
   return (name) => ({
@@ -1450,25 +1469,6 @@ test('createProfileStore requestPasswordReset() and setPassword() validate local
 });
 
 test('createProfileStore start() and dispose() wire events for AUTH_STORAGE_KEY, GUEST_STORAGE_KEY, and gated focus refresh', async () => {
-  function createMemoryEvents() {
-    const listeners = new Map();
-    return {
-      listeners,
-      addEventListener(type, fn) {
-        if (!listeners.has(type)) listeners.set(type, new Set());
-        listeners.get(type).add(fn);
-      },
-      removeEventListener(type, fn) {
-        listeners.get(type)?.delete(fn);
-      },
-      async dispatch(type, event = {}) {
-        const set = listeners.get(type);
-        if (!set) return;
-        for (const fn of [...set]) await fn(event);
-      },
-    };
-  }
-
   const events = createMemoryEvents();
   const storage = createMemoryStorage({
     [GUEST_STORAGE_KEY]: JSON.stringify({
@@ -1556,24 +1556,6 @@ test('createProfileStore start() and dispose() wire events for AUTH_STORAGE_KEY,
 });
 
 test('createProfileStore defers external-auth onOwnerChange until pendingConnect settles when AUTH_STORAGE_KEY changes while busy', async () => {
-  function createMemoryEvents() {
-    const listeners = new Map();
-    return {
-      addEventListener(type, fn) {
-        if (!listeners.has(type)) listeners.set(type, new Set());
-        listeners.get(type).add(fn);
-      },
-      removeEventListener(type, fn) {
-        listeners.get(type)?.delete(fn);
-      },
-      async dispatch(type, event = {}) {
-        const set = listeners.get(type);
-        if (!set) return;
-        for (const fn of [...set]) await fn(event);
-      },
-    };
-  }
-
   let releaseSave;
   const saveInFlight = new Promise((resolve) => { releaseSave = resolve; });
   const events = createMemoryEvents();
