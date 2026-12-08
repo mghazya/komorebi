@@ -13,6 +13,7 @@ import {
   dueReviews,
   graduateLevelCandidates,
   hasPassed,
+  intervalFor,
   learnerLevel,
   markAsGuru,
   markAsGuruMany,
@@ -247,6 +248,13 @@ export function createStudySession(adapters = {}) {
 
     if (feedback && item) {
       feedback.summary = feedbackSummary(item, kind, feedback, session.queue);
+      const partRevealable =
+        (kind === 'meaning' && revealable.meaning) ||
+        (kind === 'reading' && revealable.reading);
+      feedback.explanationMnemonic =
+        canShowInfo && !feedback.correct && !feedback.retry && partRevealable
+          ? (kind === 'meaning' ? item.meaningMnemonic : item.readingMnemonic) || null
+          : null;
     }
 
     const selectedCount = session.selected.length;
@@ -317,6 +325,10 @@ export function createStudySession(adapters = {}) {
             answers: session.answers,
             correct: session.correct,
             accuracy,
+            firstReviewIntervalMs:
+              session.mode === 'lesson' && session.selected.length
+                ? Math.min(...session.selected.map((s) => intervalFor(1, s.level)))
+                : null,
             placementScore: session.placementScore || null,
             placementGranted: session.placementGranted ? [...session.placementGranted] : null,
             extraGraduated: session.extraGraduated || 0,

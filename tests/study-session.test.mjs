@@ -72,7 +72,7 @@ function makeHarness(overrides = {}) {
       currentProfile = next;
       return true;
     }),
-    getLevelOptions: () => ({ levels: [1, 2], loadedLevels: [1, 2] }),
+    getLevelOptions: overrides.getLevelOptions || (() => ({ levels: [1, 2], loadedLevels: [1, 2] })),
     reviewStore,
     onChange: (v) => changes.push(v),
     now: () => nowValue,
@@ -1449,6 +1449,80 @@ test('Study Session view().subjectInfo gates meaning, reading, and sentences by 
   assert.equal(doneOut.view.subjectInfo, null);
 });
 
+test('Study Session meaning-first Vocabulary reveals sentences immediately while keeping before-answer and Retry hidden across modes', async () => {
+  const ataruVocab = {
+    id: 'vocabulary:当たる',
+    type: 'vocabulary',
+    level: 1,
+    character: '当たる',
+    meaning: 'To Be Right',
+    meanings: ['To Be Right', 'To Be On Target', 'To Touch', 'To Hit'],
+    readings: ['あたる'],
+    otherReadings: [],
+    meaningMnemonic: 'When things go right, they are on target.',
+    readingMnemonic: 'Shout "Ah" (あ) when your guess is right.',
+    components: [{ id: 'kanji:当', name: 'Correct', character: '当' }],
+    dependencies: ['kanji:当'],
+    sentences: [
+      { japanese: '光が当たる', english: 'the light hits, the light shines' },
+      { japanese: 'やっぱりそうでしょ？当たってた！', english: 'See? I was right!' },
+    ],
+    sourceUrl: 'https://www.wanikani.com/vocabulary/%E5%BD%93%E3%81%9F%E3%82%8B',
+  };
+
+  for (const mode of ['practice', 'review', 'placement', 'lesson']) {
+    const profile = newProfile('Learner', `prof-${mode}`);
+    profile.level = 1;
+    profile.progress['kanji:当'] = { stage: 5, availableAt: 1_700_100_000_000 };
+    if (mode === 'review') {
+      profile.progress[ataruVocab.id] = makeDueProgress(1, 1000, 1_700_000_000_000);
+    }
+    const h = makeHarness({
+      profile,
+      items: [ataruVocab],
+      random: () => 0.99,
+    });
+
+    const started = h.controller.start({
+      mode,
+      ...(mode === 'practice' ? { items: [ataruVocab] } : {}),
+    });
+    assert.equal(started.ok, true, `${mode}: ${started.notice}`);
+
+    const quizStart = mode === 'lesson' ? h.controller.stepLesson('next') : started;
+    assert.equal(quizStart.view.phase, 'quiz');
+    assert.equal(quizStart.view.kind, 'meaning', `${mode} should ask meaning first with random=0.99`);
+    assert.equal(quizStart.view.subjectInfo, null);
+
+    // Retry on meaning (typing kana instead of English) keeps subjectInfo null
+    const retryOut = await h.controller.submitAnswer({ answer: 'あたる' });
+    assert.equal(retryOut.retry, true);
+    assert.equal(retryOut.view.subjectInfo, null);
+
+    // Answering meaning reveals meaningSection and sentences even though reading is still queued
+    const meaningOk = await h.controller.submitAnswer({ answer: 'To Hit' });
+    assert.deepEqual(meaningOk.view.revealable, { meaning: true, reading: false });
+    assert.ok(meaningOk.view.subjectInfo);
+    assert.deepEqual(meaningOk.view.subjectInfo.meaningSection, {
+      meanings: ['To Be Right', 'To Be On Target', 'To Touch', 'To Hit'],
+      mnemonic: 'When things go right, they are on target.',
+    });
+    assert.equal(meaningOk.view.subjectInfo.readingSection, null);
+    assert.deepEqual(meaningOk.view.subjectInfo.sentences, ataruVocab.sentences);
+
+    // Continuing to reading resets subjectInfo to null
+    const nextPrompt = await h.controller.continueAnswer();
+    assert.equal(nextPrompt.view.kind, 'reading');
+    assert.equal(nextPrompt.view.subjectInfo, null);
+
+    // Answering reading reveals readingSection as well as sentences
+    const readingOk = await h.controller.submitAnswer({ answer: 'あたる' });
+    assert.deepEqual(readingOk.view.revealable, { meaning: true, reading: true });
+    assert.ok(readingOk.view.subjectInfo.readingSection);
+    assert.deepEqual(readingOk.view.subjectInfo.sentences, ataruVocab.sentences);
+  }
+});
+
 test('Study Session normalizes structured { ok, blocked, notice } saveProfile outcomes', async () => {
   let saveResult = { ok: true };
   const h = makeHarness({
@@ -1531,6 +1605,138 @@ test('Study Session normalizes structured { ok, blocked, notice } saveProfile ou
     assert.equal(failDefault.notice, 'Your progress could not be saved. Please try again.');
     assert.equal(failDefault.view.phase, 'quiz');
   }
+});
+
+test('Study Session view().feedback.explanationMnemonic gates on canShowInfo, incorrectness, retry, and revealable across orderings', async () => {
+  const kanjiSubject = {
+    ...SAMPLE_ITEMS[1],
+    otherReadings: ['ひと'],
+  };
+  // Practice mode with kanji: check both reading->meaning and meaning->reading orderings
+  for (const firstKind of ['reading', 'meaning']) {
+    let h;
+    // Try up to a few starts if questionsForItem shuffles, or find a run starting with firstKind
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      h = makeHarness({ items: [kanjiSubject] });
+      const started = h.controller.start({ mode: 'practice', items: [kanjiSubject] });
+      if (started.view.kind === firstKind) break;
+    }
+    const initial = h.controller.view();
+    assert.equal(initial.feedback, null);
+
+    if (initial.kind === 'reading') {
+      // Retry on reading (otherReadings) -> explanationMnemonic must stay null
+      const retryOut = await h.controller.submitAnswer({ answer: 'ひと' });
+      assert.equal(retryOut.retry, true);
+      assert.equal(retryOut.view.canShowInfo, false);
+      assert.equal(retryOut.view.feedback.explanationMnemonic, null);
+
+      // Wrong reading -> explanationMnemonic equals readingMnemonic
+      const wrongReading = await h.controller.submitAnswer({ answer: 'やま' });
+      assert.equal(wrongReading.view.canShowInfo, true);
+      assert.equal(wrongReading.view.feedback.correct, false);
+      assert.equal(wrongReading.view.revealable.reading, true);
+      assert.equal(wrongReading.view.feedback.explanationMnemonic, kanjiSubject.readingMnemonic);
+
+      // Continue, then answer reading correctly -> explanationMnemonic is null
+      await h.controller.continueAnswer();
+      // Re-queue puts reading at the end or next; advance until meaning is asked
+      while (h.controller.view().kind === 'reading') {
+        const okReading = await h.controller.submitAnswer({ answer: 'いち' });
+        assert.equal(okReading.view.feedback.correct, true);
+        assert.equal(okReading.view.feedback.explanationMnemonic, null);
+        await h.controller.continueAnswer();
+      }
+      // Now on meaning: wrong answer -> meaningMnemonic
+      const wrongMeaning = await h.controller.submitAnswer({ answer: 'wrong' });
+      assert.equal(wrongMeaning.view.kind, 'meaning');
+      assert.equal(wrongMeaning.view.revealable.meaning, true);
+      assert.equal(wrongMeaning.view.feedback.explanationMnemonic, kanjiSubject.meaningMnemonic);
+    } else {
+      // Retry on meaning (kana) -> explanationMnemonic must stay null
+      const retryOut = await h.controller.submitAnswer({ answer: 'いち' });
+      assert.equal(retryOut.retry, true);
+      assert.equal(retryOut.view.canShowInfo, false);
+      assert.equal(retryOut.view.feedback.explanationMnemonic, null);
+
+      // Wrong meaning -> explanationMnemonic equals meaningMnemonic
+      const wrongMeaning = await h.controller.submitAnswer({ answer: 'wrong' });
+      assert.equal(wrongMeaning.view.canShowInfo, true);
+      assert.equal(wrongMeaning.view.feedback.correct, false);
+      assert.equal(wrongMeaning.view.revealable.meaning, true);
+      assert.equal(wrongMeaning.view.feedback.explanationMnemonic, kanjiSubject.meaningMnemonic);
+
+      // Continue, answer meaning correctly -> explanationMnemonic is null
+      await h.controller.continueAnswer();
+      while (h.controller.view().kind === 'meaning') {
+        const okMeaning = await h.controller.submitAnswer({ answer: 'One' });
+        assert.equal(okMeaning.view.feedback.correct, true);
+        assert.equal(okMeaning.view.feedback.explanationMnemonic, null);
+        await h.controller.continueAnswer();
+      }
+      // Now on reading: wrong answer -> readingMnemonic
+      const wrongReading = await h.controller.submitAnswer({ answer: 'やま' });
+      assert.equal(wrongReading.view.kind, 'reading');
+      assert.equal(wrongReading.view.revealable.reading, true);
+      assert.equal(wrongReading.view.feedback.explanationMnemonic, kanjiSubject.readingMnemonic);
+    }
+  }
+});
+
+test('Study Session Lesson completion projects firstReviewIntervalMs as shortest initial wait across batch subjects', async () => {
+  const HOUR = 60 * 60 * 1000;
+  const level3Radical = {
+    ...SAMPLE_ITEMS[0],
+    id: 'radical:lvl3',
+    level: 3,
+    character: '口',
+    meaning: 'Mouth',
+    meanings: ['Mouth'],
+  };
+  const level1Radical = {
+    ...SAMPLE_ITEMS[0],
+    id: 'radical:lvl1',
+    level: 1,
+  };
+
+  // Level 3 only -> standard 4h initial wait
+  const h3 = makeHarness({
+    items: [level3Radical],
+    profile: { ...newProfile('Learner', 'prof-1'), level: 3 },
+    getLevelOptions: () => ({ levels: [1, 2, 3], loadedLevels: [1, 2, 3] }),
+  });
+  assert.equal(h3.controller.start({ mode: 'lesson' }).ok, true);
+  h3.controller.stepLesson('next');
+  await h3.controller.submitAnswer({ answer: 'Mouth' });
+  const done3 = await h3.controller.continueAnswer();
+  assert.equal(done3.view.phase, 'done');
+  assert.equal(done3.view.completion.firstReviewIntervalMs, 4 * HOUR);
+
+  // Mixed Level 1 + Level 3 -> shortest wait is 2h
+  const hMixed = makeHarness({
+    items: [level3Radical, level1Radical],
+    profile: { ...newProfile('Learner', 'prof-1'), level: 3 },
+    getLevelOptions: () => ({ levels: [1, 2, 3], loadedLevels: [1, 2, 3] }),
+  });
+  assert.equal(hMixed.controller.start({ mode: 'lesson' }).ok, true);
+  hMixed.controller.stepLesson('next');
+  hMixed.controller.stepLesson('next');
+  for (let i = 0; i < 4 && hMixed.controller.view().phase === 'quiz'; i += 1) {
+    const v = hMixed.controller.view();
+    await hMixed.controller.submitAnswer({ answer: v.item.meaning });
+    await hMixed.controller.continueAnswer();
+  }
+  const doneMixed = hMixed.controller.view();
+  assert.equal(doneMixed.phase, 'done');
+  assert.equal(doneMixed.completion.firstReviewIntervalMs, 2 * HOUR);
+
+  // Non-Lesson completion -> firstReviewIntervalMs is null
+  const hPractice = makeHarness({ items: [level1Radical] });
+  hPractice.controller.start({ mode: 'practice', items: [level1Radical] });
+  await hPractice.controller.submitAnswer({ answer: 'Ground' });
+  const donePractice = await hPractice.controller.continueAnswer();
+  assert.equal(donePractice.view.phase, 'done');
+  assert.equal(donePractice.view.completion.firstReviewIntervalMs, null);
 });
 
 
