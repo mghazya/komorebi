@@ -323,7 +323,7 @@ test('renderStudySession delegates Lesson details to Subject view module', () =>
 function makeDashboardInput(overrides = {}) {
   return {
     selectedLevel: 2,
-    userLevel: 2,
+    learnerLevel: 2,
     availableLevels: [1, 2],
     nextLevel: 3,
     failedLevels: [],
@@ -345,6 +345,7 @@ function makeDashboardInput(overrides = {}) {
       remainingToday: 6,
       displayLessons: 6,
       batchSize: 5,
+      reserveCount: 8,
     },
     srsTiers: [
       { name: 'Apprentice', count: 5 },
@@ -403,13 +404,22 @@ function makeDashboardInput(overrides = {}) {
 test('renderDashboard renders resumable Review vs regular Review states and daily Lesson target met vs unmet', () => {
   const unmetResumableHtml = renderDashboard(makeDashboardInput({
     resumableReview: { remainingCount: 4 },
+    dailyPacing: {
+      dailyTarget: 10,
+      doneToday: 4,
+      targetMet: false,
+      remainingToday: 6,
+      displayLessons: 6,
+      batchSize: 5,
+      reserveCount: 9,
+    },
   }));
   assert.match(unmetResumableHtml, /data-action="resume-reviews"/);
   assert.match(unmetResumableHtml, /In-progress review/);
   assert.match(unmetResumableHtml, /<strong>4<small>subjects left · tap to resume<\/small><\/strong>/);
   assert.match(unmetResumableHtml, /Continue learning/);
-  assert.match(unmetResumableHtml, /5 small lessons now\. 6 left of daily goal \(8 in reserve\)\./);
-  assert.match(unmetResumableHtml, /<strong>6<small>left today · 8 in reserve<\/small><\/strong>/);
+  assert.match(unmetResumableHtml, /5 small lessons now\. 6 left of daily goal \(9 in reserve\)\./);
+  assert.match(unmetResumableHtml, /<strong>6<small>left today · 9 in reserve<\/small><\/strong>/);
 
   const metRegularHtml = renderDashboard(makeDashboardInput({
     stats: { lessons: 8, reviews: 0, learned: 12, nextReviewAt: Date.UTC(2026, 11, 8, 12, 45) },
@@ -420,6 +430,7 @@ test('renderDashboard renders resumable Review vs regular Review states and dail
       remainingToday: 0,
       displayLessons: 0,
       batchSize: 5,
+      reserveCount: 8,
     },
     resumableReview: null,
   }));
@@ -433,7 +444,7 @@ test('renderDashboard renders resumable Review vs regular Review states and dail
 test('renderDashboard renders unlocked, final, incomplete, and failed-next level banners', () => {
   const unlockedHtml = renderDashboard(makeDashboardInput({
     selectedLevel: 2,
-    userLevel: 2,
+    learnerLevel: 2,
     nextLevel: 3,
     levelProgress: {
       radicalPassed: 4,
@@ -450,7 +461,7 @@ test('renderDashboard renders unlocked, final, incomplete, and failed-next level
 
   const finalHtml = renderDashboard(makeDashboardInput({
     selectedLevel: 2,
-    userLevel: 2,
+    learnerLevel: 2,
     nextLevel: null,
   }));
   assert.match(finalHtml, /class="level-status-banner final-level"/);
@@ -458,7 +469,7 @@ test('renderDashboard renders unlocked, final, incomplete, and failed-next level
 
   const incompleteHtml = renderDashboard(makeDashboardInput({
     selectedLevel: 1,
-    userLevel: 2,
+    learnerLevel: 2,
     nextLevel: 2,
     levelProgress: {
       radicalPassed: 4,
@@ -475,7 +486,7 @@ test('renderDashboard renders unlocked, final, incomplete, and failed-next level
 
   const completedHtml = renderDashboard(makeDashboardInput({
     selectedLevel: 1,
-    userLevel: 2,
+    learnerLevel: 2,
     nextLevel: 2,
     levelProgress: {
       radicalPassed: 4,
@@ -492,7 +503,7 @@ test('renderDashboard renders unlocked, final, incomplete, and failed-next level
 
   const failedNextHtml = renderDashboard(makeDashboardInput({
     selectedLevel: 2,
-    userLevel: 2,
+    learnerLevel: 2,
     nextLevel: 3,
     failedLevels: [3],
   }));
@@ -731,6 +742,7 @@ test('renderSettings renders escaped profile values, selected batch preferences,
   assert.match(cloudHtml, /class="selected" data-review-batch="0" aria-pressed="true">All<small>due reviews<\/small>/);
   assert.match(cloudHtml, /2 saved subjects belong to levels that aren’t loaded in this version/);
   assert.match(cloudHtml, /across Level 1\./);
+  assert.match(cloudHtml, /after each completed lesson batch or review subject\./);
 });
 
 test('renderAccountBanner renders cloud error with retry/export/reload links, guest transfer prompt, and guest preview/configured states', () => {
@@ -788,10 +800,12 @@ test('renderWorkspaceShell renders active navigation, Review badge, breadcrumb a
     dueReviews: 7,
     level: 3,
     profileName: 'ren<script>',
-    mode: 'cloud',
-    cloud: { configured: true, error: null },
-    guest: { storageOK: true },
-    capabilities: { canTransferGuest: false },
+    account: {
+      mode: 'cloud',
+      cloud: { configured: true, error: null },
+      guest: { storageOK: true },
+      capabilities: { canTransferGuest: false },
+    },
     failedLevels: [],
     mainContent: '<section id="content">Library body</section>',
   });
@@ -812,9 +826,11 @@ test('renderWorkspaceShell renders active navigation, Review badge, breadcrumb a
     dueReviews: 0,
     level: 12,
     profileName: 'Kai',
-    mode: 'cloud',
-    cloud: { configured: true, error: 'Offline', errorCode: 'NETWORK', hasPending: true },
-    guest: { storageOK: true },
+    account: {
+      mode: 'cloud',
+      cloud: { configured: true, error: 'Offline', errorCode: 'NETWORK', hasPending: true },
+      guest: { storageOK: true },
+    },
   });
   assert.match(cloudErrorHtml, /My learning <span>\/<\/span> <strong>Reviews<\/strong>/);
   assert.match(cloudErrorHtml, /LEVEL <b>12<\/b>/);
@@ -825,9 +841,11 @@ test('renderWorkspaceShell renders active navigation, Review badge, breadcrumb a
   const storageFailHtml = renderWorkspaceShell({
     view: 'guide',
     contextActive: true,
-    mode: 'guest',
-    cloud: { configured: false },
-    guest: { storageOK: false },
+    account: {
+      mode: 'guest',
+      cloud: { configured: false },
+      guest: { storageOK: false },
+    },
     failedLevels: [2],
   });
   assert.match(storageFailHtml, /My learning <span>\/<\/span> <strong>Practice in context<\/strong>/);
@@ -837,9 +855,11 @@ test('renderWorkspaceShell renders active navigation, Review badge, breadcrumb a
 
   const guestOkHtml = renderWorkspaceShell({
     view: 'settings',
-    mode: 'guest',
-    cloud: { configured: true },
-    guest: { storageOK: true },
+    account: {
+      mode: 'guest',
+      cloud: { configured: true },
+      guest: { storageOK: true },
+    },
   });
   assert.match(guestOkHtml, /My learning <span>\/<\/span> <strong>Settings<\/strong>/);
   assert.match(guestOkHtml, /Guest progress on this device/);

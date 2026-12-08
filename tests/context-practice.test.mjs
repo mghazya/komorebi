@@ -1468,7 +1468,7 @@ test('Browser UI dashboard and Review completion screen consume contextPractice.
   assert.equal(initialCatalog.nextPack.id, 'pack:beginner-1');
   const dashboardHtml = renderDashboard({
     selectedLevel: 1,
-    userLevel: 1,
+    learnerLevel: 1,
     availableLevels: [1],
     contextCatalog: initialCatalog,
     now: Date.UTC(2026, 11, 8, 12, 0),

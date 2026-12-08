@@ -8,7 +8,6 @@ import { loadCurriculum, sanitizeSvg, svgDataUrl } from './curriculum.mjs';
 import { createStudySession } from './study-session.mjs';
 import {
   esc,
-  safeHref,
   renderSubjectDetails,
 } from './subject-view.mjs';
 import { createContextPractice } from './context.mjs';
@@ -160,17 +159,17 @@ function render() {
   } else if (cv) {
     mainContent = renderContextSession(cv, { resolveImage });
   } else if (view === 'dashboard') {
-    const userLevel = currentLevel(p);
-    const availableLevels = (curriculum?.availableLevels || [userLevel]).filter((l) => l <= userLevel);
+    const level = currentLevel(p);
+    const availableLevels = (curriculum?.availableLevels || [level]).filter((l) => l <= level);
     const minLevel = availableLevels[0] || 1;
-    if (dashboardLevel == null || dashboardLevel > userLevel || dashboardLevel < minLevel) {
-      dashboardLevel = userLevel;
+    if (dashboardLevel == null || dashboardLevel > level || dashboardLevel < minLevel) {
+      dashboardLevel = level;
     }
     const selectedLevel = dashboardLevel;
     const filteredSubjects = items.filter((subject) => subject.level === selectedLevel && subject.type === filter);
     mainContent = renderDashboard({
       selectedLevel,
-      userLevel,
+      learnerLevel: level,
       availableLevels,
       nextLevel: nextLevelAfter(selectedLevel),
       failedLevels: curriculum?.failedLevels || [],
@@ -215,10 +214,7 @@ function render() {
    dueReviews: s.reviews,
    level: currentLevel(p),
    profileName: p.name,
-   mode: pv.mode,
-   cloud: pv.cloud,
-   guest: pv.guest,
-   capabilities: pv.capabilities,
+   account: pv,
    failedLevels: curriculum?.failedLevels || [],
    mainContent,
  });
@@ -276,8 +272,6 @@ function subjectDetails(item, context='detail') {
     canMarkKnown: !hasPassed(profile().progress[item.id]) && !activeContextView(),
     resolveSubject: getItem,
     glyph,
-    esc,
-    safeHref,
     formatDate: prettyDate,
   });
 }

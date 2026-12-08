@@ -613,7 +613,7 @@ export function dailyLessonPacing(profile, availableLessonsOrStats = 0, now = Da
   const remainingToday = dailyTarget > 0 ? Math.max(0, dailyTarget - doneToday) : available;
   const displayLessons = dailyTarget > 0 ? Math.min(remainingToday, available) : available;
   const batchSize = batchSizeOf(profile);
-  return { dailyTarget, doneToday, targetMet, remainingToday, displayLessons, batchSize };
+  return { dailyTarget, doneToday, targetMet, remainingToday, displayLessons, batchSize, reserveCount: available };
 }
 
 const SRS_TIER_RANGES = Object.freeze([

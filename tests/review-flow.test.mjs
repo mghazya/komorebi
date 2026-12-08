@@ -212,7 +212,7 @@ test('Security: index.html has Content-Security-Policy and Referrer-Policy', () 
 test('Dashboard: subject-grid receives is-vocabulary class when filter is vocabulary', () => {
  const baseInput = {
   selectedLevel: 1,
-  userLevel: 1,
+  learnerLevel: 1,
   availableLevels: [1],
   nextLevel: 2,
   subjects: [{ id: 'vocab:test', type: 'vocabulary', level: 1, character: '木', meaning: 'Tree' }],

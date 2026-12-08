@@ -94,6 +94,7 @@ test('dailyLessonPacing handles target off, unmet, met, and reserve clamping', (
     remainingToday: 12,
     displayLessons: 12,
     batchSize: 3,
+    reserveCount: 12,
   });
 
   const unmetProfile = {
@@ -108,6 +109,7 @@ test('dailyLessonPacing handles target off, unmet, met, and reserve clamping', (
     remainingToday: 7,
     displayLessons: 4,
     batchSize: 5,
+    reserveCount: 4,
   });
 
   const metProfile = {
@@ -122,6 +124,7 @@ test('dailyLessonPacing handles target off, unmet, met, and reserve clamping', (
     remainingToday: 0,
     displayLessons: 0,
     batchSize: 10,
+    reserveCount: 20,
   });
 });
 

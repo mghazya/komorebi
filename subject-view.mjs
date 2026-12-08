@@ -6,7 +6,8 @@
 
 import { subjectInfo } from './engine.mjs';
 
-const defaultEsc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
+/** Escape HTML special characters for safe template interpolation. */
+export const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;',
   '<': '&lt;',
   '>': '&gt;',
@@ -21,7 +22,7 @@ const READING_COLUMNS = [
 ];
 
 /** Render the 3-column kanji reading grid with the primary Reading Category highlighted. */
-export function renderKanjiReadings(kanjiReadings, { esc = defaultEsc } = {}) {
+export function renderKanjiReadings(kanjiReadings, { esc: escFn = esc } = {}) {
   if (!kanjiReadings) return '';
   const { primaryType } = kanjiReadings;
 
@@ -30,7 +31,7 @@ export function renderKanjiReadings(kanjiReadings, { esc = defaultEsc } = {}) {
     return `
     <div class="reading-column ${primaryType === key ? 'is-primary' : ''}">
       <span class="reading-column-title">${title}</span>
-      <p class="reading-column-items ${!list.length ? 'is-none' : ''}" lang="ja">${list.length ? esc(list.join(', ')) : 'None'}</p>
+      <p class="reading-column-items ${!list.length ? 'is-none' : ''}" lang="ja">${list.length ? escFn(list.join(', ')) : 'None'}</p>
     </div>`;
   }).join('');
 
@@ -38,24 +39,33 @@ export function renderKanjiReadings(kanjiReadings, { esc = defaultEsc } = {}) {
   </div>`;
 }
 
-const defaultGlyph = (subject) => (subject?.character ? `<span lang="ja">${defaultEsc(subject.character)}</span>` : '');
+const defaultGlyph = (subject) => (subject?.character ? `<span lang="ja">${esc(subject.character)}</span>` : '');
+
+export function renderSubjectChip(subject, { glyph = defaultGlyph, esc: escFn = esc } = {}) {
+  const chipType = escFn(subject.type);
+  const chipName = escFn(subject.meaning || '');
+  const chipGlyph = glyph(subject, '');
+  return `<button type="button" class="component-chip ${chipType}" data-action="view-subject" data-item="${escFn(subject.id)}" title="${chipName} (${chipType})">
+          <b>${chipGlyph}</b>
+          <span class="component-name">
+            <strong>${chipName}</strong>
+            <small>${chipType}</small>
+          </span>
+        </button>`;
+}
 
 /** Render clickable building-block chips, falling back cleanly for unresolved Subjects. */
-export function renderBuildingBlocks(components, { resolveSubject, glyph = defaultGlyph, esc = defaultEsc } = {}) {
+export function renderBuildingBlocks(components, { resolveSubject, glyph = defaultGlyph, esc: escFn = esc } = {}) {
   if (!components?.length) return '';
 
   const chips = components.map((c) => {
     const comp = resolveSubject?.(c.id);
     const compType = comp?.type || c.fallbackType || (c.id?.startsWith('radical:') ? 'radical' : 'kanji');
-    const compGlyph = comp ? glyph(comp, '') : (c.character ? `<span lang="ja">${esc(c.character)}</span>` : '');
-    const compName = esc(comp?.meaning || c.name || '');
-    return `<button type="button" class="component-chip ${esc(compType)}" data-action="view-subject" data-item="${esc(c.id)}" title="${compName} (${esc(compType)})">
-          <b>${compGlyph}</b>
-          <span class="component-name">
-            <strong>${compName}</strong>
-            <small>${esc(compType)}</small>
-          </span>
-        </button>`;
+    const chipSubject = comp
+      ? { ...comp, type: compType }
+      : { id: c.id, type: compType, meaning: c.name || '', character: c.character };
+    const chipGlyph = comp ? glyph : (s) => (s.character ? `<span lang="ja">${escFn(s.character)}</span>` : '');
+    return renderSubjectChip(chipSubject, { glyph: chipGlyph, esc: escFn });
   }).join('');
 
   return `<section class="info-section">
@@ -66,7 +76,16 @@ export function renderBuildingBlocks(components, { resolveSubject, glyph = defau
   </section>`;
 }
 
-const defaultSafeHref = () => '';
+/** Validate and normalize an external http/https URL without requiring a browser window global. */
+export const safeHref = (url) => {
+  if (!url || typeof url !== 'string') return '';
+  try {
+    const parsed = new URL(url);
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') ? parsed.href : '';
+  } catch {
+    return '';
+  }
+};
 
 function renderMeaningSection(meaningSection, isDrawer, esc) {
   if (!meaningSection) return '';
@@ -139,25 +158,28 @@ export function renderSubjectSections(info, {
   mode = 'detail',
   resolveSubject,
   glyph = defaultGlyph,
-  esc = defaultEsc,
-  safeHref = defaultSafeHref,
+  esc: escFn = esc,
+  safeHref: safeHrefFn = safeHref,
   trailingHtml = '',
 } = {}) {
   if (!info) return '';
   const isDrawer = mode === 'drawer';
 
   return [
-    renderMeaningSection(info.meaningSection, isDrawer, esc),
-    renderReadingSection(info.readingSection, isDrawer, esc),
-    renderBuildingBlocks(info.components, { resolveSubject, glyph, esc }),
-    renderSentencesSection(info.sentences, isDrawer, esc),
+    renderMeaningSection(info.meaningSection, isDrawer, escFn),
+    renderReadingSection(info.readingSection, isDrawer, escFn),
+    renderBuildingBlocks(info.components, { resolveSubject, glyph, esc: escFn }),
+    renderSentencesSection(info.sentences, isDrawer, escFn),
     trailingHtml,
-    renderSourceLink(info.sourceUrl, isDrawer, safeHref, esc),
+    renderSourceLink(info.sourceUrl, isDrawer, safeHrefFn, escFn),
   ].join('');
 }
 
-const glyphLength = (subject) => Math.min(4, Math.max(1, Array.from(subject?.character || '').length || 1));
-const charLenClass = (subject) => `char-len-${glyphLength(subject)}`;
+/** Return the clamped 1–4 glyph character count for a Subject. */
+export const glyphLength = (subject) => Math.min(4, Math.max(1, Array.from(subject?.character || '').length || 1));
+
+/** Return the CSS character-length class for a Subject's glyph. */
+export const charLenClass = (subject) => `char-len-${glyphLength(subject)}`;
 const defaultFormatDate = (ts) => new Date(ts).toISOString();
 
 function renderStatusSection(info, status, resolveSubject, formatDate, esc) {
@@ -200,27 +222,27 @@ export function renderSubjectDetails(subject, {
   canMarkKnown = false,
   resolveSubject,
   glyph = defaultGlyph,
-  esc = defaultEsc,
-  safeHref = defaultSafeHref,
+  esc: escFn = esc,
+  safeHref: safeHrefFn = safeHref,
   formatDate = defaultFormatDate,
 } = {}) {
   const info = subjectInfo(subject);
   if (!info) return '';
   const charLengthClass = charLenClass(subject);
 
-  const banner = `<div class="subject-banner ${esc(info.type)} ${charLengthClass}"><span class="subject-kind">${esc(info.type)} <span>•</span> LEVEL ${esc(info.level)}</span><div class="big-character ${charLengthClass}">${glyph(subject, `${subject.meaning} radical`)}</div><h2>${esc(info.meaning)}</h2>${info.readings.length ? `<p class="banner-reading" lang="ja">${esc(info.readings.join(' ・ '))}</p>` : ''}</div>`;
+  const banner = `<div class="subject-banner ${escFn(info.type)} ${charLengthClass}"><span class="subject-kind">${escFn(info.type)} <span>•</span> LEVEL ${escFn(info.level)}</span><div class="big-character ${charLengthClass}">${glyph(subject, `${subject.meaning} radical`)}</div><h2>${escFn(info.meaning)}</h2>${info.readings.length ? `<p class="banner-reading" lang="ja">${escFn(info.readings.join(' ・ '))}</p>` : ''}</div>`;
 
   const trailingHtml = [
-    context === 'detail' ? renderStatusSection(info, status, resolveSubject, formatDate, esc) : '',
-    renderKnowActions(info, context, canMarkKnown, esc),
+    context === 'detail' ? renderStatusSection(info, status, resolveSubject, formatDate, escFn) : '',
+    renderKnowActions(info, context, canMarkKnown, escFn),
   ].join('');
 
   const content = renderSubjectSections(info, {
     mode: 'detail',
     resolveSubject,
     glyph,
-    esc,
-    safeHref,
+    esc: escFn,
+    safeHref: safeHrefFn,
     trailingHtml,
   });
 
@@ -233,8 +255,8 @@ const defaultIcon = () => '';
 export function renderSubjectInfoDrawer(studyView, {
   resolveSubject,
   glyph = defaultGlyph,
-  esc = defaultEsc,
-  safeHref = defaultSafeHref,
+  esc: escFn = esc,
+  safeHref: safeHrefFn = safeHref,
   icon = defaultIcon,
 } = {}) {
   if (!studyView?.canShowInfo || !studyView?.subjectInfo) return '';
@@ -252,8 +274,8 @@ export function renderSubjectInfoDrawer(studyView, {
     mode: 'drawer',
     resolveSubject,
     glyph,
-    esc,
-    safeHref,
+    esc: escFn,
+    safeHref: safeHrefFn,
   })}</div>` : ''}
  `;
 }
