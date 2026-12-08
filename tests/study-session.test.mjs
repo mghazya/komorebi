@@ -1612,74 +1612,64 @@ test('Study Session view().feedback.explanationMnemonic gates on canShowInfo, in
     ...SAMPLE_ITEMS[1],
     otherReadings: ['ひと'],
   };
-  // Practice mode with kanji: check both reading->meaning and meaning->reading orderings
+  const stepsByKind = {
+    reading: {
+      retryAnswer: 'ひと',
+      wrongAnswer: 'やま',
+      correctAnswer: 'いち',
+      expectedMnemonic: kanjiSubject.readingMnemonic,
+    },
+    meaning: {
+      retryAnswer: 'いち',
+      wrongAnswer: 'wrong',
+      correctAnswer: 'One',
+      expectedMnemonic: kanjiSubject.meaningMnemonic,
+    },
+  };
+
+  // Free Practice with kanji: verify both reading->meaning and meaning->reading orderings
   for (const firstKind of ['reading', 'meaning']) {
-    let h;
-    // Try up to a few starts if questionsForItem shuffles, or find a run starting with firstKind
+    let harness;
     for (let attempt = 0; attempt < 20; attempt += 1) {
-      h = makeHarness({ items: [kanjiSubject] });
-      const started = h.controller.start({ mode: 'practice', items: [kanjiSubject] });
+      const seed = attempt / 20;
+      harness = makeHarness({ items: [kanjiSubject], random: () => seed });
+      const started = harness.controller.start({ mode: 'practice', items: [kanjiSubject] });
       if (started.view.kind === firstKind) break;
     }
-    const initial = h.controller.view();
-    assert.equal(initial.feedback, null);
+    assert.equal(harness.controller.view().kind, firstKind);
+    const secondKind = firstKind === 'reading' ? 'meaning' : 'reading';
+    const first = stepsByKind[firstKind];
+    const second = stepsByKind[secondKind];
 
-    if (initial.kind === 'reading') {
-      // Retry on reading (otherReadings) -> explanationMnemonic must stay null
-      const retryOut = await h.controller.submitAnswer({ answer: 'ひと' });
-      assert.equal(retryOut.retry, true);
-      assert.equal(retryOut.view.canShowInfo, false);
-      assert.equal(retryOut.view.feedback.explanationMnemonic, null);
+    assert.equal(harness.controller.view().feedback, null);
 
-      // Wrong reading -> explanationMnemonic equals readingMnemonic
-      const wrongReading = await h.controller.submitAnswer({ answer: 'やま' });
-      assert.equal(wrongReading.view.canShowInfo, true);
-      assert.equal(wrongReading.view.feedback.correct, false);
-      assert.equal(wrongReading.view.revealable.reading, true);
-      assert.equal(wrongReading.view.feedback.explanationMnemonic, kanjiSubject.readingMnemonic);
+    // Retry on first part -> explanationMnemonic must stay null
+    const retryOut = await harness.controller.submitAnswer({ answer: first.retryAnswer });
+    assert.equal(retryOut.retry, true);
+    assert.equal(retryOut.view.canShowInfo, false);
+    assert.equal(retryOut.view.feedback.explanationMnemonic, null);
 
-      // Continue, then answer reading correctly -> explanationMnemonic is null
-      await h.controller.continueAnswer();
-      // Re-queue puts reading at the end or next; advance until meaning is asked
-      while (h.controller.view().kind === 'reading') {
-        const okReading = await h.controller.submitAnswer({ answer: 'いち' });
-        assert.equal(okReading.view.feedback.correct, true);
-        assert.equal(okReading.view.feedback.explanationMnemonic, null);
-        await h.controller.continueAnswer();
-      }
-      // Now on meaning: wrong answer -> meaningMnemonic
-      const wrongMeaning = await h.controller.submitAnswer({ answer: 'wrong' });
-      assert.equal(wrongMeaning.view.kind, 'meaning');
-      assert.equal(wrongMeaning.view.revealable.meaning, true);
-      assert.equal(wrongMeaning.view.feedback.explanationMnemonic, kanjiSubject.meaningMnemonic);
-    } else {
-      // Retry on meaning (kana) -> explanationMnemonic must stay null
-      const retryOut = await h.controller.submitAnswer({ answer: 'いち' });
-      assert.equal(retryOut.retry, true);
-      assert.equal(retryOut.view.canShowInfo, false);
-      assert.equal(retryOut.view.feedback.explanationMnemonic, null);
+    // Wrong answer on first part -> explanationMnemonic equals that part's mnemonic
+    const wrongFirst = await harness.controller.submitAnswer({ answer: first.wrongAnswer });
+    assert.equal(wrongFirst.view.canShowInfo, true);
+    assert.equal(wrongFirst.view.feedback.correct, false);
+    assert.equal(wrongFirst.view.revealable[firstKind], true);
+    assert.equal(wrongFirst.view.feedback.explanationMnemonic, first.expectedMnemonic);
 
-      // Wrong meaning -> explanationMnemonic equals meaningMnemonic
-      const wrongMeaning = await h.controller.submitAnswer({ answer: 'wrong' });
-      assert.equal(wrongMeaning.view.canShowInfo, true);
-      assert.equal(wrongMeaning.view.feedback.correct, false);
-      assert.equal(wrongMeaning.view.revealable.meaning, true);
-      assert.equal(wrongMeaning.view.feedback.explanationMnemonic, kanjiSubject.meaningMnemonic);
-
-      // Continue, answer meaning correctly -> explanationMnemonic is null
-      await h.controller.continueAnswer();
-      while (h.controller.view().kind === 'meaning') {
-        const okMeaning = await h.controller.submitAnswer({ answer: 'One' });
-        assert.equal(okMeaning.view.feedback.correct, true);
-        assert.equal(okMeaning.view.feedback.explanationMnemonic, null);
-        await h.controller.continueAnswer();
-      }
-      // Now on reading: wrong answer -> readingMnemonic
-      const wrongReading = await h.controller.submitAnswer({ answer: 'やま' });
-      assert.equal(wrongReading.view.kind, 'reading');
-      assert.equal(wrongReading.view.revealable.reading, true);
-      assert.equal(wrongReading.view.feedback.explanationMnemonic, kanjiSubject.readingMnemonic);
+    // Continue and answer first part correctly -> explanationMnemonic is null
+    await harness.controller.continueAnswer();
+    while (harness.controller.view().kind === firstKind) {
+      const okFirst = await harness.controller.submitAnswer({ answer: first.correctAnswer });
+      assert.equal(okFirst.view.feedback.correct, true);
+      assert.equal(okFirst.view.feedback.explanationMnemonic, null);
+      await harness.controller.continueAnswer();
     }
+
+    // Wrong answer on second part -> explanationMnemonic equals second part's mnemonic
+    const wrongSecond = await harness.controller.submitAnswer({ answer: second.wrongAnswer });
+    assert.equal(wrongSecond.view.kind, secondKind);
+    assert.equal(wrongSecond.view.revealable[secondKind], true);
+    assert.equal(wrongSecond.view.feedback.explanationMnemonic, second.expectedMnemonic);
   }
 });
 
@@ -1700,41 +1690,41 @@ test('Study Session Lesson completion projects firstReviewIntervalMs as shortest
   };
 
   // Level 3 only -> standard 4h initial wait
-  const h3 = makeHarness({
+  const level3Harness = makeHarness({
     items: [level3Radical],
     profile: { ...newProfile('Learner', 'prof-1'), level: 3 },
     getLevelOptions: () => ({ levels: [1, 2, 3], loadedLevels: [1, 2, 3] }),
   });
-  assert.equal(h3.controller.start({ mode: 'lesson' }).ok, true);
-  h3.controller.stepLesson('next');
-  await h3.controller.submitAnswer({ answer: 'Mouth' });
-  const done3 = await h3.controller.continueAnswer();
+  assert.equal(level3Harness.controller.start({ mode: 'lesson' }).ok, true);
+  level3Harness.controller.stepLesson('next');
+  await level3Harness.controller.submitAnswer({ answer: 'Mouth' });
+  const done3 = await level3Harness.controller.continueAnswer();
   assert.equal(done3.view.phase, 'done');
   assert.equal(done3.view.completion.firstReviewIntervalMs, 4 * HOUR);
 
   // Mixed Level 1 + Level 3 -> shortest wait is 2h
-  const hMixed = makeHarness({
+  const mixedHarness = makeHarness({
     items: [level3Radical, level1Radical],
     profile: { ...newProfile('Learner', 'prof-1'), level: 3 },
     getLevelOptions: () => ({ levels: [1, 2, 3], loadedLevels: [1, 2, 3] }),
   });
-  assert.equal(hMixed.controller.start({ mode: 'lesson' }).ok, true);
-  hMixed.controller.stepLesson('next');
-  hMixed.controller.stepLesson('next');
-  for (let i = 0; i < 4 && hMixed.controller.view().phase === 'quiz'; i += 1) {
-    const v = hMixed.controller.view();
-    await hMixed.controller.submitAnswer({ answer: v.item.meaning });
-    await hMixed.controller.continueAnswer();
+  assert.equal(mixedHarness.controller.start({ mode: 'lesson' }).ok, true);
+  mixedHarness.controller.stepLesson('next');
+  mixedHarness.controller.stepLesson('next');
+  for (let i = 0; i < 4 && mixedHarness.controller.view().phase === 'quiz'; i += 1) {
+    const currentView = mixedHarness.controller.view();
+    await mixedHarness.controller.submitAnswer({ answer: currentView.item.meaning });
+    await mixedHarness.controller.continueAnswer();
   }
-  const doneMixed = hMixed.controller.view();
+  const doneMixed = mixedHarness.controller.view();
   assert.equal(doneMixed.phase, 'done');
   assert.equal(doneMixed.completion.firstReviewIntervalMs, 2 * HOUR);
 
   // Non-Lesson completion -> firstReviewIntervalMs is null
-  const hPractice = makeHarness({ items: [level1Radical] });
-  hPractice.controller.start({ mode: 'practice', items: [level1Radical] });
-  await hPractice.controller.submitAnswer({ answer: 'Ground' });
-  const donePractice = await hPractice.controller.continueAnswer();
+  const practiceHarness = makeHarness({ items: [level1Radical] });
+  practiceHarness.controller.start({ mode: 'practice', items: [level1Radical] });
+  await practiceHarness.controller.submitAnswer({ answer: 'Ground' });
+  const donePractice = await practiceHarness.controller.continueAnswer();
   assert.equal(donePractice.view.phase, 'done');
   assert.equal(donePractice.view.completion.firstReviewIntervalMs, null);
 });
