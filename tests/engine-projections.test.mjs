@@ -127,7 +127,7 @@ test('dailyLessonPacing handles target off, unmet, met, and reserve clamping', (
 
 test('srsTiers derives Apprentice through Burned totals from stats().stages', () => {
   const now = 1_700_000_000_000;
-  const items = [
+  const subjects = [
     { id: 'r1', type: 'radical', level: 1, meaning: 'One', meanings: ['One'] },
     { id: 'r2', type: 'radical', level: 1, meaning: 'Two', meanings: ['Two'] },
     { id: 'r3', type: 'radical', level: 1, meaning: 'Three', meanings: ['Three'] },
@@ -146,7 +146,7 @@ test('srsTiers derives Apprentice through Burned totals from stats().stages', ()
     v1: { stage: 8, availableAt: now },
     v2: { stage: 9, availableAt: null },
   };
-  const s = stats(items, profile, now, { maxLevel: 1 });
+  const s = stats(subjects, profile, now, { maxLevel: 1 });
   assert.deepEqual(srsTiers(s), [
     { name: 'Apprentice', count: 2 },
     { name: 'Guru', count: 2 },

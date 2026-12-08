@@ -550,6 +550,9 @@ export function stats(items, profile, now = Date.now(), ctx = {}) {
   return result;
 }
 
+const BURNED_STAGE = 9;
+const POST_1000_MILESTONE_STEP = 50;
+
 const FORECAST_SPANS = Object.freeze([
   { label: 'Now', minHours: -Infinity, maxHours: 0 },
   { label: 'In 4 hours', minHours: 0, maxHours: 4 },
@@ -562,7 +565,7 @@ const FORECAST_SPANS = Object.freeze([
  */
 export function reviewForecast(profile, now = Date.now()) {
   const activeRecords = Object.values(progressOf(profile)).filter(
-    (record) => record && Number.isFinite(record.stage) && record.stage > 0 && record.stage < 9
+    (record) => record && Number.isFinite(record.stage) && record.stage > 0 && record.stage < BURNED_STAGE
   );
   const buckets = FORECAST_SPANS.map((span) => ({ label: span.label, count: 0 }));
   for (const record of activeRecords) {
@@ -584,10 +587,10 @@ export function studyHabitMilestones(profile, now = Date.now()) {
   const studiedToday = hasStudiedToday(profile, now);
   const aboveMax = count >= STUDY_MILESTONES[STUDY_MILESTONES.length - 1];
   const nextMilestone = aboveMax
-    ? (Math.floor(count / 50) + 1) * 50
+    ? (Math.floor(count / POST_1000_MILESTONE_STEP) + 1) * POST_1000_MILESTONE_STEP
     : STUDY_MILESTONES.find((m) => m > count);
   const prevMilestone = aboveMax
-    ? Math.floor(count / 50) * 50
+    ? Math.floor(count / POST_1000_MILESTONE_STEP) * POST_1000_MILESTONE_STEP
     : ([...STUDY_MILESTONES].reverse().find((m) => m <= count) || 0);
   const milestoneRange = Math.max(1, nextMilestone - prevMilestone);
   const progressInMilestone = Math.max(0, count - prevMilestone);
