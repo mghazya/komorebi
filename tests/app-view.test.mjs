@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { icon, glyph, renderContextSession, renderLevelUpTooltip, renderStudySession, renderDashboard, renderStudyLibrary } from '../app-view.mjs';
+import { icon, glyph, renderContextSession, renderLevelUpTooltip, renderStudySession, renderDashboard, renderStudyLibrary, renderGuide, renderSettings, renderAccountBanner, renderDataBanner, renderWorkspaceShell } from '../app-view.mjs';
 
 test('icon renders known SVG icons with extra classes and falls back to leaf', () => {
   const checkHtml = icon('check', 'status-icon');
@@ -676,4 +676,176 @@ test('renderStudyLibrary renders pagination buttons with accurate disabled state
     filteredCount: 2,
   }));
   assert.doesNotMatch(singlePageHtml, /class="pager"/);
+});
+
+test('renderGuide renders the four guide sections and SRS review schedule', () => {
+  const html = renderGuide();
+  assert.match(html, /FAMILIAR RHYTHM, YOUR OWN PACE/);
+  assert.match(html, /01<\/span><h2>Learn the little pieces<\/h2>/);
+  assert.match(html, /04<\/span><h2>Make it a family habit<\/h2>/);
+  assert.match(html, /Levels 1–2/);
+  assert.match(html, /Level 3 and up/);
+  assert.match(html, /https:\/\/knowledge\.wanikani\.com\/wanikani\/srs-stages\//);
+});
+
+test('renderSettings renders escaped profile values, selected batch preferences, cloud/guest state, and unknown subject note', () => {
+  const guestHtml = renderSettings({
+    profileName: 'Aki<script>',
+    daysStudied: 12,
+    batchSize: 5,
+    dailyLessonTarget: 15,
+    reviewBatchSize: 20,
+    inCloud: false,
+    unknownCount: 1,
+    counts: { radical: 100, kanji: 200, vocabulary: 300 },
+    loadedLevels: [1, 2],
+  });
+  assert.match(guestHtml, /value="Aki&lt;script&gt;"/);
+  assert.match(guestHtml, /id="days-studied-input"[^>]*value="12"/);
+  assert.match(guestHtml, /Manage guest learners/);
+  assert.match(guestHtml, /class="selected" data-batch="5" aria-pressed="true"/);
+  assert.match(guestHtml, /class="selected" data-daily-target="15" aria-pressed="true"/);
+  assert.match(guestHtml, /class="selected" data-review-batch="20" aria-pressed="true"/);
+  assert.match(guestHtml, /Sign in to sync progress/);
+  assert.match(guestHtml, /1 saved subject belong to levels that aren’t loaded in this version/);
+  assert.match(guestHtml, /100 radicals, 200 kanji, and 300 vocabulary words across Levels 1–2/);
+
+  const cloudHtml = renderSettings({
+    profileName: 'Sora',
+    daysStudied: 30,
+    batchSize: 10,
+    dailyLessonTarget: 0,
+    reviewBatchSize: 0,
+    inCloud: true,
+    cloudEmail: 'sora@example.com',
+    cloudError: true,
+    unknownCount: 2,
+    counts: { radical: 10, kanji: 20, vocabulary: 30 },
+    loadedLevels: [1],
+  });
+  assert.match(cloudHtml, /Manage account/);
+  assert.match(cloudHtml, /sora@example\.com/);
+  assert.match(cloudHtml, /Sync needs attention/);
+  assert.match(cloudHtml, /data-action="change-password"/);
+  assert.match(cloudHtml, /class="selected" data-daily-target="0" aria-pressed="true">Off<small>unlimited<\/small>/);
+  assert.match(cloudHtml, /class="selected" data-review-batch="0" aria-pressed="true">All<small>due reviews<\/small>/);
+  assert.match(cloudHtml, /2 saved subjects belong to levels that aren’t loaded in this version/);
+  assert.match(cloudHtml, /across Level 1\./);
+});
+
+test('renderAccountBanner renders cloud error with retry/export/reload links, guest transfer prompt, and guest preview/configured states', () => {
+  const authErrHtml = renderAccountBanner({
+    mode: 'cloud',
+    cloud: { error: 'Session expired.<bad>', errorCode: 'AUTH_REQUIRED', hasPending: true },
+  });
+  assert.match(authErrHtml, /class="cloud-banner error" role="alert"/);
+  assert.match(authErrHtml, /Session expired\.&lt;bad&gt; Your unsynced progress is kept on this device\./);
+  assert.match(authErrHtml, /data-action="retry-cloud">Sign in again<\/button>/);
+  assert.match(authErrHtml, /data-action="export">Export backup<\/button>/);
+  assert.match(authErrHtml, /data-action="reload-cloud">Load cloud copy<\/button>/);
+
+  const retryErrHtml = renderAccountBanner({
+    mode: 'cloud',
+    cloud: { error: 'Network error.', errorCode: 'NETWORK', hasPending: false },
+  });
+  assert.match(retryErrHtml, /data-action="retry-cloud">Retry<\/button>/);
+  assert.doesNotMatch(retryErrHtml, /Export backup/);
+  assert.doesNotMatch(retryErrHtml, /Load cloud copy/);
+
+  const transferHtml = renderAccountBanner({
+    mode: 'cloud',
+    cloud: { error: null },
+    guest: { activeSubjectCount: 42 },
+    capabilities: { canTransferGuest: true },
+  });
+  assert.match(transferHtml, /You have 42 subjects in your guest profile\. Bring them into this empty account\./);
+  assert.match(transferHtml, /data-action="upload-guest"/);
+
+  assert.equal(renderAccountBanner({ mode: 'cloud', cloud: { error: null }, capabilities: { canTransferGuest: false } }), '');
+
+  const guestConfiguredHtml = renderAccountBanner({ mode: 'guest', cloud: { configured: true } });
+  assert.match(guestConfiguredHtml, /Guest mode · Sign in to keep your progress in sync across devices\./);
+  assert.match(guestConfiguredHtml, /data-action="account">Sign in /);
+
+  const guestPreviewHtml = renderAccountBanner({ mode: 'guest', cloud: { configured: false } });
+  assert.match(guestPreviewHtml, /Guest preview · Cloud accounts haven’t been connected yet\./);
+  assert.match(guestPreviewHtml, /data-action="account">About accounts /);
+});
+
+test('renderDataBanner renders failed-level warning for single or multiple levels and omits when empty', () => {
+  assert.equal(renderDataBanner([]), '');
+  const singleHtml = renderDataBanner([3]);
+  assert.match(singleHtml, /Study data for Level 3 could not be loaded\. Your saved progress for it is kept and nothing has been removed\./);
+  assert.match(singleHtml, /data-action="reload-page">Reload<\/button>/);
+
+  const multiHtml = renderDataBanner([4, 5]);
+  assert.match(multiHtml, /Study data for Levels 4, 5 could not be loaded\. Your saved progress for them is kept and nothing has been removed\./);
+});
+
+test('renderWorkspaceShell renders active navigation, Review badge, breadcrumb across modes/pages, sidebar indicator, and storage warning', () => {
+  const libraryHtml = renderWorkspaceShell({
+    view: 'library',
+    dueReviews: 7,
+    level: 3,
+    profileName: 'ren<script>',
+    mode: 'cloud',
+    cloud: { configured: true, error: null },
+    guest: { storageOK: true },
+    capabilities: { canTransferGuest: false },
+    failedLevels: [],
+    mainContent: '<section id="content">Library body</section>',
+  });
+  assert.match(libraryHtml, /<button class="nav-link active" data-nav="library" aria-current="page">/);
+  assert.match(libraryHtml, /<button class="nav-link " data-nav="dashboard" >/);
+  assert.match(libraryHtml, /<span class="nav-count">7<\/span>/);
+  assert.match(libraryHtml, /My learning <span>\/<\/span> <strong>Study library<\/strong>/);
+  assert.match(libraryHtml, /LEVEL <b>03<\/b>/);
+  assert.match(libraryHtml, /<span class="avatar">R<\/span><span class="profile-name">ren&lt;script&gt;<\/span>/);
+  assert.match(libraryHtml, /Synced to your account/);
+  assert.doesNotMatch(libraryHtml, /Your browser could not load or save progress/);
+  assert.match(libraryHtml, /<section id="content">Library body<\/section>/);
+  assert.match(libraryHtml, /<footer>/);
+
+  const cloudErrorHtml = renderWorkspaceShell({
+    view: 'dashboard',
+    studyMode: 'review',
+    dueReviews: 0,
+    level: 12,
+    profileName: 'Kai',
+    mode: 'cloud',
+    cloud: { configured: true, error: 'Offline', errorCode: 'NETWORK', hasPending: true },
+    guest: { storageOK: true },
+  });
+  assert.match(cloudErrorHtml, /My learning <span>\/<\/span> <strong>Reviews<\/strong>/);
+  assert.match(cloudErrorHtml, /LEVEL <b>12<\/b>/);
+  assert.doesNotMatch(cloudErrorHtml, /class="nav-count"/);
+  assert.match(cloudErrorHtml, /Cloud sync needs attention/);
+  assert.match(cloudErrorHtml, /class="cloud-banner error"/);
+
+  const storageFailHtml = renderWorkspaceShell({
+    view: 'guide',
+    contextActive: true,
+    mode: 'guest',
+    cloud: { configured: false },
+    guest: { storageOK: false },
+    failedLevels: [2],
+  });
+  assert.match(storageFailHtml, /My learning <span>\/<\/span> <strong>Practice in context<\/strong>/);
+  assert.match(storageFailHtml, /Saving unavailable/);
+  assert.match(storageFailHtml, /Your browser could not load or save progress\./);
+  assert.match(storageFailHtml, /Study data for Level 2 could not be loaded\./);
+
+  const guestOkHtml = renderWorkspaceShell({
+    view: 'settings',
+    mode: 'guest',
+    cloud: { configured: true },
+    guest: { storageOK: true },
+  });
+  assert.match(guestOkHtml, /My learning <span>\/<\/span> <strong>Settings<\/strong>/);
+  assert.match(guestOkHtml, /Guest progress on this device/);
+
+  assert.match(renderWorkspaceShell({ studyMode: 'lesson' }), /<strong>Lessons<\/strong>/);
+  assert.match(renderWorkspaceShell({ studyMode: 'placement' }), /<strong>Placement<\/strong>/);
+  assert.match(renderWorkspaceShell({ studyMode: 'practice' }), /<strong>Practice<\/strong>/);
+  assert.match(renderWorkspaceShell({ view: 'guide' }), /<strong>How it works<\/strong>/);
 });

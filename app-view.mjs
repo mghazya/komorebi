@@ -491,3 +491,122 @@ export function renderStudyLibrary({
     : '';
   return `<section class="page-intro"><div><div class="eyebrow">A PLACE TO EXPLORE</div><h1>Study library</h1><p>Browse all ${totalSubjects.toLocaleString('en')} subjects across ${loadedLevelsCount} level${loadedLevelsCount === 1 ? '' : 's'}. Browsing never unlocks lessons.</p></div><button class="button secondary" data-action="practice">${icon('play')} Free practice</button></section><section class="panel library-panel"><div class="library-toolbar"><label class="level-select"><span>Level</span><select id="library-level" aria-label="Browse level"><option value="all" ${selectedLevel === 'all' ? 'selected' : ''}>All levels</option>${levelChoices}</select></label><div class="type-tabs">${typeTabsHtml}</div><label class="search-box"><span class="sr-only">Search subjects</span><input id="search" type="search" placeholder="Search characters, meanings or readings…" value="${esc(search)}"></label></div>${selectedLevel !== 'all' && selectedLevel > learnerLevel ? `<p class="small-note library-note">Level ${esc(selectedLevel)} is browse-only for now. Its lessons open when you reach Level ${esc(selectedLevel)}.</p>` : ''}<p class="library-count" aria-live="polite">${matchCount ? `Showing ${start + 1}–${start + subjects.length} of ${matchCount.toLocaleString('en')}` : ''}</p><div class="library-list">${rowsHtml}</div>${pagerHtml}</section><p class="page-note">Free practice explores the visible list without changing your review schedule.</p>`;
 }
+
+/** Render the How It Works guide view. */
+export function renderGuide() {
+  return `<section class="page-intro"><div><div class="eyebrow">FAMILIAR RHYTHM, YOUR OWN PACE</div><h1>A little practice goes a long way.</h1><p>A learning loop inspired by the WaniKani process you know.</p></div></section><div class="guide-grid"><section class="panel guide-section"><span class="number-label">01</span><h2>Learn the little pieces</h2><p>Start with a small batch of radicals. Read the memory story, then prove you remember with a short quiz. Radicals only need a meaning; kanji and vocabulary need both a meaning and a reading.</p></section><section class="panel guide-section"><span class="number-label">02</span><h2>Give your memory some space</h2><p>After you finish a lesson quiz, the item enters Apprentice. Your first review appears in 2 hours on Levels 1–2 and in 4 hours from Level 3. Correct reviews gradually increase the time before you see it again. Misses lower the stage and bring it back sooner.</p></section><section class="panel guide-section"><span class="number-label">03</span><h2>Build on what you remember</h2><p>When a radical reaches Guru, it can unlock kanji that use it. Guru kanji unlock vocabulary. When 90% of a level’s kanji have reached Guru, the next level opens. Earned unlocks stay earned even if a stage later drops.</p></section><section class="panel guide-section"><span class="number-label">04</span><h2>Make it a family habit</h2><p>Each learner has separate progress. Sign in with your email and password to save progress to your account and continue on another device. Guest profiles stay in this browser. Export a backup from Settings whenever you want an extra copy.</p></section></div><section class="panel schedule-panel"><h2>The review rhythm</h2><p>Each label shows the wait at that stage. Levels 1–2 use WaniKani’s faster Apprentice timing; Level 3 onward uses the standard timing.</p>${[['Levels 1–2', ['2 hours', '4 hours', '8 hours', '23 hours']], ['Level 3 and up', ['4 hours', '8 hours', '23 hours', '47 hours']]].map(([label, early]) => `<h3 class="schedule-label">${label}</h3><div class="schedule-flow">${[...early.map((d, n) => `Apprentice ${n + 1}|${d}`), 'Guru 1|6 days 23 hours', 'Guru 2|13 days 23 hours', 'Master|29 days 23 hours', 'Enlightened|119 days 23 hours', 'Burned|Remembered'].map((t) => { const [n, d] = t.split('|'); return `<div><strong>${n}</strong><span>${d}</span></div>`; }).join('')}</div>`).join('')}<p class="page-note">This is an independent study app, not an official WaniKani client. Review times are kept exactly as scheduled when the app is updated.</p><a class="text-button" href="https://knowledge.wanikani.com/wanikani/srs-stages/" target="_blank" rel="noopener noreferrer">WaniKani’s SRS stages ${icon('arrow')}</a></section>`;
+}
+
+/** Render the Settings view from pre-resolved learner preferences and curriculum counts. */
+export function renderSettings({
+  profileName = '',
+  daysStudied = 0,
+  batchSize = 5,
+  dailyLessonTarget = 15,
+  reviewBatchSize = 0,
+  inCloud = false,
+  cloudEmail = '',
+  cloudError = false,
+  unknownCount = 0,
+  counts = { radical: 0, kanji: 0, vocabulary: 0 },
+  loadedLevels = [],
+} = {}) {
+  const c = counts || { radical: 0, kanji: 0, vocabulary: 0 };
+  const lv = loadedLevels || [];
+  return `<section class="page-intro"><div><div class="eyebrow">MAKE YOURSELF AT HOME</div><h1>Your study space</h1><p>A pace that fits you, and progress that stays yours.</p></div></section><div class="settings-grid"><section class="panel settings-section"><h2>Learner profile</h2><p>${inCloud ? 'Your account keeps your lessons and reviews in sync.' : 'Guest profiles have separate progress on this browser.'}</p><label class="field-label" for="profile-name">Your name</label><form id="rename-form" class="inline-form"><input id="profile-name" required maxlength="40" value="${esc(profileName)}"><button class="button secondary">Save name</button></form><label class="field-label" for="days-studied-input">Total days studied</label><form id="days-studied-form" class="inline-form"><input id="days-studied-input" type="number" min="0" max="99999" value="${esc(daysStudied)}" required><button class="button secondary">Save days</button></form><button class="text-button" data-action="profiles">${icon('people')} ${inCloud ? 'Manage account' : 'Manage guest learners'}</button><hr><h2>Lesson size</h2><p>Choose how many new subjects to learn in one sitting.</p><div class="batch-options">${[3, 5, 10].map((n) => `<button class="${batchSize === n ? 'selected' : ''}" data-batch="${n}" aria-pressed="${batchSize === n}">${n}<small>subjects</small></button>`).join('')}</div><hr><h2>Daily lesson target</h2><p>Pace your new lessons per day like WaniKani to prevent review avalanches.</p><div class="batch-options">${[5, 10, 15, 20, 0].map((n) => `<button class="${dailyLessonTarget === n ? 'selected' : ''}" data-daily-target="${n}" aria-pressed="${dailyLessonTarget === n}">${n === 0 ? 'Off' : n}<small>${n === 0 ? 'unlimited' : 'per day'}</small></button>`).join('')}</div><hr><h2>Review batch size</h2><p>Choose how many due reviews to tackle in one sitting.</p><div class="batch-options">${[10, 20, 50, 0].map((n) => `<button class="${reviewBatchSize === n ? 'selected' : ''}" data-review-batch="${n}" aria-pressed="${reviewBatchSize === n}">${n === 0 ? 'All' : n}<small>${n === 0 ? 'due reviews' : 'subjects'}</small></button>`).join('')}</div></section><section class="panel settings-section"><h2>Keep your progress safe</h2><p>${inCloud ? 'Your progress is saved to your cloud account after each completed lesson batch or review item. A backup gives you an extra copy.' : 'You’re using a guest profile. Progress lives in this browser until you sign in and transfer it to an empty account.'}</p>${inCloud ? `<div class="cloud-account">${icon('check')}<span><strong>${esc(cloudEmail || 'Your account')}</strong><small>${cloudError ? 'Sync needs attention' : 'Cloud progress connected'}</small></span></div><button class="text-button" data-action="change-password">${icon('lock')} Change password</button>` : `<button class="button secondary full-width" data-action="account">${icon('people')} Sign in to sync progress</button>`}<button class="button primary full-width" data-action="export">${icon('download')} Export my progress</button><label class="button secondary full-width import-label">Import a backup<input id="import-file" type="file" accept=".json,application/json" class="sr-only"></label>${unknownCount ? `<p class="small-note">${unknownCount} saved subject${unknownCount === 1 ? '' : 's'} belong to levels that aren’t loaded in this version. They are kept safely in your progress and backups.</p>` : ''}<p class="small-note">${inCloud ? 'Import is available for an empty cloud account. Existing cloud progress is never replaced by an import.' : 'Importing adds a new guest profile. Sign in to an empty account to transfer your guest progress to the cloud.'}</p><hr><h2>Review reminders</h2><div id="notification-settings" aria-live="polite">Checking notification support…</div><hr><h2>Already know Japanese?</h2><p>Run a placement check on your current level (and earlier ones). Strong scores mark items Guru I—dependents unlock, early 2-hour waits are skipped, and later reviews stay light.</p><button class="button secondary full-width" data-action="placement">Start placement check</button><hr><h2>About this little space</h2><p>Komorebi (木漏れ日) means sunlight filtering through leaves. This version includes ${c.radical.toLocaleString('en')} radicals, ${c.kanji.toLocaleString('en')} kanji, and ${c.vocabulary.toLocaleString('en')} vocabulary words${lv.length ? ` across Level${lv.length === 1 ? ` ${lv[0]}` : `s ${lv[0]}–${lv[lv.length - 1]}`}` : ''}.</p><p class="small-note">Study explanations are from your supplied WaniKani export. WaniKani is a trademark of Tofugu LLC. This app is independent and unaffiliated.</p></section></div>`;
+}
+
+/** Render the Cloud Account / Guest Profile status banner. */
+export function renderAccountBanner({
+  mode = 'guest',
+  cloud = {},
+  guest = {},
+  capabilities = {},
+} = {}) {
+  if (mode === 'cloud' && cloud.error) {
+    return `<div class="cloud-banner error" role="alert"><span>${esc(cloud.error)} ${cloud.hasPending ? 'Your unsynced progress is kept on this device.' : ''}</span><div class="auth-links"><button class="text-button" data-action="retry-cloud">${cloud.errorCode === 'AUTH_REQUIRED' ? 'Sign in again' : 'Retry'}</button>${cloud.hasPending ? '<button class="text-button" data-action="export">Export backup</button><button class="text-button" data-action="reload-cloud">Load cloud copy</button>' : ''}</div></div>`;
+  }
+  if (mode === 'cloud') {
+    return capabilities.canTransferGuest
+      ? `<div class="cloud-banner"><span>You have ${guest.activeSubjectCount ?? 0} subjects in your guest profile. Bring them into this empty account.</span><button class="text-button" data-action="upload-guest">Transfer guest progress ${icon('arrow')}</button></div>`
+      : '';
+  }
+  return `<div class="cloud-banner"><span>${cloud.configured ? 'Guest mode · Sign in to keep your progress in sync across devices.' : 'Guest preview · Cloud accounts haven’t been connected yet.'}</span><button class="text-button" data-action="account">${cloud.configured ? 'Sign in' : 'About accounts'} ${icon('arrow')}</button></div>`;
+}
+
+/** Render the failed-level curriculum data warning banner, if any levels failed to load. */
+export function renderDataBanner(failedLevels = []) {
+  if (!failedLevels?.length) return '';
+  return `<div class="storage-warning" role="status">Study data for Level${failedLevels.length === 1 ? '' : 's'} ${esc(failedLevels.join(', '))} could not be loaded. Your saved progress for ${failedLevels.length === 1 ? 'it' : 'them'} is kept and nothing has been removed. <button class="text-button" data-action="reload-page">Reload</button></div>`;
+}
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+const NAV_ITEMS = [
+  ['dashboard', 'home', 'Dashboard'],
+  ['library', 'book', 'Study library'],
+  ['guide', 'leaf', 'How it works'],
+  ['settings', 'settings', 'Settings'],
+];
+
+const STUDY_BREADCRUMBS = {
+  lesson: 'Lessons',
+  review: 'Reviews',
+  placement: 'Placement',
+};
+
+const VIEW_BREADCRUMBS = {
+  dashboard: 'Dashboard',
+  library: 'Study library',
+  guide: 'How it works',
+  settings: 'Settings',
+};
+
+/** Render the outer workspace shell (sidebar, topbar, status banners, main container, and footer). */
+export function renderWorkspaceShell({
+  view = 'dashboard',
+  studyMode = null,
+  contextActive = false,
+  dueReviews = 0,
+  level = 1,
+  profileName = '',
+  mode = 'guest',
+  cloud = {},
+  guest = {},
+  capabilities = {},
+  failedLevels = [],
+  mainContent = '',
+} = {}) {
+  const storageOK = guest?.storageOK !== false;
+  const navHtml = NAV_ITEMS.map(([id, iconName, label]) => (
+    `<button class="nav-link ${view === id ? 'active' : ''}" data-nav="${id}" ${view === id ? 'aria-current="page"' : ''}>${icon(iconName)}<span>${label}</span>${id === 'dashboard' && dueReviews ? `<span class="nav-count">${dueReviews}</span>` : ''}</button>`
+  )).join('');
+  const syncStatus = mode === 'cloud'
+    ? (cloud?.error ? 'Cloud sync needs attention' : 'Synced to your account')
+    : storageOK
+      ? 'Guest progress on this device'
+      : 'Saving unavailable';
+  const breadcrumb = studyMode
+    ? (STUDY_BREADCRUMBS[studyMode] || 'Practice')
+    : contextActive
+      ? 'Practice in context'
+      : (VIEW_BREADCRUMBS[view] || 'Dashboard');
+  const avatarInitial = Array.from(String(profileName || ''))[0]?.toUpperCase() || '';
+  const storageWarning = storageOK
+    ? ''
+    : '<div class="storage-warning">Your browser could not load or save progress. You can study, but export a backup before closing. Existing saved data has not been overwritten.</div>';
+  return `<a class="skip-link" href="#main">Skip to main content</a>
+ <aside class="sidebar">
+  <a class="brand" href="#dashboard" aria-label="Komorebi dashboard"><span class="brand-mark">木</span><span>komorebi<small>YOUR DAILY JAPANESE</small></span></a>
+  <div class="workspace-label">YOUR STUDY SPACE</div>
+  <nav aria-label="Main navigation">
+   ${navHtml}
+  </nav>
+  <div class="sidebar-bottom"><div class="small-sprout">${icon('leaf')}</div><h3>A little, every day.</h3><p>A few quiet minutes can take you a long way.</p><div class="sidebar-line"></div><span class="local-indicator"></span> ${syncStatus}</div>
+ </aside>
+ <div class="main-shell">
+  <header class="topbar"><span class="breadcrumb">My learning <span>/</span> <strong>${breadcrumb}</strong></span><div class="header-actions"><span class="level-pill" aria-label="Your level: ${esc(level)}">LEVEL <b>${pad2(level)}</b></span><button class="profile-button" data-action="profiles" aria-label="Your learner account"><span class="avatar">${esc(avatarInitial)}</span><span class="profile-name">${esc(profileName)}</span><span class="down-chevron">⌄</span></button></div></header>
+  <main id="main" tabindex="-1">${renderAccountBanner({ mode, cloud, guest, capabilities })}${renderDataBanner(failedLevels)}${storageWarning}${mainContent}</main>
+  <footer><span>木漏れ日 <span class="footer-dot">·</span> Sunlight through the leaves.</span><span>Inspired by WaniKani <span class="footer-dot">·</span> Made for a little daily growth</span></footer>
+ </div>`;
+}
