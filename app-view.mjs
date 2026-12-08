@@ -232,18 +232,18 @@ function timeUntil(timestamp, now = Date.now()) {
   return `in ${Math.ceil(hours / 24)} days`;
 }
 
-function renderSubjectTile(entry, { resolveImage, resolveStatus } = {}) {
-  const subject = entry?.subject || entry;
-  const st = entry?.status || resolveStatus?.(subject) || { state: 'locked', stage: 0, stageName: 'Locked' };
-  const cl = charLenClass(subject);
-  const srsIndicator = st.stage >= 5
-    ? `<span class="tile-srs-bar is-guru" title="${esc(st.stageName)}"></span>`
-    : st.stage > 0
-      ? `<span class="tile-srs-bar is-apprentice" title="${esc(st.stageName)}"><i class="${st.stage >= 1 ? 'on' : ''}"></i><i class="${st.stage >= 2 ? 'on' : ''}"></i><i class="${st.stage >= 3 ? 'on' : ''}"></i><i class="${st.stage >= 4 ? 'on' : ''}"></i></span>`
+function renderSubjectTile(subjectRecord, { resolveImage, resolveStatus } = {}) {
+  const subject = subjectRecord?.subject || subjectRecord;
+  const status = subjectRecord?.status || resolveStatus?.(subject) || { state: 'locked', stage: 0, stageName: 'Locked' };
+  const lenClass = charLenClass(subject);
+  const srsIndicator = status.stage >= 5
+    ? `<span class="tile-srs-bar is-guru" title="${esc(status.stageName)}"></span>`
+    : status.stage > 0
+      ? `<span class="tile-srs-bar is-apprentice" title="${esc(status.stageName)}"><i class="${status.stage >= 1 ? 'on' : ''}"></i><i class="${status.stage >= 2 ? 'on' : ''}"></i><i class="${status.stage >= 3 ? 'on' : ''}"></i><i class="${status.stage >= 4 ? 'on' : ''}"></i></span>`
       : '';
-  const statusLabel = st.state === 'locked' ? 'Locked' : st.stageName;
-  const ariaStatus = st.state === 'locked' ? 'locked' : st.stageName;
-  return `<button class="subject-tile ${esc(subject.type)} ${cl} ${st.state === 'locked' ? 'is-locked' : ''} ${st.stage >= 5 ? 'is-guru' : ''}" data-char-len="${glyphLength(subject)}" data-item="${esc(subject.id)}" title="${esc(subject.meaning)} · ${esc(statusLabel)}" aria-label="${esc(glyphLabel(subject))}, ${esc(subject.meaning)}, ${esc(ariaStatus)}"><span class="tile-glyph">${glyph(subject, '', { resolveImage })}</span>${st.state === 'locked' ? icon('lock') : ''}${srsIndicator}</button>`;
+  const statusLabel = status.state === 'locked' ? 'Locked' : status.stageName;
+  const ariaStatus = status.state === 'locked' ? 'locked' : status.stageName;
+  return `<button class="subject-tile ${esc(subject.type)} ${lenClass} ${status.state === 'locked' ? 'is-locked' : ''} ${status.stage >= 5 ? 'is-guru' : ''}" data-char-len="${glyphLength(subject)}" data-item="${esc(subject.id)}" title="${esc(subject.meaning)} · ${esc(statusLabel)}" aria-label="${esc(glyphLabel(subject))}, ${esc(subject.meaning)}, ${esc(ariaStatus)}"><span class="tile-glyph">${glyph(subject, '', { resolveImage })}</span>${status.state === 'locked' ? icon('lock') : ''}${srsIndicator}</button>`;
 }
 
 function renderForecast(forecast) {
@@ -354,7 +354,7 @@ export function renderDashboard({
 
   const dateLabel = new Date(now).toLocaleDateString('en', { weekday: 'short', month: 'short', day: 'numeric' });
   const levelBannerHtml = renderLevelStatusBanner({ selectedLevel, userLevel, nextLevel, failedLevels, levelProgress: lp });
-  const tilesHtml = subjects.map((entry) => renderSubjectTile(entry, { resolveImage, resolveStatus })).join('');
+  const tilesHtml = subjects.map((subjectRecord) => renderSubjectTile(subjectRecord, { resolveImage, resolveStatus })).join('');
 
   return `<section class="page-intro"><div><div class="eyebrow">THE EVERYDAY PRACTICE</div><h1>Your Japanese journey</h1><p>One character at a time. One step closer.</p></div><span class="date-label">${esc(dateLabel)}</span></section>
  <section class="hero"><div class="hero-copy"><span class="hero-tag"><span></span> A GOOD DAY TO BEGIN</span><h2>Small steps.<br><em>Lasting knowledge.</em></h2><p>Build your foundation with radicals, bring kanji<br class="desktop-br"> to life, and make new words your own.</p><button class="button primary" data-action="lessons" ${stats.lessons ? '' : 'disabled'}>${heroBtnText} ${icon('arrow')}</button><span class="hero-caption">${heroCaptionText}</span></div><div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div><span class="art-word word-one">日</span><span class="art-word word-two">山</span><span class="art-word word-three">人</span><span class="tree-tile">木</span><svg class="botanical" viewBox="0 0 180 220"><path d="M88 215C111 161 78 92 114 19"/><path d="M96 172C34 168 37 124 88 130C103 151 96 172 96 172Z"/><path d="M98 130C162 128 158 84 114 91C97 110 98 130 98 130Z"/><path d="M97 85C58 77 65 40 102 54C109 71 97 85 97 85Z"/><path d="M113 41C155 36 146 9 122 15C113 26 113 41 113 41Z"/></svg><span class="vertical-japanese">毎日、少しずつ。</span><span class="art-note">a little growth, every day</span></div></section>
