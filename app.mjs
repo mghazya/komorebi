@@ -2,7 +2,7 @@ import { createReviewNotifications } from './notifications.mjs';
 import { PUSH_PUBLIC_KEY } from './push-config.mjs';
 import { installQuizViewport } from './viewport.mjs';
 installQuizViewport();
-import { newProfile, statusFor, stats, toHiragana, matchesSearch, viewFromHash, learnerLevel, levelProgress, hasPassed, lessonsStartedToday, daysStudiedOf, hasStudiedToday, recordStudyDay, localDateKey, readingsOf } from './engine.mjs';
+import { newProfile, statusFor, stats, toHiragana, matchesSearch, viewFromHash, learnerLevel, levelProgress, hasPassed, daysStudiedOf, recordStudyDay, localDateKey, readingsOf, reviewForecast, studyHabitMilestones, dailyLessonPacing, srsTiers } from './engine.mjs';
 import { createProfileStore, batchSizeOf, reviewBatchSizeOf, dailyLessonTargetOf, unknownProgressIds, serializeBackup } from './profile.mjs';
 import { loadCurriculum, sanitizeSvg, svgDataUrl, isSafeImagePath } from './curriculum.mjs';
 import { createStudySession } from './study-session.mjs';
@@ -227,7 +227,7 @@ function dashboard(s) {
  const lp = levelProgress(items, p, selectedLevel);
  const nextLevel = nextLevelAfter(selectedLevel);
  const levelItems = items.filter(i => i.level === selectedLevel);
- const learnedInLevel = levelItems.filter(i => p.progress[i.id]?.stage > 0).length;
+ const learnedInLevel = levelItems.filter(i => statusOf(i, p).stage > 0).length;
  const nextFailed = nextLevel != null && curriculum?.failedLevels.includes(nextLevel);
 
  const canPrev = selectedLevel > minLevel;
@@ -272,12 +272,7 @@ function dashboard(s) {
  const passedInFilter = filter === 'radical' ? lp.radicalPassed : filter === 'kanji' ? lp.kanjiPassed : lp.vocabularyPassed;
 
  const next = s.nextReviewAt;
- const dailyTarget = dailyLessonTargetOf(p);
- const doneToday = lessonsStartedToday(p);
- const targetMet = dailyTarget > 0 && doneToday >= dailyTarget;
- const remainingToday = dailyTarget > 0 ? Math.max(0, dailyTarget - doneToday) : s.lessons;
- const displayLessons = dailyTarget > 0 ? Math.min(remainingToday, s.lessons) : s.lessons;
- const batchSize = batchSizeOf(p);
+ const { dailyTarget, doneToday, targetMet, remainingToday, displayLessons, batchSize } = dailyLessonPacing(p, s);
  const heroBtnText = targetMet
   ? 'Study extra lessons'
   : (s.learned ? 'Continue learning' : 'Let’s learn something');
@@ -396,19 +391,11 @@ function dashboard(s) {
    <button class="text-button" data-nav="library">Explore all subjects ${icon('arrow')}</button>
   </div>
  </section>
- <section class="panel growth-panel"><div class="panel-heading"><h2>Your growing knowledge</h2>${icon('leaf')}</div><div class="srs-grid">${[{name:'Apprentice',start:1,end:4},{name:'Guru',start:5,end:6},{name:'Master',start:7,end:7},{name:'Enlightened',start:8,end:8},{name:'Burned',start:9,end:9}].map((g,n)=>`<div class="srs-stat srs-${n}"><span class="srs-dot"></span><strong>${Object.values(p.progress).filter(x=>x&&x.stage>=g.start&&x.stage<=g.end).length}</strong><span>${g.name}</span></div>`).join('')}</div></section></div>
+ <section class="panel growth-panel"><div class="panel-heading"><h2>Your growing knowledge</h2>${icon('leaf')}</div><div class="srs-grid">${srsTiers(s).map((tier,n)=>`<div class="srs-stat srs-${n}"><span class="srs-dot"></span><strong>${tier.count}</strong><span>${tier.name}</span></div>`).join('')}</div></section></div>
  <aside class="dashboard-secondary"><section class="panel upcoming-panel"><div class="panel-heading"><h2>Coming up</h2>${icon('clock')}</div><span class="eyebrow">NEXT 24 HOURS</span>${upcoming(p)}<div class="quiet-note">${icon('leaf')}<span>${next?'A little space helps a memory take root.':'Finish your first lessons and your review schedule will grow here.'}</span></div></section>${daysStudiedCard(p)}</aside></div>`;
 }
 function daysStudiedCard(p) {
- const count = daysStudiedOf(p);
- const studiedToday = hasStudiedToday(p);
- const milestones = [10, 20, 30, 40, 50, 75, 100, 150, 200, 250, 300, 365, 500, 1000];
- const nextMilestone = milestones.find(m => m > count) || (Math.floor(count / 50) + 1) * 50;
- const prevMilestone = [...milestones].reverse().find(m => m <= count) || 0;
- const milestoneRange = Math.max(1, nextMilestone - prevMilestone);
- const progressInMilestone = Math.max(0, count - prevMilestone);
- const milestonePct = Math.min(100, Math.round((progressInMilestone / milestoneRange) * 100));
- const daysLeft = nextMilestone - count;
+ const { count, studiedToday, nextMilestone, milestonePct, daysLeft } = studyHabitMilestones(p);
  return `<section class="panel days-card"><div class="panel-heading"><div><span class="eyebrow">STUDY HABIT</span><h2>Consistency</h2></div>${icon('leaf')}</div><div class="days-stat-container"><div class="days-stat-number">${count}</div><div class="days-stat-meta"><span class="days-stat-label">total days studied</span><span class="days-badge ${studiedToday ? 'is-today' : ''}">${studiedToday ? `${icon('check')} Studied today` : 'Ready for today'}</span></div></div><div class="days-milestone"><div class="days-milestone-header"><span>Next milestone: <strong>${nextMilestone} days</strong></span><small>${daysLeft} day${daysLeft === 1 ? '' : 's'} to go</small></div><div class="progress-track" aria-label="Progress towards ${nextMilestone} days"><span style="width:${milestonePct}%"></span></div></div><p class="days-card-quote">“Small steps every day build lasting knowledge.”</p><button class="text-button" data-nav="guide">How spaced practice works ${icon('arrow')}</button></section>`;
 }
 function tile(item) {
@@ -422,8 +409,9 @@ function tile(item) {
  return `<button class="subject-tile ${item.type} ${cl} ${st.state==='locked'?'is-locked':''} ${st.stage>=5?'is-guru':''}" data-char-len="${glyphLength(item)}" data-item="${esc(item.id)}" title="${esc(item.meaning)} · ${esc(st.state==='locked'?'Locked':st.stageName)}" aria-label="${esc(glyphLabel(item))}, ${esc(item.meaning)}, ${esc(st.state==='locked'?'locked':st.stageName)}"><span class="tile-glyph">${glyph(item,'')}</span>${st.state==='locked'?icon('lock'):''}${srsIndicator}</button>`;
 }
 function upcoming(p) {
- const now=Date.now(), active=Object.values(p.progress).filter(x=>x&&x.stage<9).length||1, spans=[{label:'Now',min:-Infinity,max:0},{label:'In 4 hours',min:0,max:4},{label:'In 8 hours',min:4,max:8},{label:'Later today',min:8,max:24}];
- return `<div class="forecast">${spans.map((s,index)=>{const count=Object.values(p.progress).filter(x=>x&&x.stage<9 && (x.availableAt-now)/36e5>s.min && (x.availableAt-now)/36e5<=s.max).length;return `<div class="forecast-row"><span>${s.label}</span><div class="forecast-track"><span style="width:${count?Math.max(12,count/active*100):0}%"></span></div><strong>${count}</strong></div>`;}).join('')}</div>`;
+ const { active, buckets } = reviewForecast(p);
+ const scale = active || 1;
+ return `<div class="forecast">${buckets.map(({ label, count }) => `<div class="forecast-row"><span>${label}</span><div class="forecast-track"><span style="width:${count ? Math.max(12, count / scale * 100) : 0}%"></span></div><strong>${count}</strong></div>`).join('')}</div>`;
 }
 function libraryItems() {
  const lvl=libraryLevel??currentLevel();

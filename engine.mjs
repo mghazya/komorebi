@@ -1,4 +1,5 @@
 import { KANJI_READINGS } from './kanji-readings.mjs';
+import { batchSizeOf, dailyLessonTargetOf } from './profile.mjs';
 /**
  * Komorebi's WaniKani-inspired learning engine. No storage or DOM dependencies.
  *
@@ -549,6 +550,96 @@ export function stats(items, profile, now = Date.now(), ctx = {}) {
   return result;
 }
 
+const FORECAST_SPANS = Object.freeze([
+  { label: 'Now', minHours: -Infinity, maxHours: 0 },
+  { label: 'In 4 hours', minHours: 0, maxHours: 4 },
+  { label: 'In 8 hours', minHours: 4, maxHours: 8 },
+  { label: 'Later today', minHours: 8, maxHours: 24 },
+]);
+
+/**
+ * 24-hour Review forecast buckets and active Subject count for bar scaling.
+ */
+export function reviewForecast(profile, now = Date.now()) {
+  const activeRecords = Object.values(progressOf(profile)).filter(
+    (record) => record && Number.isFinite(record.stage) && record.stage > 0 && record.stage < 9
+  );
+  const buckets = FORECAST_SPANS.map((span) => ({ label: span.label, count: 0 }));
+  for (const record of activeRecords) {
+    if (!Number.isFinite(record.availableAt)) continue;
+    const hours = (record.availableAt - now) / HOUR;
+    const idx = FORECAST_SPANS.findIndex((span) => hours > span.minHours && hours <= span.maxHours);
+    if (idx !== -1) buckets[idx].count += 1;
+  }
+  return { active: activeRecords.length, buckets };
+}
+
+const STUDY_MILESTONES = Object.freeze([10, 20, 30, 40, 50, 75, 100, 150, 200, 250, 300, 365, 500, 1000]);
+
+/**
+ * Study-habit milestone metrics across fixed milestones and 50-day intervals above 1000.
+ */
+export function studyHabitMilestones(profile, now = Date.now()) {
+  const count = daysStudiedOf(profile, now);
+  const studiedToday = hasStudiedToday(profile, now);
+  const aboveMax = count >= STUDY_MILESTONES[STUDY_MILESTONES.length - 1];
+  const nextMilestone = aboveMax
+    ? (Math.floor(count / 50) + 1) * 50
+    : STUDY_MILESTONES.find((m) => m > count);
+  const prevMilestone = aboveMax
+    ? Math.floor(count / 50) * 50
+    : ([...STUDY_MILESTONES].reverse().find((m) => m <= count) || 0);
+  const milestoneRange = Math.max(1, nextMilestone - prevMilestone);
+  const progressInMilestone = Math.max(0, count - prevMilestone);
+  const milestonePct = Math.min(100, Math.round((progressInMilestone / milestoneRange) * 100));
+  const daysLeft = nextMilestone - count;
+  return { count, studiedToday, prevMilestone, nextMilestone, milestonePct, daysLeft };
+}
+
+/**
+ * Daily Lesson pacing metrics from Learner Profile preferences and available lesson count.
+ */
+export function dailyLessonPacing(profile, availableLessonsOrStats = 0, now = Date.now()) {
+  const rawLessons = typeof availableLessonsOrStats === 'object' && availableLessonsOrStats !== null
+    ? availableLessonsOrStats.lessons
+    : availableLessonsOrStats;
+  const available = Number.isFinite(rawLessons) ? Math.max(0, rawLessons) : 0;
+  const dailyTarget = dailyLessonTargetOf(profile);
+  const doneToday = lessonsStartedToday(profile, now);
+  const targetMet = dailyTarget > 0 && doneToday >= dailyTarget;
+  const remainingToday = dailyTarget > 0 ? Math.max(0, dailyTarget - doneToday) : available;
+  const displayLessons = dailyTarget > 0 ? Math.min(remainingToday, available) : available;
+  const batchSize = batchSizeOf(profile);
+  return { dailyTarget, doneToday, targetMet, remainingToday, displayLessons, batchSize };
+}
+
+const SRS_TIER_RANGES = Object.freeze([
+  { name: 'Apprentice', start: 1, end: 4 },
+  { name: 'Guru', start: 5, end: 6 },
+  { name: 'Master', start: 7, end: 7 },
+  { name: 'Enlightened', start: 8, end: 8 },
+  { name: 'Burned', start: 9, end: 9 },
+]);
+
+/**
+ * SRS tier totals derived from stats().stages (or a stage distribution array).
+ */
+export function srsTiers(stagesOrStats) {
+  const stages = Array.isArray(stagesOrStats)
+    ? stagesOrStats
+    : Array.isArray(stagesOrStats?.stages)
+      ? stagesOrStats.stages
+      : [];
+  return SRS_TIER_RANGES.map(({ name, start, end }) => {
+    let count = 0;
+    for (let stage = start; stage <= end; stage += 1) {
+      const value = stages[stage];
+      if (Number.isFinite(value)) count += value;
+    }
+    return { name, count };
+  });
+}
+
 /** Exact normalized matches only: no edit-distance guesses or semantic fuzzing. */
 export function normalizeMeaning(value) {
   return String(value ?? '')
@@ -792,7 +883,7 @@ export function subjectInfo(subject, { revealMeaning = true, revealReading = tru
       character: c?.character || '',
       fallbackType: c?.id?.startsWith('radical:') ? 'radical' : 'kanji',
     })),
-    sentences: revealMeaning && revealReading && subject.sentences?.length
+    sentences: revealMeaning && subject.sentences?.length
       ? subject.sentences.map((s) => ({
           japanese: s?.japanese || '',
           english: s?.english || '',
