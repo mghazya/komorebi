@@ -53,16 +53,12 @@ function renderContextTokens(tokenList) {
     if (tok.kind === 'punct') {
       return `<span class="context-word-punct">${esc(tok.text)}</span>`;
     }
-    if (tok.kind === 'blank') {
-      const blankHtml = '<span class="context-word-blank" aria-label="blank">（　）</span>';
-      return tok.trailingPunct
-        ? `<span class="context-word-cluster">${blankHtml}<span class="context-word-punct">${esc(tok.trailingPunct)}</span></span>`
-        : blankHtml;
-    }
-    const btnHtml = `<button type="button" class="context-word-btn ${tok.active ? 'is-active' : ''}" data-action="context-word-help" data-word-index="${tok.wordIndex}" aria-expanded="${tok.active}" aria-controls="context-word-help-tray" title="Tap or click for reading and meaning">${esc(tok.text)}</button>`;
+    const tokenHtml = tok.kind === 'blank'
+      ? '<span class="context-word-blank" aria-label="blank">（　）</span>'
+      : `<button type="button" class="context-word-btn ${tok.active ? 'is-active' : ''}" data-action="context-word-help" data-word-index="${tok.wordIndex}" aria-expanded="${tok.active}" aria-controls="context-word-help-tray" title="Tap or click for reading and meaning">${esc(tok.text)}</button>`;
     return tok.trailingPunct
-      ? `<span class="context-word-cluster">${btnHtml}<span class="context-word-punct">${esc(tok.trailingPunct)}</span></span>`
-      : btnHtml;
+      ? `<span class="context-word-cluster">${tokenHtml}<span class="context-word-punct">${esc(tok.trailingPunct)}</span></span>`
+      : tokenHtml;
   }).join('');
 }
 
@@ -72,53 +68,53 @@ function renderContextSources(sources) {
 }
 
 /** Render the Practice in Context session view (saving, done summary, or active question). */
-export function renderContextSession(cv, { resolveImage } = {}) {
-  if (cv.phase === 'saving') {
+export function renderContextSession(contextView, { resolveImage } = {}) {
+  if (contextView.phase === 'saving') {
     return `<section class="session-done session-saving" aria-busy="true"><div class="done-icon">${icon('clock')}</div><span class="eyebrow">PRACTICE IN CONTEXT</span><h1>Saving your practice completion…</h1><p role="status">Please keep this page open. Your summary appears as soon as it is saved.</p></section>`;
   }
 
-  if (cv.phase === 'done') {
-    const score = cv.score;
-    const fu = score.followUp || { attempted: 0, correct: 0, workedExamplesShown: 0, items: {} };
-    const followUpSentence = fu.attempted > 0
-      ? ` On the follow-up questions for the ${fu.attempted} missed item${fu.attempted === 1 ? '' : 's'}, you understood ${fu.correct} of ${fu.attempted}${fu.workedExamplesShown ? ` and reviewed ${fu.workedExamplesShown} worked example${fu.workedExamplesShown === 1 ? '' : 's'}` : ''}.`
+  if (contextView.phase === 'done') {
+    const score = contextView.score;
+    const followUp = score.followUp || { attempted: 0, correct: 0, workedExamplesShown: 0, items: {} };
+    const followUpSentence = followUp.attempted > 0
+      ? ` On the follow-up questions for the ${followUp.attempted} missed item${followUp.attempted === 1 ? '' : 's'}, you understood ${followUp.correct} of ${followUp.attempted}${followUp.workedExamplesShown ? ` and reviewed ${followUp.workedExamplesShown} worked example${followUp.workedExamplesShown === 1 ? '' : 's'}` : ''}.`
       : '';
-    const recapRows = cv.recap.map((r) => {
-      const statusBadge = r.firstCorrect
+    const recapRows = contextView.recap.map((recapItem) => {
+      const statusBadge = recapItem.firstCorrect
         ? '<span class="context-recap-badge is-correct">First try: Correct</span>'
         : '<span class="context-recap-badge is-missed">First try: Missed</span>';
-      const followUpBadge = !r.firstCorrect && r.followUpResult
-        ? (r.followUpResult.correct
+      const followUpBadge = !recapItem.firstCorrect && recapItem.followUpResult
+        ? (recapItem.followUpResult.correct
           ? '<span class="context-recap-badge is-followup-ok">Follow-up: Understood</span>'
           : '<span class="context-recap-badge is-worked">Follow-up: Missed · Worked example reviewed</span>')
         : '';
-      return `<li class="context-recap-item"><div class="context-recap-main"><strong>Q${r.index + 1} · <span lang="ja">${esc(r.pattern)}</span></strong><span class="context-recap-jp" lang="ja">${esc(r.japanese)}</span></div><div class="context-recap-badges">${statusBadge}${followUpBadge}</div></li>`;
+      return `<li class="context-recap-item"><div class="context-recap-main"><strong>Q${recapItem.index + 1} · <span lang="ja">${esc(recapItem.pattern)}</span></strong><span class="context-recap-jp" lang="ja">${esc(recapItem.japanese)}</span></div><div class="context-recap-badges">${statusBadge}${followUpBadge}</div></li>`;
     }).join('');
-    const sourcesHtml = renderContextSources(cv.pack.sources);
-    const nextPackMeta = cv.nextPack;
-    return `<section class="session-done context-done"><div class="done-icon">${icon('check')}</div><span class="eyebrow">${esc(cv.eyebrow)}</span><h1>Practice complete.</h1><p>${score.correct} of ${score.total} answered right on the first attempt.${followUpSentence}${cv.saveFailed ? ' Your completion could not be saved right now, so your profile is unchanged.' : ' Saved to your learner profile under Practice in context. Your kanji stages and review dates are unchanged.'}</p><div class="result-cards"><div><strong>${score.correct}/${score.total}</strong><span>correct on first attempt</span></div><div><strong>${fu.attempted ? `${fu.correct}/${fu.attempted}` : 'None needed'}</strong><span>${fu.attempted ? 'understood on follow-up' : 'all right on first try'}</span></div><div><strong>${cv.pack.patterns.length}</strong><span>grammar patterns practiced</span></div></div><div class="context-recap-box" aria-label="Question breakdown"><span class="info-eyebrow">FIRST ATTEMPT &amp; FOLLOW-UP BREAKDOWN</span><ul class="context-recap-list">${recapRows}</ul></div><div class="context-done-actions"><button class="button primary" type="button" data-action="finish">Back to your dashboard ${icon('arrow')}</button>${nextPackMeta ? `<button class="button secondary" type="button" data-action="context-practice" data-pack="${esc(nextPackMeta.id)}">Open ${esc(nextPackMeta.title)} · ${esc(nextPackMeta.label)} ${icon('arrow')}</button>` : ''}<button class="button secondary" type="button" data-action="context-practice" data-pack="${esc(cv.pack.id)}">Practice again</button></div>${sourcesHtml}</section>`;
+    const sourcesHtml = renderContextSources(contextView.pack.sources);
+    const nextPackMeta = contextView.nextPack;
+    return `<section class="session-done context-done"><div class="done-icon">${icon('check')}</div><span class="eyebrow">${esc(contextView.eyebrow)}</span><h1>Practice complete.</h1><p>${score.correct} of ${score.total} answered right on the first attempt.${followUpSentence}${contextView.saveFailed ? ' Your completion could not be saved right now, so your profile is unchanged.' : ' Saved to your learner profile under Practice in context. Your kanji stages and review dates are unchanged.'}</p><div class="result-cards"><div><strong>${score.correct}/${score.total}</strong><span>correct on first attempt</span></div><div><strong>${followUp.attempted ? `${followUp.correct}/${followUp.attempted}` : 'None needed'}</strong><span>${followUp.attempted ? 'understood on follow-up' : 'all right on first try'}</span></div><div><strong>${contextView.pack.patterns.length}</strong><span>grammar patterns practiced</span></div></div><div class="context-recap-box" aria-label="Question breakdown"><span class="info-eyebrow">FIRST ATTEMPT &amp; FOLLOW-UP BREAKDOWN</span><ul class="context-recap-list">${recapRows}</ul></div><div class="context-done-actions"><button class="button primary" type="button" data-action="finish">Back to your dashboard ${icon('arrow')}</button>${nextPackMeta ? `<button class="button secondary" type="button" data-action="context-practice" data-pack="${esc(nextPackMeta.id)}">Open ${esc(nextPackMeta.title)} · ${esc(nextPackMeta.label)} ${icon('arrow')}</button>` : ''}<button class="button secondary" type="button" data-action="context-practice" data-pack="${esc(contextView.pack.id)}">Practice again</button></div>${sourcesHtml}</section>`;
   }
 
-  const pattern = cv.pattern;
-  const activeQ = cv.activeQuestion;
-  const sourcesHtml = renderContextSources(cv.pack.sources);
-  const workedExample = cv.feedback?.workedExample;
+  const pattern = contextView.pattern;
+  const activeQ = contextView.activeQuestion;
+  const sourcesHtml = renderContextSources(contextView.pack.sources);
+  const workedExample = contextView.feedback?.workedExample;
   const workedExampleHtml = workedExample
     ? `<div class="context-worked-example" role="region" aria-label="Worked example"><span class="info-eyebrow">WORKED EXAMPLE · <span lang="ja">${esc(pattern.pattern)}</span></span><p class="context-worked-jp" lang="ja">${esc(workedExample.japanese)}</p>${workedExample.reading ? `<p class="context-reading" lang="ja">${esc(workedExample.reading)}</p>` : ''}<p class="context-worked-en">${esc(workedExample.englishText)}</p><p class="context-worked-breakdown">${esc(workedExample.breakdown)}</p></div>`
     : '';
 
-  const promptBodyHtml = cv.dialogue
-    ? `<div class="context-dialogue" lang="ja" role="group" aria-label="${esc(activeQ.japanese)}">${cv.dialogue.map((turn) => {
+  const promptBodyHtml = contextView.dialogue
+    ? `<div class="context-dialogue" lang="ja" role="group" aria-label="${esc(activeQ.japanese)}">${contextView.dialogue.map((turn) => {
         const tokensHtml = turn.tokens.length ? renderContextTokens(turn.tokens) : esc(turn.japanese);
         const turnReadingHtml = turn.reading
           ? `<p class="context-reading context-dialogue-reading" lang="ja">${esc(turn.reading)}</p>`
           : '';
         return `<div class="context-dialogue-turn" data-speaker="${esc(turn.speaker)}"><span class="context-speaker-label" aria-label="Speaker ${esc(turn.speaker)}">${esc(turn.speaker)}:</span><div class="context-dialogue-content"><div class="context-sentence-jp context-dialogue-jp">${tokensHtml}</div>${turnReadingHtml}</div></div>`;
       }).join('')}</div>`
-    : `<p class="context-sentence-jp" lang="ja" aria-label="${esc(activeQ.japanese)}">${cv.tokens ? renderContextTokens(cv.tokens) : esc(activeQ.japanese)}</p>`;
+    : `<p class="context-sentence-jp" lang="ja" aria-label="${esc(activeQ.japanese)}">${contextView.tokens ? renderContextTokens(contextView.tokens) : esc(activeQ.japanese)}</p>`;
 
-  const activeWord = cv.wordHelp?.activeWord;
-  const wordHelpTrayHtml = cv.wordHelp?.available
+  const activeWord = contextView.wordHelp?.activeWord;
+  const wordHelpTrayHtml = contextView.wordHelp?.available
     ? `<div class="context-word-help-tray ${activeWord ? 'has-word' : 'is-idle'}" id="context-word-help-tray" role="region" aria-live="polite">` +
       (activeWord
         ? '<div class="context-word-help-card">' +
@@ -141,5 +137,5 @@ export function renderContextSession(cv, { resolveImage } = {}) {
     ? `<div class="context-subjects-row"><span class="info-eyebrow">FAMILIAR LEVEL 1 SUBJECTS</span><div class="component-list">${pattern.linkedSubjects.map((subj) => `<button type="button" class="component-chip ${subj.type}" data-action="view-subject" data-item="${esc(subj.id)}" title="${esc(subj.meaning)} (${subj.type})"><b>${glyph(subj, '', { resolveImage })}</b><span class="component-name"><strong>${esc(subj.meaning)}</strong><small>${subj.type}</small></span></button>`).join('')}</div></div>`
     : '';
 
-  return `<section class="session-header"><div class="session-header-left"><button class="text-button" type="button" data-action="exit-session">${icon('back')} Dashboard</button></div><span>Practice in context <b>·</b> ${esc(cv.pack.label)} <b>·</b> Question ${cv.position + 1} of ${cv.totalQuestions}${cv.inFollowUp ? ' (Follow-up)' : ''}</span></section><div class="session-progress" role="progressbar" aria-label="Practice progress" aria-valuenow="${cv.resolvedCount}" aria-valuemin="0" aria-valuemax="${cv.totalQuestions}"><span style="width:${cv.progressPct}%"></span></div><div class="context-card"><section class="context-pattern-box" aria-labelledby="context-pattern-heading"><div class="context-pattern-head"><span class="eyebrow">PATTERN ${pattern.index + 1} OF ${pattern.total} · ${esc(cv.pack.title.toUpperCase())}</span><span class="context-pack-badge">${esc(cv.pack.label)}</span></div><h2 id="context-pattern-heading" class="context-pattern-title"><span lang="ja">${esc(pattern.pattern)}</span> <small>— ${esc(pattern.gloss)}</small></h2><p class="context-pattern-summary">${esc(pattern.summary)}${pattern.readingNote ? ` <span class="context-reading-note">${esc(pattern.readingNote)}</span>` : ''}</p><div class="context-examples" aria-label="Pattern examples">${pattern.examples.map((ex, idx) => `<div class="context-example-item"><span class="context-example-num">Ex ${idx + 1}</span><div class="context-example-body"><p class="context-example-jp" lang="ja">${esc(ex.japanese)}</p>${ex.reading ? `<p class="context-reading" lang="ja">${esc(ex.reading)}</p>` : ''}<p class="context-example-en">${esc(ex.english)}</p>${ex.gloss ? `<small class="context-gloss">Glosses: ${esc(ex.gloss)}</small>` : ''}</div></div>`).join('')}</div>${linkedSubjectsHtml}</section><section class="context-question-box ${cv.inFollowUp ? 'is-followup' : ''}" aria-labelledby="context-question-heading"><div class="context-question-top"><span class="eyebrow">${cv.eyebrow}</span><button type="button" class="button secondary context-reading-btn" data-action="toggle-context-reading" aria-pressed="${Boolean(cv.showReading)}">${icon(cv.showReading ? 'eyeOff' : 'eye')} <span>${cv.showReading ? 'Hide reading' : 'Show reading'}</span></button></div><h1 id="context-question-heading">${esc(activeQ.prompt)}</h1><div class="context-prompt-sentence">${promptBodyHtml}${wordHelpTrayHtml}${cv.targetMeaningText ? `<p class="context-target-meaning">${esc(cv.targetMeaningText)}</p>` : ''}${cv.reading ? `<p class="context-reading" lang="ja">${esc(cv.reading)}</p>` : ''}${activeQ.gloss ? `<p class="context-gloss">Glosses: ${esc(activeQ.gloss)}</p>` : ''}</div><div class="context-choices" role="group" aria-labelledby="context-question-heading">${cv.choices.map((c) => `<button type="button" class="context-choice ${c.stateClass}" data-context-choice="${esc(c.id)}" ${c.disabled ? 'disabled' : ''} aria-pressed="${c.isSelected}"><span class="context-choice-letter">${esc(c.id)}</span><span class="context-choice-text" ${c.lang === 'ja' ? 'lang="ja"' : ''}>${esc(c.text)}</span></button>`).join('')}</div>${cv.feedback ? `<div class="answer-feedback context-feedback ${cv.feedback.correct ? 'correct' : 'incorrect'}" role="status"><strong>${cv.feedback.correct ? `Choice ${esc(cv.feedback.choiceId)} is correct` : `Why Choice ${esc(cv.feedback.choiceId)} doesn’t work`}</strong><span>${esc(cv.feedback.explanation)}</span></div>` : ''}${workedExampleHtml}${cv.canStartFollowUp ? `<button type="button" class="button primary full-width context-next-btn" data-action="start-context-followup">Try follow-up question ${icon('arrow')}</button>` : ''}${cv.canAdvance ? `<button type="button" class="button primary full-width context-next-btn" data-action="next-context-question">${esc(cv.nextActionLabel)} ${icon('arrow')}</button>` : ''}${sourcesHtml}</section></div><p class="session-footnote">First-attempt answers and follow-up questions are recorded separately so you can see both what you missed and what you understood afterward. Completing, missing, or leaving a question never changes your kanji stages or review dates.</p>`;
+  return `<section class="session-header"><div class="session-header-left"><button class="text-button" type="button" data-action="exit-session">${icon('back')} Dashboard</button></div><span>Practice in context <b>·</b> ${esc(contextView.pack.label)} <b>·</b> Question ${contextView.position + 1} of ${contextView.totalQuestions}${contextView.inFollowUp ? ' (Follow-up)' : ''}</span></section><div class="session-progress" role="progressbar" aria-label="Practice progress" aria-valuenow="${contextView.resolvedCount}" aria-valuemin="0" aria-valuemax="${contextView.totalQuestions}"><span style="width:${contextView.progressPct}%"></span></div><div class="context-card"><section class="context-pattern-box" aria-labelledby="context-pattern-heading"><div class="context-pattern-head"><span class="eyebrow">PATTERN ${pattern.index + 1} OF ${pattern.total} · ${esc(contextView.pack.title.toUpperCase())}</span><span class="context-pack-badge">${esc(contextView.pack.label)}</span></div><h2 id="context-pattern-heading" class="context-pattern-title"><span lang="ja">${esc(pattern.pattern)}</span> <small>— ${esc(pattern.gloss)}</small></h2><p class="context-pattern-summary">${esc(pattern.summary)}${pattern.readingNote ? ` <span class="context-reading-note">${esc(pattern.readingNote)}</span>` : ''}</p><div class="context-examples" aria-label="Pattern examples">${pattern.examples.map((ex, idx) => `<div class="context-example-item"><span class="context-example-num">Ex ${idx + 1}</span><div class="context-example-body"><p class="context-example-jp" lang="ja">${esc(ex.japanese)}</p>${ex.reading ? `<p class="context-reading" lang="ja">${esc(ex.reading)}</p>` : ''}<p class="context-example-en">${esc(ex.english)}</p>${ex.gloss ? `<small class="context-gloss">Glosses: ${esc(ex.gloss)}</small>` : ''}</div></div>`).join('')}</div>${linkedSubjectsHtml}</section><section class="context-question-box ${contextView.inFollowUp ? 'is-followup' : ''}" aria-labelledby="context-question-heading"><div class="context-question-top"><span class="eyebrow">${contextView.eyebrow}</span><button type="button" class="button secondary context-reading-btn" data-action="toggle-context-reading" aria-pressed="${Boolean(contextView.showReading)}">${icon(contextView.showReading ? 'eyeOff' : 'eye')} <span>${contextView.showReading ? 'Hide reading' : 'Show reading'}</span></button></div><h1 id="context-question-heading">${esc(activeQ.prompt)}</h1><div class="context-prompt-sentence">${promptBodyHtml}${wordHelpTrayHtml}${contextView.targetMeaningText ? `<p class="context-target-meaning">${esc(contextView.targetMeaningText)}</p>` : ''}${contextView.reading ? `<p class="context-reading" lang="ja">${esc(contextView.reading)}</p>` : ''}${activeQ.gloss ? `<p class="context-gloss">Glosses: ${esc(activeQ.gloss)}</p>` : ''}</div><div class="context-choices" role="group" aria-labelledby="context-question-heading">${contextView.choices.map((c) => `<button type="button" class="context-choice ${c.stateClass}" data-context-choice="${esc(c.id)}" ${c.disabled ? 'disabled' : ''} aria-pressed="${c.isSelected}"><span class="context-choice-letter">${esc(c.id)}</span><span class="context-choice-text" ${c.lang === 'ja' ? 'lang="ja"' : ''}>${esc(c.text)}</span></button>`).join('')}</div>${contextView.feedback ? `<div class="answer-feedback context-feedback ${contextView.feedback.correct ? 'correct' : 'incorrect'}" role="status"><strong>${contextView.feedback.correct ? `Choice ${esc(contextView.feedback.choiceId)} is correct` : `Why Choice ${esc(contextView.feedback.choiceId)} doesn’t work`}</strong><span>${esc(contextView.feedback.explanation)}</span></div>` : ''}${workedExampleHtml}${contextView.canStartFollowUp ? `<button type="button" class="button primary full-width context-next-btn" data-action="start-context-followup">Try follow-up question ${icon('arrow')}</button>` : ''}${contextView.canAdvance ? `<button type="button" class="button primary full-width context-next-btn" data-action="next-context-question">${esc(contextView.nextActionLabel)} ${icon('arrow')}</button>` : ''}${sourcesHtml}</section></div><p class="session-footnote">First-attempt answers and follow-up questions are recorded separately so you can see both what you missed and what you understood afterward. Completing, missing, or leaving a question never changes your kanji stages or review dates.</p>`;
 }
