@@ -233,10 +233,14 @@ function libraryItems() {
  return items.filter(i=>(lvl==='all'||i.level===lvl));
 }
 function library() {
- const p = profile();
- const learner = currentLevel(p);
- const lvl = libraryLevel ?? learner;
- const filtered = libraryItems().filter((i) => (filter === 'all' || i.type === filter) && matchesSearch(i, search));
+ const currentProfile = profile();
+ const learner = currentLevel(currentProfile);
+ const availableLevels = curriculum?.availableLevels || [];
+ if (libraryLevel !== null && libraryLevel !== 'all' && availableLevels.length && !availableLevels.includes(libraryLevel)) {
+  libraryLevel = learner;
+ }
+ const selectedLevel = libraryLevel ?? learner;
+ const filtered = libraryItems().filter((subject) => (filter === 'all' || subject.type === filter) && matchesSearch(subject, search));
  const pages = Math.max(1, Math.ceil(filtered.length / LIBRARY_PAGE_SIZE));
  if (libraryPage >= pages) libraryPage = pages - 1;
  if (libraryPage < 0) libraryPage = 0;
@@ -248,13 +252,13 @@ function library() {
   totalSubjects: curriculum?.counts.total ?? items.length,
   filteredCount: filtered.length,
   loadedLevelsCount: curriculum?.loadedLevels.length || 1,
-  availableLevels: curriculum?.availableLevels || [],
+  availableLevels,
   failedLevels: curriculum?.failedLevels || [],
-  selectedLevel: lvl,
+  selectedLevel,
   learnerLevel: learner,
   filter,
   search,
-  subjects: shown.map((subject) => ({ subject, status: statusOf(subject, p) })),
+  subjects: shown.map((subject) => ({ subject, status: statusOf(subject, currentProfile) })),
  }, { resolveImage });
 }
 function guide() {

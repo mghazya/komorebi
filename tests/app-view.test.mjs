@@ -658,8 +658,14 @@ test('renderStudyLibrary renders pagination buttons with accurate disabled state
     page: 2,
     pageSize: 48,
     filteredCount: 100,
+    subjects: [
+      { subject: { id: 'radical:97', type: 'radical', level: 1, character: '一', meaning: 'One' }, status: { state: 'locked', stageName: 'Locked' } },
+      { subject: { id: 'radical:98', type: 'radical', level: 1, character: '二', meaning: 'Two' }, status: { state: 'locked', stageName: 'Locked' } },
+      { subject: { id: 'radical:99', type: 'radical', level: 1, character: '三', meaning: 'Three' }, status: { state: 'locked', stageName: 'Locked' } },
+      { subject: { id: 'radical:100', type: 'radical', level: 1, character: '四', meaning: 'Four' }, status: { state: 'locked', stageName: 'Locked' } },
+    ],
   }));
-  assert.match(lastPageHtml, /Showing 97–98 of 100/);
+  assert.match(lastPageHtml, /Showing 97–100 of 100/);
   assert.match(lastPageHtml, /<span>Page 3 of 3<\/span>/);
   assert.match(lastPageHtml, /<button class="button secondary" data-page="prev" >/);
   assert.match(lastPageHtml, /<button class="button secondary" data-page="next" disabled>/);
