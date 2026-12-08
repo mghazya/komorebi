@@ -555,7 +555,7 @@ function makeLibraryInput(overrides = {}) {
         status: { state: 'lesson', stage: 0, stageName: 'Lesson' },
       },
       {
-        subject: { id: 'kanji:山', type: 'kanji', level: 1, character: '山', meaning: 'Mountain', onyomi: ['さん'], kunyomi: ['やま'], nanori: [] },
+        subject: { id: 'kanji:山', type: 'kanji', level: 1, character: '山', meaning: 'Mountain', readings: ['さん', 'やま'] },
         status: { state: 'srs', stage: 5, stageName: 'Guru I' },
       },
     ],

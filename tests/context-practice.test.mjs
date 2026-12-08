@@ -23,7 +23,7 @@ import {
   createContextPractice,
 } from '../context.mjs';
 import { runMechanicalChecks } from '../scripts/validate-context-packs.mjs';
-import { renderStudySession } from '../app-view.mjs';
+import { renderStudySession, renderDashboard } from '../app-view.mjs';
 import { verifyReleaseAssets } from '../scripts/release-assets.mjs';
 import {
   createProfileStore,
@@ -1454,17 +1454,10 @@ test('Browser UI dashboard and Review completion screen consume contextPractice.
     getProfile: () => activeProfile,
   });
 
-  const dashboardCode = appSource.slice(
-    appSource.indexOf('function dashboard('),
-    appSource.indexOf('function daysStudiedCard(')
-  );
-  const renderCode = appSource.slice(
-    appSource.indexOf('function render('),
-    appSource.indexOf('function dashboard(')
-  );
+  const renderStart = appSource.indexOf('function render(');
+  const renderEnd = appSource.indexOf('\nfunction ', renderStart + 1);
+  const renderCode = appSource.slice(renderStart, renderEnd < 0 ? undefined : renderEnd);
 
-  assert.match(dashboardCode, /contextPractice\.catalog\(/);
-  assert.doesNotMatch(dashboardCode, /four progressive packs/);
   assert.match(renderCode, /contextPractice\.catalog\(/);
   assert.match(renderCode, /nextGrammarPack/);
   assert.doesNotMatch(appSource, /data-pack="pack:beginner-1"/);
@@ -1473,6 +1466,16 @@ test('Browser UI dashboard and Review completion screen consume contextPractice.
   assert.equal(initialCatalog.totalPacks, 10);
   assert.equal(initialCatalog.completedCount, 0);
   assert.equal(initialCatalog.nextPack.id, 'pack:beginner-1');
+  const dashboardHtml = renderDashboard({
+    selectedLevel: 1,
+    userLevel: 1,
+    availableLevels: [1],
+    contextCatalog: initialCatalog,
+    now: Date.UTC(2026, 11, 8, 12, 0),
+  });
+  assert.match(dashboardHtml, /10 packs/);
+  assert.match(dashboardHtml, /across 10 progressive packs/);
+  assert.doesNotMatch(dashboardHtml, /four progressive packs/);
   const initialDoneHtml = renderStudySession(
     { phase: 'done', mode: 'review', completion: { finishedCount: 1, accuracy: 100 } },
     { nextGrammarPack: initialCatalog.nextPack }

@@ -6,7 +6,7 @@ import {feedbackSummary,hintBanners} from '../quiz.mjs';
 import {checkAnswer, subjectKindLabel, meaningPrompt, meaningSubtext, answerInputLabel, readingPrompt, readingSubtext, readingTypeLabel, subjectInfo, newProfile} from '../engine.mjs';
 import {renderBuildingBlocks, renderSubjectInfoDrawer} from '../subject-view.mjs';
 import {createStudySession} from '../study-session.mjs';
-import {renderStudySession} from '../app-view.mjs';
+import {renderStudySession, renderDashboard} from '../app-view.mjs';
 const app=fs.readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
 function fn(name){const start=app.indexOf(`function ${name}(`);assert.ok(start>=0);const tail=app.slice(start);const end=tail.indexOf('\nfunction ',1);return end<0?tail:tail.slice(0,end);}
 import {KANJI_READINGS} from '../kanji-readings.mjs';
@@ -210,7 +210,19 @@ test('Security: index.html has Content-Security-Policy and Referrer-Policy', () 
 });
 
 test('Dashboard: subject-grid receives is-vocabulary class when filter is vocabulary', () => {
- assert.match(app, /class="subject-grid\s+\$\{filter==='vocabulary'\?'is-vocabulary':''\}"/, 'subject-grid must conditionally receive is-vocabulary class');
+ const baseInput = {
+  selectedLevel: 1,
+  userLevel: 1,
+  availableLevels: [1],
+  nextLevel: 2,
+  subjects: [{ id: 'vocab:test', type: 'vocabulary', level: 1, character: '木', meaning: 'Tree' }],
+  now: Date.UTC(2026, 11, 8, 12, 0),
+ };
+ const vocabHtml = renderDashboard({ ...baseInput, filter: 'vocabulary' });
+ assert.match(vocabHtml, /class="subject-grid is-vocabulary"/, 'subject-grid must receive is-vocabulary class for vocabulary filter');
+
+ const kanjiHtml = renderDashboard({ ...baseInput, filter: 'kanji' });
+ assert.doesNotMatch(kanjiHtml, /class="subject-grid is-vocabulary"/, 'subject-grid must omit is-vocabulary class for non-vocabulary filter');
 
  const css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
  assert.match(css, /\.subject-grid\.is-vocabulary\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;/s, 'is-vocabulary must use flex-wrap');

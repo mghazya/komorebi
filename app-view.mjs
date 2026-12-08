@@ -5,6 +5,7 @@
  */
 
 import { isSafeImagePath } from './curriculum.mjs';
+import { readingsOf } from './engine.mjs';
 import {
   esc,
   safeHref,
@@ -450,4 +451,47 @@ export function renderDashboard({
  </section>
  <section class="panel growth-panel"><div class="panel-heading"><h2>Your growing knowledge</h2>${icon('leaf')}</div><div class="srs-grid">${tiers.map((tier, n) => `<div class="srs-stat srs-${n}"><span class="srs-dot"></span><strong>${tier.count}</strong><span>${esc(tier.name)}</span></div>`).join('')}</div></section></div>
  <aside class="dashboard-secondary"><section class="panel upcoming-panel"><div class="panel-heading"><h2>Coming up</h2>${icon('clock')}</div><span class="eyebrow">NEXT 24 HOURS</span>${renderForecast(forecast)}<div class="quiet-note">${icon('leaf')}<span>${next ? 'A little space helps a memory take root.' : 'Finish your first lessons and your review schedule will grow here.'}</span></div></section>${renderConsistencyCard(milestones)}</aside></div>`;
+}
+
+function libraryStatusLabel(status) {
+  if (status.state === 'locked') return 'Locked';
+  if (status.state === 'lesson') return 'Ready to learn';
+  return status.stageName;
+}
+
+/** Render the Study Library view from pre-clamped page state and resolved Subject statuses. */
+export function renderStudyLibrary({
+  page = 0,
+  pageSize = 48,
+  totalSubjects = 0,
+  filteredCount,
+  loadedLevelsCount = 1,
+  availableLevels = [],
+  failedLevels = [],
+  selectedLevel = 1,
+  learnerLevel = 1,
+  filter = 'radical',
+  search = '',
+  subjects = [],
+} = {}, { resolveImage } = {}) {
+  const matchCount = filteredCount ?? subjects.length;
+  const safePageSize = Math.max(1, Number(pageSize) || 48);
+  const pages = Math.max(1, Math.ceil(matchCount / safePageSize));
+  const safePage = Math.max(0, Math.min(page, pages - 1));
+  const start = safePage * safePageSize;
+  const shown = subjects;
+  const failed = selectedLevel !== 'all' && failedLevels.includes(selectedLevel);
+  const levelChoices = availableLevels.map((lvl) => `<option value="${esc(lvl)}" ${selectedLevel === lvl ? 'selected' : ''}>Level ${esc(lvl)}${failedLevels.includes(lvl) ? ' · not loaded' : lvl > learnerLevel ? ' · locked' : lvl === learnerLevel ? ' · your level' : ''}</option>`).join('');
+  const typeTabsHtml = [['all', 'All subjects'], ...Object.entries(SUBJECT_TYPE_LABELS)].map(([typeKey, label]) => `<button data-filter="${typeKey}" class="${filter === typeKey ? 'selected' : ''}">${label}</button>`).join('');
+  const rowsHtml = shown.map((entry) => {
+    const subj = entry.subject ?? entry;
+    const st = entry.status ?? { state: 'locked', stageName: 'Locked' };
+    const statusText = libraryStatusLabel(st);
+    const cl = charLenClass(subj);
+    return `<button class="library-row" data-item="${esc(subj.id)}" aria-label="${esc(glyphLabel(subj))}, ${esc(subj.meaning)}, Level ${esc(subj.level)}, ${esc(statusText)}"><span class="library-character ${subj.type} ${cl}">${glyph(subj, '', { resolveImage })}</span><span class="library-meaning"><strong>${esc(subj.meaning)}</strong><small>${subj.type === 'radical' ? 'Radical · building block' : esc(readingsOf(subj).join(' / '))}</small></span><span class="subject-label ${subj.type}">${subj.type}</span><span class="status-label">L${esc(subj.level)} · ${esc(statusText)}</span>${icon('chevron')}</button>`;
+  }).join('') || `<div class="empty-state">${failed ? `Level ${esc(selectedLevel)} could not be loaded. Your saved progress for it is kept. Reload to try again.` : 'No subjects found. Try a character, meaning, or reading.'}</div>`;
+  const pagerHtml = pages > 1
+    ? `<nav class="pager" aria-label="Library pages"><button class="button secondary" data-page="prev" ${safePage === 0 ? 'disabled' : ''}>${icon('back')} Previous</button><span>Page ${safePage + 1} of ${pages}</span><button class="button secondary" data-page="next" ${safePage >= pages - 1 ? 'disabled' : ''}>Next ${icon('arrow')}</button></nav>`
+    : '';
+  return `<section class="page-intro"><div><div class="eyebrow">A PLACE TO EXPLORE</div><h1>Study library</h1><p>Browse all ${totalSubjects.toLocaleString('en')} subjects across ${loadedLevelsCount} level${loadedLevelsCount === 1 ? '' : 's'}. Browsing never unlocks lessons.</p></div><button class="button secondary" data-action="practice">${icon('play')} Free practice</button></section><section class="panel library-panel"><div class="library-toolbar"><label class="level-select"><span>Level</span><select id="library-level" aria-label="Browse level"><option value="all" ${selectedLevel === 'all' ? 'selected' : ''}>All levels</option>${levelChoices}</select></label><div class="type-tabs">${typeTabsHtml}</div><label class="search-box"><span class="sr-only">Search subjects</span><input id="search" type="search" placeholder="Search characters, meanings or readings…" value="${esc(search)}"></label></div>${selectedLevel !== 'all' && selectedLevel > learnerLevel ? `<p class="small-note library-note">Level ${esc(selectedLevel)} is browse-only for now. Its lessons open when you reach Level ${esc(selectedLevel)}.</p>` : ''}<p class="library-count" aria-live="polite">${matchCount ? `Showing ${start + 1}–${start + shown.length} of ${matchCount.toLocaleString('en')}` : ''}</p><div class="library-list">${rowsHtml}</div>${pagerHtml}</section><p class="page-note">Free practice explores the visible list without changing your review schedule.</p>`;
 }

@@ -2,7 +2,7 @@ import { createReviewNotifications } from './notifications.mjs';
 import { PUSH_PUBLIC_KEY } from './push-config.mjs';
 import { installQuizViewport } from './viewport.mjs';
 installQuizViewport();
-import { newProfile, statusFor, stats, toHiragana, matchesSearch, viewFromHash, learnerLevel, levelProgress, hasPassed, daysStudiedOf, recordStudyDay, localDateKey, readingsOf, reviewForecast, studyHabitMilestones, dailyLessonPacing, srsTiers } from './engine.mjs';
+import { newProfile, statusFor, stats, toHiragana, matchesSearch, viewFromHash, learnerLevel, levelProgress, hasPassed, daysStudiedOf, recordStudyDay, localDateKey, reviewForecast, studyHabitMilestones, dailyLessonPacing, srsTiers } from './engine.mjs';
 import { createProfileStore, batchSizeOf, reviewBatchSizeOf, dailyLessonTargetOf, unknownProgressIds, serializeBackup } from './profile.mjs';
 import { loadCurriculum, sanitizeSvg, svgDataUrl } from './curriculum.mjs';
 import { createStudySession } from './study-session.mjs';
@@ -14,7 +14,7 @@ import {
   renderSubjectDetails,
 } from './subject-view.mjs';
 import { createContextPractice } from './context.mjs';
-import { icon, glyph as renderSubjectGlyph, renderContextSession, renderStudySession } from './app-view.mjs';
+import { icon, glyph as renderSubjectGlyph, renderContextSession, renderStudySession, renderDashboard, renderStudyLibrary } from './app-view.mjs';
 
 import { createCloudClient, MIN_PASSWORD_LENGTH } from './cloud.mjs';
 import { CLOUD_CONFIG } from './config.js';
@@ -47,7 +47,6 @@ const profileStore = createProfileStore({
   },
 });
 const $ = (s, root = document) => root.querySelector(s);
-const TYPES = { radical: 'Radicals', kanji: 'Kanji', vocabulary: 'Vocabulary' };
 let items = [], itemsById = new Map(), curriculum = null, ready = false, view = 'dashboard', filter = 'radical', search = '', toastTimer;
 let dashboardLevel = null;
 let libraryLevel = null, libraryPage = 0;
@@ -115,16 +114,6 @@ function notifyLevelUnlocked(level) {
 const pad2 = n => String(n).padStart(2, '0');
 const resolveImage = (path) => images.get(path) ?? null;
 const glyph = (item, alt = 'radical image') => renderSubjectGlyph(item, alt, { resolveImage });
-const glyphLabel = item => item?.character || 'image radical';
-const timeUntil = timestamp => {
- if (!timestamp) return 'After your first lesson';
- const mins = Math.ceil((timestamp-Date.now())/60000);
- if (mins <= 0) return 'Ready now';
- if (mins < 60) return `in ${mins} min`;
- const hours = Math.floor(mins/60), rest = mins%60;
- if (hours < 24) return `in ${hours}h${rest ? ` ${rest}m` : ''}`;
- return `in ${Math.ceil(hours/24)} days`;
-};
 const prettyDate = timestamp => new Date(timestamp).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 function toast(message) { $('#toast').textContent = message; $('#toast').classList.add('visible'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),4500); }
 const isBusy = () => profileStore.view().busy || Boolean(activeStudyView()?.busy) || Boolean(activeContextView()?.busy);
@@ -159,7 +148,8 @@ function render() {
   document.body.classList.toggle('quiz-active', Boolean(sv && sv.phase === 'quiz'));
   document.body.classList.toggle('review-active', isReviewing);
   document.body.classList.toggle('lesson-active', isLesson);
-  const pv=profileStore.view(), p=pv.profile, s=stats(items,p,Date.now(),ctx(p));
+  const now = Date.now();
+  const pv=profileStore.view(), p=pv.profile, s=stats(items,p,now,ctx(p));
   const prevAns = typeof document !== 'undefined' ? document.getElementById('answer') : null;
   const activeQid = sv?.item?.id;
   const activeQkind = sv?.kind;
@@ -167,6 +157,48 @@ function render() {
   const prevPos = matchesActiveAnswer ? prevAns.selectionStart : null;
   const draftAnswer = matchesActiveAnswer && (!sv.feedback || sv.feedback.retry) ? (prevAns.value || '') : '';
   const nextGrammarPack = sv?.phase === 'done' && sv.mode === 'review' ? contextPractice.catalog(p).nextPack : null;
+  let mainContent = '';
+  if (sv) {
+    mainContent = renderStudySession(sv, { draftAnswer, nextGrammarPack, resolveSubject: getItem, resolveImage, canMarkKnown: sv.phase === 'learn' ? !hasPassed(p.progress[sv.item.id]) : false });
+  } else if (cv) {
+    mainContent = renderContextSession(cv, { resolveImage });
+  } else if (view === 'dashboard') {
+    const userLevel = currentLevel(p);
+    const availableLevels = (curriculum?.availableLevels || [userLevel]).filter((l) => l <= userLevel);
+    const minLevel = availableLevels[0] || 1;
+    if (dashboardLevel == null || dashboardLevel > userLevel || dashboardLevel < minLevel) {
+      dashboardLevel = userLevel;
+    }
+    const selectedLevel = dashboardLevel;
+    const filteredSubjects = items.filter((subject) => subject.level === selectedLevel && subject.type === filter);
+    mainContent = renderDashboard({
+      selectedLevel,
+      userLevel,
+      availableLevels,
+      nextLevel: nextLevelAfter(selectedLevel),
+      failedLevels: curriculum?.failedLevels || [],
+      filter,
+      stats: s,
+      levelProgress: levelProgress(items, p, selectedLevel),
+      dailyPacing: dailyLessonPacing(p, s, now),
+      srsTiers: srsTiers(s),
+      forecast: reviewForecast(p, now),
+      milestones: studyHabitMilestones(p, now),
+      subjects: filteredSubjects,
+      resumableReview: studySession.view().resumableReview,
+      contextCatalog: contextPractice.catalog(p),
+      now,
+    }, {
+      resolveImage,
+      resolveStatus: (subject) => statusOf(subject, p),
+    });
+  } else if (view === 'library') {
+    mainContent = library();
+  } else if (view === 'guide') {
+    mainContent = guide();
+  } else {
+    mainContent = settings();
+  }
  $('#app').innerHTML=`
  <a class="skip-link" href="#main">Skip to main content</a>
  <aside class="sidebar">
@@ -179,7 +211,7 @@ function render() {
  </aside>
  <div class="main-shell">
   <header class="topbar"><span class="breadcrumb">My learning <span>/</span> <strong>${sv ? (sv.mode==='lesson'?'Lessons':sv.mode==='review'?'Reviews':sv.mode==='placement'?'Placement':'Practice') : cv ? 'Practice in context' : {dashboard:'Dashboard',library:'Study library',guide:'How it works',settings:'Settings'}[view]}</strong></span><div class="header-actions"><span class="level-pill" aria-label="Your level: ${currentLevel(p)}">LEVEL <b>${pad2(currentLevel(p))}</b></span><button class="profile-button" data-action="profiles" aria-label="Your learner account"><span class="avatar">${esc(Array.from(p.name)[0].toUpperCase())}</span><span class="profile-name">${esc(p.name)}</span><span class="down-chevron">⌄</span></button></div></header>
-  <main id="main" tabindex="-1">${accountBanner()}${dataBanner()}${!pv.guest.storageOK?'<div class="storage-warning">Your browser could not load or save progress. You can study, but export a backup before closing. Existing saved data has not been overwritten.</div>':''}${sv?renderStudySession(sv,{draftAnswer,nextGrammarPack,resolveSubject:getItem,resolveImage,canMarkKnown:sv.phase==='learn'?!hasPassed(p.progress[sv.item.id]):false}):cv?renderContextSession(cv, { resolveImage }):view==='dashboard'?dashboard(s):view==='library'?library():view==='guide'?guide():settings()}</main>
+  <main id="main" tabindex="-1">${accountBanner()}${dataBanner()}${!pv.guest.storageOK?'<div class="storage-warning">Your browser could not load or save progress. You can study, but export a backup before closing. Existing saved data has not been overwritten.</div>':''}${mainContent}</main>
   <footer><span>木漏れ日 <span class="footer-dot">·</span> Sunlight through the leaves.</span><span>Inspired by WaniKani <span class="footer-dot">·</span> Made for a little daily growth</span></footer>
  </div>`;
  bind();
@@ -196,216 +228,34 @@ function render() {
   });
  }
 }
-function dashboard(s) {
- const p=profile(), userLevel=currentLevel(p);
- const availableLevels=(curriculum?.availableLevels||[userLevel]).filter(l=>l<=userLevel);
- const minLevel=availableLevels[0]||1;
- if (dashboardLevel==null || dashboardLevel>userLevel || dashboardLevel<minLevel) {
-  dashboardLevel = userLevel;
- }
- const selectedLevel = dashboardLevel;
- const lp = levelProgress(items, p, selectedLevel);
- const nextLevel = nextLevelAfter(selectedLevel);
- const levelItems = items.filter(i => i.level === selectedLevel);
- const learnedInLevel = levelItems.filter(i => statusOf(i, p).stage > 0).length;
- const nextFailed = nextLevel != null && curriculum?.failedLevels.includes(nextLevel);
-
- const canPrev = selectedLevel > minLevel;
- const canNext = selectedLevel < userLevel;
-
- const radPct = lp.radicalTotal ? Math.min(100, Math.round(lp.radicalPassed / lp.radicalTotal * 100)) : 0;
- const kanjiPct = lp.kanjiTotal ? Math.min(100, Math.round(lp.kanjiPassed / lp.kanjiTotal * 100)) : 0;
- const vocabPct = lp.vocabularyTotal ? Math.min(100, Math.round(lp.vocabularyPassed / lp.vocabularyTotal * 100)) : 0;
-
- const totalItemsInLevel = lp.radicalTotal + lp.kanjiTotal + lp.vocabularyTotal;
- const totalPassedInLevel = lp.radicalPassed + lp.kanjiPassed + lp.vocabularyPassed;
- const itemsLeftInLevel = totalItemsInLevel - totalPassedInLevel;
-
- let statusIcon = 'check';
- let statusText = '';
- let statusClass = 'passed-incomplete';
-
- if (selectedLevel < userLevel) {
-  if (itemsLeftInLevel === 0) {
-   statusClass = 'completed';
-   statusText = `You’ve Guru’d all items in Level ${selectedLevel}!`;
-  } else {
-   statusClass = 'passed-incomplete';
-   statusText = `You've passed this level, but there are items you haven't Guru'd yet.`;
-  }
- } else if (selectedLevel === userLevel) {
-  if (nextLevel == null) {
-   statusClass = 'final-level';
-   statusIcon = 'spark';
-   statusText = 'You’ve reached the last level available in this app. Keep reviewing to grow every subject to Burned.';
-  } else if (lp.kanjiPassed >= lp.required) {
-   statusClass = 'unlocked';
-   statusText = `Level ${nextLevel} is unlocked! (${lp.kanjiPassed} of ${lp.kanjiTotal} kanji Guru’d). Keep reviewing to finish remaining items.`;
-  } else {
-   statusClass = 'in-progress';
-   statusIcon = 'leaf';
-   statusText = `${lp.required - lp.kanjiPassed} more kanji at Guru unlock Level ${nextLevel} (${lp.required} of ${lp.kanjiTotal} needed).${nextFailed ? ' Its study data could not be loaded yet.' : ''}`;
-  }
- }
-
- const filteredItems = levelItems.filter(i => i.type === filter);
- const passedInFilter = filter === 'radical' ? lp.radicalPassed : filter === 'kanji' ? lp.kanjiPassed : lp.vocabularyPassed;
-
- const next = s.nextReviewAt;
- const { dailyTarget, doneToday, targetMet, remainingToday, displayLessons, batchSize } = dailyLessonPacing(p, s);
- const heroBtnText = targetMet
-  ? 'Study extra lessons'
-  : (s.learned ? 'Continue learning' : 'Let’s learn something');
- const heroCaptionText = s.lessons === 0
-  ? 'Your next lessons unlock as you review.'
-  : targetMet
-    ? `Daily target reached (${doneToday}/${dailyTarget}). ${s.lessons} more in reserve.`
-    : dailyTarget > 0
-      ? `${Math.min(batchSize, displayLessons)} small lessons now. ${remainingToday} left of daily goal (${s.lessons} in reserve).`
-      : `${Math.min(batchSize, s.lessons)} small lessons. A little progress.`;
-
-  const resumable = studySession.view().resumableReview;
-  const savedRemaining = resumable?.remainingCount || 0;
-  const reviewCardHtml = savedRemaining > 0
-   ? `<button class="action-card reviews-card is-resume" data-action="resume-reviews"><div class="action-icon">${icon('clock')}</div><div class="action-text"><span>In-progress review</span><strong>${savedRemaining}<small>subjects left · tap to resume</small></strong></div><span class="round-arrow">${icon('arrow')}</span></button>`
-   : `<button class="action-card reviews-card" data-action="reviews" ${s.reviews?'':'disabled'}><div class="action-icon">${icon('clock')}</div><div class="action-text"><span>Your reviews</span><strong>${s.reviews}<small>${s.reviews?'ready to remember':next?`next ${timeUntil(next)}`:'start with a lesson'}</small></strong></div><span class="round-arrow">${icon('arrow')}</span></button>`;
-  const contextCatalog = contextPractice.catalog(p);
-  const contextCardsHtml = contextCatalog.packs.map((meta) => {
-   const rec = meta.record || null;
-   return `<div class="context-pack-card ${rec ? 'is-completed' : ''}"><div class="context-pack-card-head"><div><strong>${esc(meta.title)}</strong>${meta.subtitle ? `<small>${esc(meta.subtitle)}</small>` : ''}</div><span class="context-pack-badge">${esc(meta.label)}</span></div>${meta.patternsSummary ? `<p class="context-pack-patterns" lang="ja">${esc(meta.patternsSummary)}</p>` : ''}${rec ? `<div class="context-pack-status"><span class="context-status-pill is-done">${icon('check')} Completed · ${rec.lastScore.correct}/${rec.lastScore.total} first try${rec.followUp?.attempted ? ` · ${rec.followUp.correct}/${rec.followUp.attempted} follow-up` : ''}</span></div>` : ''}<button class="button secondary full-width" type="button" data-action="context-practice" data-pack="${esc(meta.id)}">${rec ? `Practice ${esc(meta.title)} again` : `Open ${esc(meta.title)}`} · ${esc(meta.label)} ${icon('arrow')}</button></div>`;
-  }).join('');
-
- return `<section class="page-intro"><div><div class="eyebrow">THE EVERYDAY PRACTICE</div><h1>Your Japanese journey</h1><p>One character at a time. One step closer.</p></div><span class="date-label">${new Date().toLocaleDateString('en',{weekday:'short',month:'short',day:'numeric'})}</span></section>
- <section class="hero"><div class="hero-copy"><span class="hero-tag"><span></span> A GOOD DAY TO BEGIN</span><h2>Small steps.<br><em>Lasting knowledge.</em></h2><p>Build your foundation with radicals, bring kanji<br class="desktop-br"> to life, and make new words your own.</p><button class="button primary" data-action="lessons" ${s.lessons?'':'disabled'}>${heroBtnText} ${icon('arrow')}</button><span class="hero-caption">${heroCaptionText}</span></div><div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div><span class="art-word word-one">日</span><span class="art-word word-two">山</span><span class="art-word word-three">人</span><span class="tree-tile">木</span><svg class="botanical" viewBox="0 0 180 220"><path d="M88 215C111 161 78 92 114 19"/><path d="M96 172C34 168 37 124 88 130C103 151 96 172 96 172Z"/><path d="M98 130C162 128 158 84 114 91C97 110 98 130 98 130Z"/><path d="M97 85C58 77 65 40 102 54C109 71 97 85 97 85Z"/><path d="M113 41C155 36 146 9 122 15C113 26 113 41 113 41Z"/></svg><span class="vertical-japanese">毎日、少しずつ。</span><span class="art-note">a little growth, every day</span></div></section>
- <section class="action-grid" aria-label="Study actions"><button class="action-card lessons-card" data-action="lessons" ${s.lessons?'':'disabled'}><div class="action-icon">${icon('book')}</div><div class="action-text"><span>Today’s lessons</span><strong>${dailyTarget > 0 ? (targetMet ? `${doneToday}/${dailyTarget}` : `${displayLessons}`) : s.lessons}<small>${dailyTarget > 0 ? (targetMet ? 'goal met · study more' : `left today · ${s.lessons} in reserve`) : 'ready to discover'}</small></strong></div><span class="round-arrow">${icon('arrow')}</span></button>${reviewCardHtml}</section>
- <section class="panel context-panel"><div class="panel-heading"><div><span class="eyebrow">PRACTICE IN CONTEXT · PREVIEW</span><h2>Beginner Grammar Packs</h2></div><div class="context-panel-badges"><span class="context-pack-badge">${contextCatalog.totalPacks} packs</span>${contextCatalog.completedCount > 0 ? `<span class="context-status-pill is-done">${icon('check')} ${contextCatalog.completedCount}/${contextCatalog.totalPacks} completed</span>` : ''}</div></div><p>Use familiar Level 1 words in everyday sentences across ${contextCatalog.totalPacks} progressive packs. Loaded on demand and separate from spaced reviews—never changes your kanji stages or review dates.</p><div class="context-pack-grid">${contextCardsHtml}</div></section>
- <section class="panel placement-panel"><div class="panel-heading"><div><span class="eyebrow">ALREADY KNOW JAPANESE?</span><h2>Placement check</h2></div></div><p>A short meaning (and reading) quiz. Score ≥90% or a strong streak marks those subjects Guru I so you skip the early waits—without burning them.</p><button class="button secondary" data-action="placement">Start placement ${icon('arrow')}</button></section>
- <div class="dashboard-grid"><div class="dashboard-primary"><section class="panel level-panel">
-  <div class="panel-heading">
-   <div>
-    <span class="eyebrow">BUILDING YOUR FOUNDATION</span>
-    <h2>Level Progress</h2>
-   </div>
-   <div class="level-nav" role="navigation" aria-label="Select level">
-    <button type="button" class="level-nav-arrow" data-action="prev-dashboard-level" ${canPrev?'':'disabled'} aria-label="Previous level">
-     ${icon('back')}
-    </button>
-    <label class="level-nav-label" title="Jump to level">
-     <select class="level-nav-select" id="dashboard-level-select" aria-label="Current viewed level">
-      ${availableLevels.map(l=>`<option value="${l}" ${l===selectedLevel?'selected':''}>Level ${l}${l===userLevel?' · Current':''}</option>`).join('')}
-     </select>
-     <span class="level-nav-text">Level ${selectedLevel} <span class="nav-caret">▾</span></span>
-    </label>
-    <button type="button" class="level-nav-arrow" data-action="next-dashboard-level" ${canNext?'':'disabled'} aria-label="Next level">
-     ${icon('arrow')}
-    </button>
-   </div>
-  </div>
-  <p class="level-progress-sub">Number of items <strong>Guru’d</strong> in this level.</p>
-
-  <div class="level-progress-cards" role="tablist" aria-label="Subject progress by category">
-   <button type="button" class="progress-card radical ${filter==='radical'?'selected':''}" data-filter="radical" role="tab" aria-selected="${filter==='radical'}">
-    <div class="progress-card-head">
-     <span class="progress-card-badge radical">部</span>
-     <span class="progress-card-name">Radicals</span>
-    </div>
-    <div class="progress-card-track" role="progressbar" aria-valuenow="${lp.radicalPassed}" aria-valuemin="0" aria-valuemax="${lp.radicalTotal}">
-     <span class="progress-card-fill radical" style="width:${radPct}%"></span>
-    </div>
-    <div class="progress-card-foot">
-     <strong>${lp.radicalPassed}/${lp.radicalTotal}</strong>
-     <span class="see-all">See All <i>›</i></span>
-    </div>
-   </button>
-
-   <button type="button" class="progress-card kanji ${filter==='kanji'?'selected':''}" data-filter="kanji" role="tab" aria-selected="${filter==='kanji'}">
-    <div class="progress-card-head">
-     <span class="progress-card-badge kanji">字</span>
-     <span class="progress-card-name">Kanji</span>
-    </div>
-    <div class="progress-card-track" role="progressbar" aria-valuenow="${lp.kanjiPassed}" aria-valuemin="0" aria-valuemax="${lp.kanjiTotal}">
-     <span class="progress-card-fill kanji" style="width:${kanjiPct}%"></span>
-     ${selectedLevel===userLevel && nextLevel!=null && lp.kanjiTotal ? `<i class="unlock-mark" style="left:${lp.required/lp.kanjiTotal*100}%" title="90% threshold to unlock Level ${nextLevel}"></i>` : ''}
-    </div>
-    <div class="progress-card-foot">
-     <strong>${lp.kanjiPassed}/${lp.kanjiTotal}</strong>
-     <span class="see-all">See All <i>›</i></span>
-    </div>
-   </button>
-
-   <button type="button" class="progress-card vocabulary ${filter==='vocabulary'?'selected':''}" data-filter="vocabulary" role="tab" aria-selected="${filter==='vocabulary'}">
-    <div class="progress-card-head">
-     <span class="progress-card-badge vocabulary">語</span>
-     <span class="progress-card-name">Vocabulary</span>
-    </div>
-    <div class="progress-card-track" role="progressbar" aria-valuenow="${lp.vocabularyPassed}" aria-valuemin="0" aria-valuemax="${lp.vocabularyTotal}">
-     <span class="progress-card-fill vocabulary" style="width:${vocabPct}%"></span>
-    </div>
-    <div class="progress-card-foot">
-     <strong>${lp.vocabularyPassed}/${lp.vocabularyTotal}</strong>
-     <span class="see-all">See All <i>›</i></span>
-    </div>
-   </button>
-  </div>
-
-  <div class="level-status-banner ${statusClass}">
-   <span class="status-banner-icon">${icon(statusIcon)}</span>
-   <p>${esc(statusText)}</p>
-  </div>
-
-  <div class="level-grid-head">
-   <span class="level-grid-title">${TYPES[filter]} <small>· Level ${selectedLevel}</small></span>
-   <span class="level-grid-count">${passedInFilter} / ${filteredItems.length} items Guru’d</span>
-  </div>
-
-  <div class="subject-grid ${filter==='vocabulary'?'is-vocabulary':''}">
-   ${filteredItems.map(i=>tile(i)).join('')}
-  </div>
-
-  <div class="panel-foot">
-   <div class="legend">
-    <span class="legend-srs-item"><i class="legend-srs-guru"></i> Guru+</span>
-    <span class="legend-srs-item"><i class="legend-srs-apprentice"></i> Apprentice</span>
-    <span class="legend-dot locked"></span> Locked
-   </div>
-   <button class="text-button" data-nav="library">Explore all subjects ${icon('arrow')}</button>
-  </div>
- </section>
- <section class="panel growth-panel"><div class="panel-heading"><h2>Your growing knowledge</h2>${icon('leaf')}</div><div class="srs-grid">${srsTiers(s).map((tier,n)=>`<div class="srs-stat srs-${n}"><span class="srs-dot"></span><strong>${tier.count}</strong><span>${tier.name}</span></div>`).join('')}</div></section></div>
- <aside class="dashboard-secondary"><section class="panel upcoming-panel"><div class="panel-heading"><h2>Coming up</h2>${icon('clock')}</div><span class="eyebrow">NEXT 24 HOURS</span>${upcoming(p)}<div class="quiet-note">${icon('leaf')}<span>${next?'A little space helps a memory take root.':'Finish your first lessons and your review schedule will grow here.'}</span></div></section>${daysStudiedCard(p)}</aside></div>`;
-}
-function daysStudiedCard(p) {
- const { count, studiedToday, nextMilestone, milestonePct, daysLeft } = studyHabitMilestones(p);
- return `<section class="panel days-card"><div class="panel-heading"><div><span class="eyebrow">STUDY HABIT</span><h2>Consistency</h2></div>${icon('leaf')}</div><div class="days-stat-container"><div class="days-stat-number">${count}</div><div class="days-stat-meta"><span class="days-stat-label">total days studied</span><span class="days-badge ${studiedToday ? 'is-today' : ''}">${studiedToday ? `${icon('check')} Studied today` : 'Ready for today'}</span></div></div><div class="days-milestone"><div class="days-milestone-header"><span>Next milestone: <strong>${nextMilestone} days</strong></span><small>${daysLeft} day${daysLeft === 1 ? '' : 's'} to go</small></div><div class="progress-track" aria-label="Progress towards ${nextMilestone} days"><span style="width:${milestonePct}%"></span></div></div><p class="days-card-quote">“Small steps every day build lasting knowledge.”</p><button class="text-button" data-nav="guide">How spaced practice works ${icon('arrow')}</button></section>`;
-}
-function tile(item) {
- const st=statusOf(item);
- const cl=charLenClass(item);
- const srsIndicator = st.stage >= 5
-  ? `<span class="tile-srs-bar is-guru" title="${esc(st.stageName)}"></span>`
-  : st.stage > 0
-  ? `<span class="tile-srs-bar is-apprentice" title="${esc(st.stageName)}"><i class="${st.stage>=1?'on':''}"></i><i class="${st.stage>=2?'on':''}"></i><i class="${st.stage>=3?'on':''}"></i><i class="${st.stage>=4?'on':''}"></i></span>`
-  : '';
- return `<button class="subject-tile ${item.type} ${cl} ${st.state==='locked'?'is-locked':''} ${st.stage>=5?'is-guru':''}" data-char-len="${glyphLength(item)}" data-item="${esc(item.id)}" title="${esc(item.meaning)} · ${esc(st.state==='locked'?'Locked':st.stageName)}" aria-label="${esc(glyphLabel(item))}, ${esc(item.meaning)}, ${esc(st.state==='locked'?'locked':st.stageName)}"><span class="tile-glyph">${glyph(item,'')}</span>${st.state==='locked'?icon('lock'):''}${srsIndicator}</button>`;
-}
-function upcoming(p) {
- const { active, buckets } = reviewForecast(p);
- const scale = active || 1;
- return `<div class="forecast">${buckets.map(({ label, count }) => `<div class="forecast-row"><span>${label}</span><div class="forecast-track"><span style="width:${count ? Math.max(12, count / scale * 100) : 0}%"></span></div><strong>${count}</strong></div>`).join('')}</div>`;
-}
 function libraryItems() {
  const lvl=libraryLevel??currentLevel();
  return items.filter(i=>(lvl==='all'||i.level===lvl));
 }
 function library() {
- const p=profile(), learner=currentLevel(p), lvl=libraryLevel??learner;
- const filtered=libraryItems().filter(i=>(filter==='all'||i.type===filter) && matchesSearch(i,search));
- const pages=Math.max(1,Math.ceil(filtered.length/LIBRARY_PAGE_SIZE)); if(libraryPage>=pages)libraryPage=pages-1;
- const start=libraryPage*LIBRARY_PAGE_SIZE, shown=filtered.slice(start,start+LIBRARY_PAGE_SIZE);
- const failed=lvl!=='all'&&curriculum?.failedLevels.includes(lvl);
- const levelChoices=(curriculum?.availableLevels||[]).map(l=>`<option value="${l}" ${lvl===l?'selected':''}>Level ${l}${curriculum.failedLevels.includes(l)?' · not loaded':l>learner?' · locked':l===learner?' · your level':''}</option>`).join('');
- const total=curriculum?.counts.total??items.length, levelsCount=curriculum?.loadedLevels.length||1;
- return `<section class="page-intro"><div><div class="eyebrow">A PLACE TO EXPLORE</div><h1>Study library</h1><p>Browse all ${total.toLocaleString('en')} subjects across ${levelsCount} level${levelsCount===1?'':'s'}. Browsing never unlocks lessons.</p></div><button class="button secondary" data-action="practice">${icon('play')} Free practice</button></section><section class="panel library-panel"><div class="library-toolbar"><label class="level-select"><span>Level</span><select id="library-level" aria-label="Browse level"><option value="all" ${lvl==='all'?'selected':''}>All levels</option>${levelChoices}</select></label><div class="type-tabs">${[['all','All subjects'],...Object.entries(TYPES)].map(([t,l])=>`<button data-filter="${t}" class="${filter===t?'selected':''}">${l}</button>`).join('')}</div><label class="search-box"><span class="sr-only">Search subjects</span><input id="search" type="search" placeholder="Search characters, meanings or readings…" value="${esc(search)}"></label></div>${lvl!=='all'&&lvl>learner?`<p class="small-note library-note">Level ${lvl} is browse-only for now. Its lessons open when you reach Level ${lvl}.</p>`:''}<p class="library-count" aria-live="polite">${filtered.length?`Showing ${start+1}–${start+shown.length} of ${filtered.length.toLocaleString('en')}`:''}</p><div class="library-list">${shown.map(i=>{const st=statusOf(i,p);const cl=charLenClass(i);return `<button class="library-row" data-item="${esc(i.id)}" aria-label="${esc(glyphLabel(i))}, ${esc(i.meaning)}, Level ${esc(i.level)}, ${esc(st.state==='locked'?'Locked':st.state==='lesson'?'Ready to learn':st.stageName)}"><span class="library-character ${i.type} ${cl}">${glyph(i,'')}</span><span class="library-meaning"><strong>${esc(i.meaning)}</strong><small>${i.type==='radical'?'Radical · building block':esc(readingsOf(i).join(' / '))}</small></span><span class="subject-label ${i.type}">${i.type}</span><span class="status-label">L${esc(i.level)} · ${st.state==='locked'?'Locked':st.state==='lesson'?'Ready to learn':esc(st.stageName)}</span>${icon('chevron')}</button>`}).join('')||`<div class="empty-state">${failed?`Level ${lvl} could not be loaded. Your saved progress for it is kept. Reload to try again.`:'No subjects found. Try a character, meaning, or reading.'}</div>`}</div>${pages>1?`<nav class="pager" aria-label="Library pages"><button class="button secondary" data-page="prev" ${libraryPage===0?'disabled':''}>${icon('back')} Previous</button><span>Page ${libraryPage+1} of ${pages}</span><button class="button secondary" data-page="next" ${libraryPage>=pages-1?'disabled':''}>Next ${icon('arrow')}</button></nav>`:''}</section><p class="page-note">Free practice explores the visible list without changing your review schedule.</p>`;
+ const p = profile();
+ const learner = currentLevel(p);
+ const lvl = libraryLevel ?? learner;
+ const filtered = libraryItems().filter((i) => (filter === 'all' || i.type === filter) && matchesSearch(i, search));
+ const pages = Math.max(1, Math.ceil(filtered.length / LIBRARY_PAGE_SIZE));
+ if (libraryPage >= pages) libraryPage = pages - 1;
+ if (libraryPage < 0) libraryPage = 0;
+ const start = libraryPage * LIBRARY_PAGE_SIZE;
+ const shown = filtered.slice(start, start + LIBRARY_PAGE_SIZE);
+ return renderStudyLibrary({
+  page: libraryPage,
+  pageSize: LIBRARY_PAGE_SIZE,
+  totalSubjects: curriculum?.counts.total ?? items.length,
+  filteredCount: filtered.length,
+  loadedLevelsCount: curriculum?.loadedLevels.length || 1,
+  availableLevels: curriculum?.availableLevels || [],
+  failedLevels: curriculum?.failedLevels || [],
+  selectedLevel: lvl,
+  learnerLevel: learner,
+  filter,
+  search,
+  subjects: shown.map((subject) => ({ subject, status: statusOf(subject, p) })),
+ }, { resolveImage });
 }
 function guide() {
  return `<section class="page-intro"><div><div class="eyebrow">FAMILIAR RHYTHM, YOUR OWN PACE</div><h1>A little practice goes a long way.</h1><p>A learning loop inspired by the WaniKani process you know.</p></div></section><div class="guide-grid"><section class="panel guide-section"><span class="number-label">01</span><h2>Learn the little pieces</h2><p>Start with a small batch of radicals. Read the memory story, then prove you remember with a short quiz. Radicals only need a meaning; kanji and vocabulary need both a meaning and a reading.</p></section><section class="panel guide-section"><span class="number-label">02</span><h2>Give your memory some space</h2><p>After you finish a lesson quiz, the item enters Apprentice. Your first review appears in 2 hours on Levels 1–2 and in 4 hours from Level 3. Correct reviews gradually increase the time before you see it again. Misses lower the stage and bring it back sooner.</p></section><section class="panel guide-section"><span class="number-label">03</span><h2>Build on what you remember</h2><p>When a radical reaches Guru, it can unlock kanji that use it. Guru kanji unlock vocabulary. When 90% of a level’s kanji have reached Guru, the next level opens. Earned unlocks stay earned even if a stage later drops.</p></section><section class="panel guide-section"><span class="number-label">04</span><h2>Make it a family habit</h2><p>Each learner has separate progress. Sign in with your email and password to save progress to your account and continue on another device. Guest profiles stay in this browser. Export a backup from Settings whenever you want an extra copy.</p></section></div><section class="panel schedule-panel"><h2>The review rhythm</h2><p>Each label shows the wait at that stage. Levels 1–2 use WaniKani’s faster Apprentice timing; Level 3 onward uses the standard timing.</p>${[['Levels 1–2',['2 hours','4 hours','8 hours','23 hours']],['Level 3 and up',['4 hours','8 hours','23 hours','47 hours']]].map(([label,early])=>`<h3 class="schedule-label">${label}</h3><div class="schedule-flow">${[...early.map((d,n)=>`Apprentice ${n+1}|${d}`),'Guru 1|6 days 23 hours','Guru 2|13 days 23 hours','Master|29 days 23 hours','Enlightened|119 days 23 hours','Burned|Remembered'].map(t=>{const [n,d]=t.split('|');return `<div><strong>${n}</strong><span>${d}</span></div>`}).join('')}</div>`).join('')}<p class="page-note">This is an independent study app, not an official WaniKani client. Review times are kept exactly as scheduled when the app is updated.</p><a class="text-button" href="https://knowledge.wanikani.com/wanikani/srs-stages/" target="_blank" rel="noopener noreferrer">WaniKani’s SRS stages ${icon('arrow')}</a></section>`;
