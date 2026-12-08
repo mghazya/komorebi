@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {checkAnswer,subjectKindLabel,meaningPrompt,meaningSubtext,answerInputLabel,readingPrompt,readingSubtext,readingTypeLabel,readingsOf,classifyKanjiReadings,subjectInfo,newProfile} from '../engine.mjs';
 import {KANJI_READINGS} from '../kanji-readings.mjs';
 import {createStudySession} from '../study-session.mjs';
-import {renderStudySessionMarkup} from './render-study-session-helper.mjs';
+import {renderStudySession} from '../app-view.mjs';
 const subjects=Array.from({length:60},(_,n)=>JSON.parse(fs.readFileSync(new URL(`../data/level-${n+1}.json`,import.meta.url)))).flat();
 const kanji=c=>subjects.find(i=>i.type==='kanji'&&i.character===c);
 const radical=id=>subjects.find(i=>i.id===id);
@@ -56,7 +56,7 @@ test('Meaning prompts, visible labels, and accessible input labels distinguish r
    feedback:null,infoOpen:false,canShowInfo:false,hints:[],
    revealable:{meaning:false,reading:false},wrapUp:{available:false,active:false},milestone:null,
   };
-  const html=renderStudySessionMarkup(studyView);
+  const html=renderStudySession(studyView);
   assert.match(html, new RegExp(`<span class="subject-kind">${expectedKind}</span>`));
   assert.match(html, new RegExp(`<h1>${expectedPrompt.replace('?','\\?')}</h1>`));
   const textOnly = html.replace(/<[^>]+>/g, ' ');
@@ -274,7 +274,7 @@ test('subjectInfo gates meaning/reading/sentences, handles unmapped kanji, non-k
  const meaningOnly = subjectInfo(vocabSubject, { revealMeaning: true, revealReading: false });
  assert.deepEqual(meaningOnly.meaningSection, { meanings: ['Mountain'], mnemonic: 'It is a mountain.' });
  assert.equal(meaningOnly.readingSection, null);
- assert.deepEqual(meaningOnly.sentences, []);
+ assert.deepEqual(meaningOnly.sentences, [{ japanese: '山に登る。', english: 'Climb a mountain.' }]);
  assert.equal(meaningOnly.sourceUrl, null);
  assert.deepEqual(meaningOnly.components, [
   { id: 'kanji:山', name: 'Mountain', character: '山', fallbackType: 'kanji' },

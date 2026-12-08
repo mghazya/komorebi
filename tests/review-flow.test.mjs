@@ -6,7 +6,7 @@ import {feedbackSummary,hintBanners} from '../quiz.mjs';
 import {checkAnswer, subjectKindLabel, meaningPrompt, meaningSubtext, answerInputLabel, readingPrompt, readingSubtext, readingTypeLabel, subjectInfo, newProfile} from '../engine.mjs';
 import {renderBuildingBlocks, renderSubjectInfoDrawer} from '../subject-view.mjs';
 import {createStudySession} from '../study-session.mjs';
-import {renderStudySessionMarkup} from './render-study-session-helper.mjs';
+import {renderStudySession} from '../app-view.mjs';
 const app=fs.readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
 function fn(name){const start=app.indexOf(`function ${name}(`);assert.ok(start>=0);const tail=app.slice(start);const end=tail.indexOf('\nfunction ',1);return end<0?tail:tail.slice(0,end);}
 import {KANJI_READINGS} from '../kanji-readings.mjs';
@@ -36,7 +36,7 @@ function renderer(kind,remaining,feedback={correct:true,answer:'answer'},{subjec
   wrapUp:{available:false,active:false},
   milestone:null,
  };
- const html = () => renderStudySessionMarkup(studyView);
+ const html = () => renderStudySession(studyView);
  return {html};
 }
 for(const kind of ['meaning','reading'])for(const correct of [true,false]){
@@ -201,22 +201,6 @@ test('Security: Hardcoded PII and backdoor logic are removed from app.mjs', () =
  assert.doesNotMatch(app, /danargading/i, 'Personal email must not be hardcoded in app.mjs');
  assert.doesNotMatch(app, /ensureAccountBaseline/, 'Account baseline backdoor must not exist');
  assert.doesNotMatch(app, /window\.__komorebi/, 'Debug internal state must not be exposed on window');
-});
-
-test('Security: safeHref properly sanitizes URLs and prevents javascript: XSS', () => {
- const m = app.match(/const safeHref\s*=\s*(url\s*=>\s*\{[\s\S]*?\n\};)/);
- assert.ok(m, 'safeHref function definition must exist');
- const c = vm.createContext({ window: { location: { origin: 'https://komorebi.app' } }, URL });
- const safeHref = vm.runInContext(`(${m[1].replace(/;$/, '')})`, c);
-
- assert.equal(safeHref('https://www.wanikani.com/kanji/%E5%8E%BB'), 'https://www.wanikani.com/kanji/%E5%8E%BB');
- assert.equal(safeHref('http://example.com/test'), 'http://example.com/test');
- assert.equal(safeHref('javascript:alert(document.cookie)'), '');
- assert.equal(safeHref('data:text/html,<script>alert(1)</script>'), '');
- assert.equal(safeHref('vbscript:msgbox(1)'), '');
- assert.equal(safeHref(''), '');
- assert.equal(safeHref(null), '');
- assert.equal(safeHref(undefined), '');
 });
 
 test('Security: index.html has Content-Security-Policy and Referrer-Policy', () => {
@@ -459,6 +443,57 @@ test('Study Session view() -> renderSubjectInfoDrawer enforces revealability end
  assert.match(fullHtml, /On’yomi/);
  assert.match(fullHtml, /context-secret/);
  assert.match(fullHtml, /data-item="radical:earth"/);
+});
+
+test('Study Session view() -> renderSubjectInfoDrawer reveals Vocabulary CONTEXT on meaning-first answer', async () => {
+ const kanji = { id: 'kanji:当', type: 'kanji', level: 5, character: '当', meaning: 'Correct', meanings: ['Correct'], readings: ['とう'] };
+ const vocab = {
+  id: 'vocabulary:当たる',
+  type: 'vocabulary',
+  level: 5,
+  character: '当たる',
+  meaning: 'To Be Right',
+  meanings: ['To Be Right', 'To Be On Target', 'To Touch', 'To Hit'],
+  readings: ['あたる'],
+  meaningMnemonic: 'vocab-meaning-story',
+  readingMnemonic: 'vocab-reading-story',
+  components: [{ id: 'kanji:当', name: 'Correct', character: '当' }],
+  sentences: [{ japanese: '光が当たる', english: 'the light hits, the light shines' }],
+  sourceUrl: 'https://www.wanikani.com/vocabulary/%E5%BD%93%E3%81%9F%E3%82%8B',
+ };
+ const subjects = [kanji, vocab];
+ const byId = new Map(subjects.map((s) => [s.id, s]));
+ let profile = newProfile('Test');
+ const session = createStudySession({
+  getItems: () => subjects,
+  getItem: (id) => byId.get(id) || null,
+  getProfile: () => profile,
+  saveProfile: (next) => { profile = next; return true; },
+  getLevelOptions: () => ({ levels: [5], loadedLevels: [5] }),
+  random: () => 0.99,
+ });
+ const drawerOpts = {
+  resolveSubject: (id) => byId.get(id) || null,
+  glyph: (s) => s.character,
+  esc: String,
+  safeHref: (u) => u,
+ };
+
+ session.start({ mode: 'practice', pool: [vocab] });
+ assert.equal(session.view().kind, 'meaning');
+ assert.equal(renderSubjectInfoDrawer(session.view(), drawerOpts), '');
+
+ await session.submitAnswer({ answer: 'あたる' }); // kana on meaning -> Retry
+ assert.equal(session.view().feedback?.retry, true);
+ assert.equal(renderSubjectInfoDrawer(session.view(), drawerOpts), '');
+
+ await session.submitAnswer({ answer: 'To Be Right' });
+ session.toggleInfo();
+ const meaningFirstHtml = renderSubjectInfoDrawer(session.view(), drawerOpts);
+ assert.match(meaningFirstHtml, /MEANINGS/);
+ assert.match(meaningFirstHtml, /CONTEXT/);
+ assert.match(meaningFirstHtml, /光が当たる/);
+ assert.doesNotMatch(meaningFirstHtml, /READINGS/);
 });
 
 

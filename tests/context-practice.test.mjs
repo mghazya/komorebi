@@ -23,6 +23,7 @@ import {
   createContextPractice,
 } from '../context.mjs';
 import { runMechanicalChecks } from '../scripts/validate-context-packs.mjs';
+import { renderStudySession } from '../app-view.mjs';
 import { verifyReleaseAssets } from '../scripts/release-assets.mjs';
 import {
   createProfileStore,
@@ -1457,20 +1458,26 @@ test('Browser UI dashboard and Review completion screen consume contextPractice.
     appSource.indexOf('function dashboard('),
     appSource.indexOf('function daysStudiedCard(')
   );
-  const renderStudySessionCode = appSource.slice(
-    appSource.indexOf('function renderStudySession('),
-    appSource.indexOf('\nfunction ', appSource.indexOf('function renderStudySession(') + 1)
+  const renderCode = appSource.slice(
+    appSource.indexOf('function render('),
+    appSource.indexOf('function dashboard(')
   );
 
   assert.match(dashboardCode, /contextPractice\.catalog\(/);
   assert.doesNotMatch(dashboardCode, /four progressive packs/);
-  assert.match(renderStudySessionCode, /contextPractice\.catalog\(/);
-  assert.doesNotMatch(renderStudySessionCode, /data-pack="pack:beginner-1"/);
+  assert.match(renderCode, /contextPractice\.catalog\(/);
+  assert.match(renderCode, /nextGrammarPack/);
+  assert.doesNotMatch(appSource, /data-pack="pack:beginner-1"/);
 
   const initialCatalog = controller.catalog();
   assert.equal(initialCatalog.totalPacks, 10);
   assert.equal(initialCatalog.completedCount, 0);
   assert.equal(initialCatalog.nextPack.id, 'pack:beginner-1');
+  const initialDoneHtml = renderStudySession(
+    { phase: 'done', mode: 'review', completion: { finishedCount: 1, accuracy: 100 } },
+    { nextGrammarPack: initialCatalog.nextPack }
+  );
+  assert.match(initialDoneHtml, /data-pack="pack:beginner-1"/);
 
   activeProfile = {
     ...activeProfile,

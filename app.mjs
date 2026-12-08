@@ -12,10 +12,9 @@ import {
   charLenClass,
   glyphLength,
   renderSubjectDetails,
-  renderSubjectInfoDrawer,
 } from './subject-view.mjs';
 import { createContextPractice } from './context.mjs';
-import { icon, glyph as renderSubjectGlyph, renderContextSession } from './app-view.mjs';
+import { icon, glyph as renderSubjectGlyph, renderContextSession, renderStudySession } from './app-view.mjs';
 
 import { createCloudClient, MIN_PASSWORD_LENGTH } from './cloud.mjs';
 import { CLOUD_CONFIG } from './config.js';
@@ -114,7 +113,6 @@ function notifyLevelUnlocked(level) {
   }
 }
 const pad2 = n => String(n).padStart(2, '0');
-const hoursText = ms => ms >= 864e5 ? `${ms/864e5} day${ms===864e5?'':'s'}` : `${ms/36e5} hours`;
 const resolveImage = (path) => images.get(path) ?? null;
 const glyph = (item, alt = 'radical image') => renderSubjectGlyph(item, alt, { resolveImage });
 const glyphLabel = item => item?.character || 'image radical';
@@ -165,9 +163,10 @@ function render() {
   const prevAns = typeof document !== 'undefined' ? document.getElementById('answer') : null;
   const activeQid = sv?.item?.id;
   const activeQkind = sv?.kind;
-  const prevPos = (prevAns && activeQid && prevAns.dataset.qid === activeQid && prevAns.dataset.qkind === activeQkind)
-    ? prevAns.selectionStart
-    : null;
+  const matchesActiveAnswer = Boolean(prevAns && activeQid && prevAns.dataset.qid === activeQid && prevAns.dataset.qkind === activeQkind);
+  const prevPos = matchesActiveAnswer ? prevAns.selectionStart : null;
+  const draftAnswer = matchesActiveAnswer && (!sv.feedback || sv.feedback.retry) ? (prevAns.value || '') : '';
+  const nextGrammarPack = sv?.phase === 'done' && sv.mode === 'review' ? contextPractice.catalog(p).nextPack : null;
  $('#app').innerHTML=`
  <a class="skip-link" href="#main">Skip to main content</a>
  <aside class="sidebar">
@@ -180,7 +179,7 @@ function render() {
  </aside>
  <div class="main-shell">
   <header class="topbar"><span class="breadcrumb">My learning <span>/</span> <strong>${sv ? (sv.mode==='lesson'?'Lessons':sv.mode==='review'?'Reviews':sv.mode==='placement'?'Placement':'Practice') : cv ? 'Practice in context' : {dashboard:'Dashboard',library:'Study library',guide:'How it works',settings:'Settings'}[view]}</strong></span><div class="header-actions"><span class="level-pill" aria-label="Your level: ${currentLevel(p)}">LEVEL <b>${pad2(currentLevel(p))}</b></span><button class="profile-button" data-action="profiles" aria-label="Your learner account"><span class="avatar">${esc(Array.from(p.name)[0].toUpperCase())}</span><span class="profile-name">${esc(p.name)}</span><span class="down-chevron">⌄</span></button></div></header>
-  <main id="main" tabindex="-1">${accountBanner()}${dataBanner()}${!pv.guest.storageOK?'<div class="storage-warning">Your browser could not load or save progress. You can study, but export a backup before closing. Existing saved data has not been overwritten.</div>':''}${sv?renderStudySession(sv):cv?renderContextSession(cv, { resolveImage }):view==='dashboard'?dashboard(s):view==='library'?library():view==='guide'?guide():settings()}</main>
+  <main id="main" tabindex="-1">${accountBanner()}${dataBanner()}${!pv.guest.storageOK?'<div class="storage-warning">Your browser could not load or save progress. You can study, but export a backup before closing. Existing saved data has not been overwritten.</div>':''}${sv?renderStudySession(sv,{draftAnswer,nextGrammarPack,resolveSubject:getItem,resolveImage,canMarkKnown:sv.phase==='learn'?!hasPassed(p.progress[sv.item.id]):false}):cv?renderContextSession(cv, { resolveImage }):view==='dashboard'?dashboard(s):view==='library'?library():view==='guide'?guide():settings()}</main>
   <footer><span>木漏れ日 <span class="footer-dot">·</span> Sunlight through the leaves.</span><span>Inspired by WaniKani <span class="footer-dot">·</span> Made for a little daily growth</span></footer>
  </div>`;
  bind();
@@ -635,59 +634,6 @@ function dismissRetryTooltip() {
   if (inputEl) {
     inputEl.classList.remove('shake', 'is-retry');
   }
-}
-function renderLevelUpTooltip(ev) {
-  if (!ev) return '';
-  const isUp = ev.direction === 'up';
-  return `<div class="levelup-tooltip ${isUp ? 'is-up' : 'is-down'}" role="status" aria-live="polite">
-    <div class="levelup-tooltip-content">
-      <span class="levelup-tooltip-badge">${isUp ? 'Level Up' : 'Level Down'}</span>
-      <strong class="levelup-tooltip-stage">${esc(ev.stageName)}</strong>
-      <span class="levelup-tooltip-item">${glyph(ev.item, '')} ${esc(ev.item.meaning)}</span>
-      <span class="levelup-tooltip-desc">${isUp ? `Advanced from ${esc(ev.stageBeforeName)}` : `Demoted from ${esc(ev.stageBeforeName)}`}</span>
-    </div>
-    <button type="button" class="levelup-tooltip-close" data-action="dismiss-levelup" aria-label="Dismiss">×</button>
-  </div>`;
-}
-
-function renderStudySession(sv) {
- if (sv.phase === 'done') {
-  const c = sv.completion;
-  const nextGrammarPack = sv.mode === 'review' && typeof contextPractice !== 'undefined' && typeof profile === 'function'
-    ? contextPractice.catalog(profile()).nextPack
-    : null;
-  return `<section class="session-done"><div class="done-icon">${icon('check')}</div><span class="eyebrow">A LITTLE MORE THAN YESTERDAY</span><h1>${sv.mode==='lesson'?'A new beginning.':sv.mode==='practice'?'Practice makes progress.':sv.mode==='placement'?(c.placementScore?.passed?'Placement cleared.':'Keep studying—almost there.'):'Nicely remembered.'}</h1><p>${sv.mode==='lesson'?`${sv.selected.length} subjects planted in your memory. Your first reviews arrive in ${hoursText(c.firstReviewIntervalMs)}.`:sv.mode==='practice'?'A little extra practice, with your review schedule unchanged.':sv.mode==='placement'?`${c.placementScore?Math.round(c.placementScore.ratio*100):0}% correct${c.placementScore?.passed?` · ${c.placementGranted?.length||0} subject${(c.placementGranted?.length||0)===1?'':'s'} marked Guru I.`:'. Score ≥90% or an 8-answer streak to place.'}${c.placementScore?.passed&&c.graduateCandidates?.length?` <button class="button secondary" data-action="graduate-level" type="button">Also mark ${c.graduateCandidates.length} unlocked on Level ${esc(c.graduateLevel)}</button>`:''}${c.extraGraduated?` (+${c.extraGraduated} more)`:''}`:`${c.finishedCount} subjects reviewed. Your next review times are saved.`}</p><div class="result-cards"><div><strong>${sv.mode==='lesson'?sv.selected.length:c.finishedCount}</strong><span>subjects ${sv.mode==='lesson'?'learned':'completed'}</span></div><div><strong>${c.accuracy}%</strong><span>answer accuracy</span></div></div><div class="session-done-actions"><button class="button primary" data-action="finish">Back to your dashboard ${icon('arrow')}</button>${sv.mode==='review'?`<button class="button secondary" type="button" data-action="context-practice"${nextGrammarPack?` data-pack="${esc(nextGrammarPack.id)}"`:''}>${nextGrammarPack?`Practice in context · ${esc(nextGrammarPack.title)} · ${esc(nextGrammarPack.label)}`:'Practice in context · 3 patterns · 6 questions'}</button>`:''}</div></section>`;
- }
- if (sv.phase === 'saving') {
-  return `<section class="session-done session-saving" aria-busy="true"><div class="done-icon">${icon('clock')}</div><span class="eyebrow">${sv.savingReason==='lesson'?'NEW LESSONS':'PLACEMENT CHECK'}</span><h1>Saving your results…</h1><p role="status">Please keep this page open. Your results appear as soon as they are saved.</p></section>`;
- }
- const learning = sv.phase === 'learn';
- const item = sv.item;
- if (learning) {
-  const pct = sv.progress.selectedCount ? (sv.position / sv.progress.selectedCount) * 100 : 0;
-  return `<section class="session-header"><div class="session-header-left"><button class="text-button" data-action="exit-session">${icon('back')} Dashboard</button></div><span>New lessons <b>·</b> ${sv.position + 1} of ${sv.progress.selectedCount}</span></section><div class="session-progress"><span style="width:${pct}%"></span></div><section class="lesson-card">${subjectDetails(item, 'lesson')}<div class="lesson-controls"><button class="button secondary" data-action="previous-lesson" ${sv.position === 0 ? 'disabled' : ''}>${icon('back')} Previous</button><span>${sv.position + 1} / ${sv.progress.selectedCount}</span><button class="button primary" data-action="next-lesson">${sv.position === sv.progress.selectedCount - 1 ? 'Start the quiz' : 'Next subject'} ${icon('arrow')}</button></div></section><footer class="lesson-tray-footer" aria-label="Lesson batch queue"><div class="lesson-tray-scroll">${sv.tray.map((traySubject, idx) => { const lenClass = charLenClass(traySubject); return `<button type="button" class="lesson-tray-item ${traySubject.type} ${lenClass} ${traySubject.active ? 'active' : ''} ${traySubject.completed ? 'completed' : ''}" data-lesson-jump="${idx}" aria-label="${esc(traySubject.meaning)} (${traySubject.type})"><span class="lesson-tray-glyph ${lenClass}">${glyph(traySubject, '')}</span><span class="lesson-tray-name">${esc(traySubject.meaning)}</span></button>`; }).join('')}</div></footer>`;
- }
- const kind = sv.kind;
- let preservedInputVal = '';
- const prevAnswer = typeof document !== 'undefined' ? document.getElementById('answer') : null;
- if (prevAnswer && (!sv.feedback || sv.feedback.retry) && prevAnswer.dataset.qid === item?.id && prevAnswer.dataset.qkind === kind) {
-  preservedInputVal = prevAnswer.value || '';
- }
- const showFeedback = Boolean(sv.feedback && !sv.feedback.retry);
- const hints = sv.hints || [];
- const hintHtml = hints.length ? `<div class="hint-banners-list">${hints.map(h => `<button type="button" class="hint-banner" data-action="toggle-info" role="button" aria-expanded="${Boolean(sv.infoOpen)}" title="Click to view subject details">${esc(h)}</button>`).join('')}</div>` : '';
- const infoDrawerHtml = renderSubjectInfoDrawer(sv, {
-  resolveSubject: getItem,
-  glyph,
-  esc,
-  safeHref,
-  icon,
- });
- const wrapUpBtn = sv.wrapUp?.available
-  ? `<button class="text-button wrapup-btn ${sv.wrapUp.active ? 'active' : ''}" data-action="toggle-wrapup" type="button" title="${sv.wrapUp.active ? 'Cancel wrap up' : 'Finish current active items without adding more'}">${icon('clock')} ${sv.wrapUp.active ? 'Wrapping up…' : 'Wrap up'}</button>`
-  : '';
- const pct = sv.progress.selectedCount ? (learning ? (sv.position / sv.progress.selectedCount) * 100 : (sv.progress.finishedCount / sv.progress.selectedCount) * 100) : 0;
- return `<section class="session-header"><div class="session-header-left"><button class="text-button" data-action="exit-session">${icon('back')} Dashboard</button>${wrapUpBtn}</div><span>${sv.mode==='lesson'?'New lessons':sv.mode==='review'?'Spaced reviews':sv.mode==='placement'?'Placement check':'Free practice'} <b>·</b> ${learning?`${sv.position+1} of ${sv.progress.selectedCount}`:`${sv.progress.finishedCount} of ${sv.progress.selectedCount} subjects`}</span></section><div class="session-progress"><span style="width:${pct}%"></span></div><section class="quiz-card"><div class="quiz-prompt ${item.type} ${charLenClass(item)}"><span class="subject-kind">${esc(sv.subjectKindLabel)}</span><div class="quiz-character ${charLenClass(item)}">${glyph(item,'radical image')}</div></div><div class="quiz-body"><h1>${esc(sv.prompt)}</h1><p>${esc(sv.subtext)}</p><form id="answer-form"><label class="sr-only" for="answer">${esc(sv.inputLabel)}</label><input id="answer" data-qid="${esc(item.id)}" data-qkind="${esc(kind)}" class="answer-input ${showFeedback?(sv.feedback.correct?'correct':'incorrect'):''}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" lang="${esc(sv.inputLang)}" enterkeyhint="done" placeholder="${esc(sv.placeholder)}" ${showFeedback?'disabled':''} value="${esc(showFeedback?sv.feedback.answer:preservedInputVal)}">${kind==='reading'?'':`<div id="kana-preview" class="kana-preview">Press Enter to check your answer.</div>`}${sv.milestone?renderLevelUpTooltip(sv.milestone):''}${showFeedback?`<div class="answer-feedback ${sv.feedback.correct?'correct':'incorrect'}" role="status"><strong>${sv.feedback.correct?(sv.feedback.typo?'Your answer had a slight typo':'That’s right!'):'Not quite. Let’s try it again.'}</strong><span>${esc(sv.feedback.summary)}</span></div>${hintHtml}${infoDrawerHtml}<button type="button" class="button primary full-width" data-action="continue-answer">Continue ${icon('arrow')}</button>${sv.feedback.explanationMnemonic?`<details class="answer-explanation"><summary>Revisit the memory story</summary><p>${esc(sv.feedback.explanationMnemonic)}</p></details>`:''}`:`<button class="button primary full-width" type="submit">Check answer ${icon('arrow')}</button><button class="text-button dont-know" type="button" data-action="dont-know">I don’t remember yet</button>`}</form></div></section>${sv.mode==='practice'?'<p class="session-footnote">Just practice. Your spaced review progress will stay the same.</p>':sv.mode==='placement'?'<p class="session-footnote">Placement only marks Guru when you pass (≥90% or an 8-answer streak). Nothing is demoted.</p>':''}`;
 }
 
 function exportProgress(){const blob=new Blob([serializeBackup(profile())],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`komorebi-${profile().name.replace(/[^a-z0-9_-]/gi,'-')}-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Your progress backup is ready.');}

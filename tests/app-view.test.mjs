@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { icon, glyph, renderContextSession } from '../app-view.mjs';
+import { icon, glyph, renderContextSession, renderLevelUpTooltip, renderStudySession, renderDashboard, renderStudyLibrary } from '../app-view.mjs';
 
 test('icon renders known SVG icons with extra classes and falls back to leaf', () => {
   const checkHtml = icon('check', 'status-icon');
@@ -163,4 +163,511 @@ test('app-view.mjs is DOM-free and has zero controller imports', () => {
   const source = fs.readFileSync(new URL('../app-view.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /\b(document|window)\b/);
   assert.doesNotMatch(source, /from\s+['"]\.\/(context|study-session|profile|cloud|notifications)\.mjs['"]/);
+});
+
+test('renderLevelUpTooltip renders up and down milestones with escaped content and optional radical image', () => {
+  assert.equal(renderLevelUpTooltip(null), '');
+
+  const upHtml = renderLevelUpTooltip({
+    direction: 'up',
+    stageName: 'Guru I',
+    stageBeforeName: 'Apprentice IV',
+    item: { character: '山', meaning: 'Mountain <peak>' },
+  });
+  assert.match(upHtml, /class="levelup-tooltip is-up"/);
+  assert.match(upHtml, /Level Up/);
+  assert.match(upHtml, /Guru I/);
+  assert.match(upHtml, /Advanced from Apprentice IV/);
+  assert.match(upHtml, /Mountain &lt;peak&gt;/);
+
+  const safeDataUrl = 'data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C/svg%3E';
+  const downHtml = renderLevelUpTooltip(
+    {
+      direction: 'down',
+      stageName: 'Apprentice II',
+      stageBeforeName: 'Apprentice III',
+      item: { character: '', characterImage: './data/radicals/stick.svg', meaning: 'Stick' },
+    },
+    { resolveImage: (p) => (p === './data/radicals/stick.svg' ? safeDataUrl : null) },
+  );
+  assert.match(downHtml, /class="levelup-tooltip is-down"/);
+  assert.match(downHtml, /Level Down/);
+  assert.match(downHtml, /Demoted from Apprentice III/);
+  assert.match(downHtml, new RegExp(`<img class="glyph-img" src="${safeDataUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" alt="">`));
+});
+
+test('renderStudySession preserves draftAnswer on active or retry quiz and uses feedback.answer after grading', () => {
+  const baseQuizView = {
+    phase: 'quiz',
+    mode: 'review',
+    item: { id: 'kanji:山', type: 'kanji', character: '山', meaning: 'Mountain' },
+    kind: 'meaning',
+    position: 0,
+    progress: { selectedCount: 2, finishedCount: 0 },
+    subjectKindLabel: 'Kanji · Meaning',
+    prompt: 'What does this kanji mean?',
+    subtext: 'Enter the primary meaning.',
+    inputLabel: 'Kanji · Meaning',
+    inputLang: 'en',
+    placeholder: 'Your answer…',
+    feedback: null,
+    infoOpen: false,
+    canShowInfo: false,
+    hints: [],
+    wrapUp: { available: false, active: false },
+    milestone: null,
+  };
+
+  const activeHtml = renderStudySession(baseQuizView, { draftAnswer: 'mount<draft>' });
+  assert.match(activeHtml, /value="mount&lt;draft&gt;"/);
+
+  const retryHtml = renderStudySession(
+    { ...baseQuizView, feedback: { retry: true, answer: 'やま', summary: 'Try meaning.' } },
+    { draftAnswer: 'moun' },
+  );
+  assert.match(retryHtml, /value="moun"/);
+
+  const gradedHtml = renderStudySession(
+    { ...baseQuizView, feedback: { correct: true, answer: 'mountain', summary: 'Correct.' } },
+    { draftAnswer: 'ignored-draft' },
+  );
+  assert.match(gradedHtml, /value="mountain"/);
+  assert.doesNotMatch(gradedHtml, /ignored-draft/);
+});
+
+test('renderStudySession renders Lesson first-Review interval, post-Review Grammar Pack CTA, and wrong-answer mnemonic', () => {
+  const lessonHours = renderStudySession({
+    phase: 'done',
+    mode: 'lesson',
+    selected: [{ id: 'kanji:一' }, { id: 'kanji:二' }],
+    completion: { firstReviewIntervalMs: 2 * 36e5, accuracy: 100 },
+  });
+  assert.match(lessonHours, /2 subjects planted in your memory\. Your first reviews arrive in 2 hours\./);
+
+  const lessonOneDay = renderStudySession({
+    phase: 'done',
+    mode: 'lesson',
+    selected: [{ id: 'kanji:一' }],
+    completion: { firstReviewIntervalMs: 24 * 36e5, accuracy: 100 },
+  });
+  assert.match(lessonOneDay, /Your first reviews arrive in 1 day\./);
+
+  const reviewWithPack = renderStudySession(
+    {
+      phase: 'done',
+      mode: 'review',
+      completion: { finishedCount: 5, accuracy: 80 },
+    },
+    { nextGrammarPack: { id: 'pack:beginner-2', title: 'Pack 2', label: 'Level 2' } },
+  );
+  assert.match(reviewWithPack, /data-action="context-practice" data-pack="pack:beginner-2"/);
+  assert.match(reviewWithPack, /Practice in context · Pack 2 · Level 2/);
+
+  const reviewWithoutPack = renderStudySession({
+    phase: 'done',
+    mode: 'review',
+    completion: { finishedCount: 5, accuracy: 100 },
+  });
+  assert.match(reviewWithoutPack, /Practice in context · 3 patterns · 6 questions/);
+
+  const wrongWithMnemonic = renderStudySession({
+    phase: 'quiz',
+    mode: 'review',
+    item: { id: 'kanji:山', type: 'kanji', character: '山', meaning: 'Mountain' },
+    kind: 'meaning',
+    position: 0,
+    progress: { selectedCount: 1, finishedCount: 0 },
+    subjectKindLabel: 'Kanji · Meaning',
+    prompt: 'What does this kanji mean?',
+    subtext: 'Enter the primary meaning.',
+    inputLabel: 'Kanji · Meaning',
+    inputLang: 'en',
+    placeholder: 'Your answer…',
+    feedback: {
+      correct: false,
+      answer: 'river',
+      summary: 'Expected Mountain.',
+      explanationMnemonic: 'Three peaks rising like a <mountain>.',
+    },
+    infoOpen: false,
+    canShowInfo: true,
+    subjectInfo: { id: 'kanji:山', type: 'kanji', level: 1, meaning: 'Mountain', readings: ['さん'], components: [], sentences: [] },
+    hints: [],
+    wrapUp: { available: false, active: false },
+    milestone: null,
+  });
+  assert.match(wrongWithMnemonic, /<details class="answer-explanation"><summary>Revisit the memory story<\/summary><p>Three peaks rising like a &lt;mountain&gt;\.<\/p><\/details>/);
+});
+
+test('renderStudySession delegates Lesson details to Subject view module', () => {
+  const learnHtml = renderStudySession({
+    phase: 'learn',
+    mode: 'lesson',
+    position: 0,
+    progress: { selectedCount: 1, finishedCount: 0 },
+    item: {
+      id: 'radical:cross',
+      type: 'radical',
+      level: 1,
+      character: '十',
+      meaning: 'Cross',
+      meaningMnemonic: 'Two lines crossing.',
+    },
+    tray: [{ id: 'radical:cross', type: 'radical', character: '十', meaning: 'Cross', active: true, completed: false }],
+  });
+  assert.match(learnHtml, /class="lesson-card"/);
+  assert.match(learnHtml, /Two lines crossing\./);
+  assert.match(learnHtml, /data-action="mark-known"/);
+});
+
+function makeDashboardInput(overrides = {}) {
+  return {
+    selectedLevel: 2,
+    userLevel: 2,
+    availableLevels: [1, 2],
+    nextLevel: 3,
+    failedLevels: [],
+    filter: 'radical',
+    stats: { lessons: 8, reviews: 0, learned: 12, nextReviewAt: Date.UTC(2026, 11, 8, 12, 30) },
+    levelProgress: {
+      radicalPassed: 3,
+      radicalTotal: 4,
+      kanjiPassed: 2,
+      kanjiTotal: 10,
+      vocabularyPassed: 1,
+      vocabularyTotal: 5,
+      required: 9,
+    },
+    dailyPacing: {
+      dailyTarget: 10,
+      doneToday: 4,
+      targetMet: false,
+      remainingToday: 6,
+      displayLessons: 6,
+      batchSize: 5,
+    },
+    srsTiers: [
+      { name: 'Apprentice', count: 5 },
+      { name: 'Guru', count: 4 },
+      { name: 'Master', count: 2 },
+      { name: 'Enlightened', count: 1 },
+      { name: 'Burned', count: 0 },
+    ],
+    forecast: {
+      active: 6,
+      buckets: [
+        { label: 'Now', count: 1 },
+        { label: '1h', count: 3 },
+        { label: '4h', count: 2 },
+      ],
+    },
+    milestones: {
+      count: 7,
+      studiedToday: true,
+      nextMilestone: 14,
+      milestonePct: 50,
+      daysLeft: 7,
+    },
+    subjects: [
+      { id: 'radical:sun', type: 'radical', level: 2, character: '日', meaning: 'Sun' },
+      { id: 'radical:stick', type: 'radical', level: 2, character: '', characterImage: './data/radicals/stick.svg', meaning: 'Stick' },
+    ],
+    resumableReview: null,
+    contextCatalog: {
+      totalPacks: 2,
+      completedCount: 1,
+      packs: [
+        {
+          id: 'beginner-1',
+          title: 'Basics',
+          subtitle: 'Particles',
+          label: 'Level 1',
+          patternsSummary: 'は · を',
+          record: { lastScore: { correct: 5, total: 6 }, followUp: { attempted: 1, correct: 1 } },
+        },
+        {
+          id: 'beginner-2',
+          title: 'Everyday',
+          subtitle: '',
+          label: 'Level 2',
+          patternsSummary: 'に · で',
+          record: null,
+        },
+      ],
+    },
+    now: Date.UTC(2026, 11, 8, 12, 0),
+    ...overrides,
+  };
+}
+
+test('renderDashboard renders resumable Review vs regular Review states and daily Lesson target met vs unmet', () => {
+  const unmetResumableHtml = renderDashboard(makeDashboardInput({
+    resumableReview: { remainingCount: 4 },
+  }));
+  assert.match(unmetResumableHtml, /data-action="resume-reviews"/);
+  assert.match(unmetResumableHtml, /In-progress review/);
+  assert.match(unmetResumableHtml, /<strong>4<small>subjects left · tap to resume<\/small><\/strong>/);
+  assert.match(unmetResumableHtml, /Continue learning/);
+  assert.match(unmetResumableHtml, /5 small lessons now\. 6 left of daily goal \(8 in reserve\)\./);
+  assert.match(unmetResumableHtml, /<strong>6<small>left today · 8 in reserve<\/small><\/strong>/);
+
+  const metRegularHtml = renderDashboard(makeDashboardInput({
+    stats: { lessons: 8, reviews: 0, learned: 12, nextReviewAt: Date.UTC(2026, 11, 8, 12, 45) },
+    dailyPacing: {
+      dailyTarget: 10,
+      doneToday: 10,
+      targetMet: true,
+      remainingToday: 0,
+      displayLessons: 0,
+      batchSize: 5,
+    },
+    resumableReview: null,
+  }));
+  assert.match(metRegularHtml, /data-action="reviews" disabled/);
+  assert.match(metRegularHtml, /next in 45 min/);
+  assert.match(metRegularHtml, /Study extra lessons/);
+  assert.match(metRegularHtml, /Daily target reached \(10\/10\)\. 8 more in reserve\./);
+  assert.match(metRegularHtml, /<strong>10\/10<small>goal met · study more<\/small><\/strong>/);
+});
+
+test('renderDashboard renders unlocked, final, incomplete, and failed-next level banners', () => {
+  const unlockedHtml = renderDashboard(makeDashboardInput({
+    selectedLevel: 2,
+    userLevel: 2,
+    nextLevel: 3,
+    levelProgress: {
+      radicalPassed: 4,
+      radicalTotal: 4,
+      kanjiPassed: 9,
+      kanjiTotal: 10,
+      vocabularyPassed: 2,
+      vocabularyTotal: 5,
+      required: 9,
+    },
+  }));
+  assert.match(unlockedHtml, /class="level-status-banner unlocked"/);
+  assert.match(unlockedHtml, /Level 3 is unlocked! \(9 of 10 kanji Guru’d\)\. Keep reviewing to finish remaining subjects\./);
+
+  const finalHtml = renderDashboard(makeDashboardInput({
+    selectedLevel: 2,
+    userLevel: 2,
+    nextLevel: null,
+  }));
+  assert.match(finalHtml, /class="level-status-banner final-level"/);
+  assert.match(finalHtml, /You’ve reached the last level available in this app/);
+
+  const incompleteHtml = renderDashboard(makeDashboardInput({
+    selectedLevel: 1,
+    userLevel: 2,
+    nextLevel: 2,
+    levelProgress: {
+      radicalPassed: 4,
+      radicalTotal: 4,
+      kanjiPassed: 9,
+      kanjiTotal: 10,
+      vocabularyPassed: 5,
+      vocabularyTotal: 5,
+      required: 9,
+    },
+  }));
+  assert.match(incompleteHtml, /class="level-status-banner passed-incomplete"/);
+  assert.match(incompleteHtml, /there are subjects you haven&#39;t Guru&#39;d yet/);
+
+  const completedHtml = renderDashboard(makeDashboardInput({
+    selectedLevel: 1,
+    userLevel: 2,
+    nextLevel: 2,
+    levelProgress: {
+      radicalPassed: 4,
+      radicalTotal: 4,
+      kanjiPassed: 10,
+      kanjiTotal: 10,
+      vocabularyPassed: 5,
+      vocabularyTotal: 5,
+      required: 9,
+    },
+  }));
+  assert.match(completedHtml, /class="level-status-banner completed"/);
+  assert.match(completedHtml, /You’ve Guru’d all subjects in Level 1!/);
+
+  const failedNextHtml = renderDashboard(makeDashboardInput({
+    selectedLevel: 2,
+    userLevel: 2,
+    nextLevel: 3,
+    failedLevels: [3],
+  }));
+  assert.match(failedNextHtml, /class="level-status-banner in-progress"/);
+  assert.match(failedNextHtml, /Its study data could not be loaded yet\./);
+});
+
+test('renderDashboard renders 24-hour forecast, consistency milestones, Grammar Pack catalog, SRS tiers, and vocabulary grid class', () => {
+  const safeDataUrl = 'data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C/svg%3E';
+  const statuses = new Map([
+    ['radical:sun', { state: 'srs', stage: 5, stageName: 'Guru I' }],
+    ['radical:stick', { state: 'locked', stage: 0, stageName: 'Locked' }],
+  ]);
+
+  const radicalHtml = renderDashboard(makeDashboardInput({ filter: 'radical' }), {
+    resolveImage: (p) => (p === './data/radicals/stick.svg' ? safeDataUrl : null),
+    resolveStatus: (subject) => statuses.get(subject.id),
+  });
+  assert.match(radicalHtml, /class="subject-grid\s*"/);
+  assert.match(radicalHtml, /class="subject-tile radical char-len-1\s+is-guru"/);
+  assert.match(radicalHtml, /class="subject-tile radical char-len-1 is-locked\s*"/);
+  assert.match(radicalHtml, new RegExp(`<img class="glyph-img" src="${safeDataUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" alt="">`));
+  assert.match(radicalHtml, /<div class="forecast">.*<span>1h<\/span>.*<strong>3<\/strong>/s);
+  assert.match(radicalHtml, /<div class="days-stat-number">7<\/div>/);
+  assert.match(radicalHtml, /Studied today/);
+  assert.match(radicalHtml, /Next milestone: <strong>14 days<\/strong>/);
+  assert.match(radicalHtml, /7 days to go/);
+  assert.match(radicalHtml, /Completed · 5\/6 first try · 1\/1 follow-up/);
+  assert.match(radicalHtml, /Open Everyday · Level 2/);
+  assert.match(radicalHtml, /<strong>5<\/strong><span>Apprentice<\/span>/);
+  assert.match(radicalHtml, /3 \/ 2 subjects Guru’d/);
+
+  const vocabHtml = renderDashboard(makeDashboardInput({
+    filter: 'vocabulary',
+    subjects: [{ id: 'vocab:hi', type: 'vocabulary', level: 2, character: '火曜日', meaning: 'Tuesday' }],
+  }), {
+    resolveStatus: () => ({ state: 'srs', stage: 2, stageName: 'Apprentice II' }),
+  });
+  assert.match(vocabHtml, /class="subject-grid is-vocabulary"/);
+  assert.match(vocabHtml, /class="subject-tile vocabulary char-len-3\s*"/);
+  assert.match(vocabHtml, /tile-srs-bar is-apprentice/);
+});
+
+function makeLibraryInput(overrides = {}) {
+  return {
+    page: 0,
+    pageSize: 48,
+    totalSubjects: 120,
+    filteredCount: 2,
+    loadedLevelsCount: 2,
+    availableLevels: [1, 2, 3],
+    failedLevels: [],
+    selectedLevel: 1,
+    learnerLevel: 1,
+    filter: 'all',
+    search: '',
+    subjects: [
+      {
+        subject: { id: 'radical:stick', type: 'radical', level: 1, character: '', characterImage: './data/radicals/stick.svg', meaning: 'Stick' },
+        status: { state: 'lesson', stage: 0, stageName: 'Lesson' },
+      },
+      {
+        subject: { id: 'kanji:山', type: 'kanji', level: 1, character: '山', meaning: 'Mountain', onyomi: ['さん'], kunyomi: ['やま'], nanori: [] },
+        status: { state: 'srs', stage: 5, stageName: 'Guru I' },
+      },
+    ],
+    ...overrides,
+  };
+}
+
+test('renderStudyLibrary renders type tabs, level options, search escaping, and subject rows with resolved statuses', () => {
+  const safeDataUrl = 'data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C/svg%3E';
+  const html = renderStudyLibrary(makeLibraryInput({
+    filter: 'kanji',
+    search: 'yama "<script>"',
+    selectedLevel: 1,
+    learnerLevel: 2,
+    availableLevels: [1, 2, 3, 4],
+    failedLevels: [4],
+  }), {
+    resolveImage: (p) => (p === './data/radicals/stick.svg' ? safeDataUrl : null),
+  });
+
+  assert.match(html, /Browse all 120 subjects across 2 levels\./);
+  assert.match(html, /<button data-filter="all" class="">All subjects<\/button>/);
+  assert.match(html, /<button data-filter="radical" class="">Radicals<\/button>/);
+  assert.match(html, /<button data-filter="kanji" class="selected">Kanji<\/button>/);
+  assert.match(html, /<button data-filter="vocabulary" class="">Vocabulary<\/button>/);
+  assert.match(html, /value="yama &quot;&lt;script&gt;&quot;"/);
+  assert.match(html, /<option value="2" >Level 2 · your level<\/option>/);
+  assert.match(html, /<option value="3" >Level 3 · locked<\/option>/);
+  assert.match(html, /<option value="4" >Level 4 · not loaded<\/option>/);
+  assert.match(html, new RegExp(`<img class="glyph-img" src="${safeDataUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" alt="">`));
+  assert.match(html, /Radical · building block/);
+  assert.match(html, /L1 · Ready to learn/);
+  assert.match(html, /さん \/ やま/);
+  assert.match(html, /L1 · Guru I/);
+});
+
+test('renderStudyLibrary shows browse-only locked-level notice only when browsing above learnerLevel', () => {
+  const lockedHtml = renderStudyLibrary(makeLibraryInput({
+    selectedLevel: 3,
+    learnerLevel: 1,
+  }));
+  assert.match(lockedHtml, /Level 3 is browse-only for now\. Its lessons open when you reach Level 3\./);
+
+  const allLevelsHtml = renderStudyLibrary(makeLibraryInput({
+    selectedLevel: 'all',
+    learnerLevel: 1,
+  }));
+  assert.doesNotMatch(allLevelsHtml, /browse-only for now/);
+
+  const unlockedHtml = renderStudyLibrary(makeLibraryInput({
+    selectedLevel: 1,
+    learnerLevel: 2,
+  }));
+  assert.doesNotMatch(unlockedHtml, /browse-only for now/);
+});
+
+test('renderStudyLibrary distinguishes failed-level empty state from no-match empty state', () => {
+  const failedHtml = renderStudyLibrary(makeLibraryInput({
+    selectedLevel: 4,
+    learnerLevel: 1,
+    availableLevels: [1, 4],
+    failedLevels: [4],
+    filteredCount: 0,
+    subjects: [],
+  }));
+  assert.match(failedHtml, /Level 4 could not be loaded\. Your saved progress for it is kept\. Reload to try again\./);
+
+  const noMatchHtml = renderStudyLibrary(makeLibraryInput({
+    selectedLevel: 1,
+    learnerLevel: 1,
+    failedLevels: [4],
+    filteredCount: 0,
+    subjects: [],
+  }));
+  assert.match(noMatchHtml, /No subjects found\. Try a character, meaning, or reading\./);
+});
+
+test('renderStudyLibrary renders pagination buttons with accurate disabled states', () => {
+  const pageOneHtml = renderStudyLibrary(makeLibraryInput({
+    page: 0,
+    pageSize: 48,
+    filteredCount: 100,
+  }));
+  assert.match(pageOneHtml, /Showing 1–2 of 100/);
+  assert.match(pageOneHtml, /<span>Page 1 of 3<\/span>/);
+  assert.match(pageOneHtml, /<button class="button secondary" data-page="prev" disabled>/);
+  assert.match(pageOneHtml, /<button class="button secondary" data-page="next" >/);
+
+  const middlePageHtml = renderStudyLibrary(makeLibraryInput({
+    page: 1,
+    pageSize: 48,
+    filteredCount: 100,
+  }));
+  assert.match(middlePageHtml, /Showing 49–50 of 100/);
+  assert.match(middlePageHtml, /<span>Page 2 of 3<\/span>/);
+  assert.match(middlePageHtml, /<button class="button secondary" data-page="prev" >/);
+  assert.match(middlePageHtml, /<button class="button secondary" data-page="next" >/);
+
+  const lastPageHtml = renderStudyLibrary(makeLibraryInput({
+    page: 2,
+    pageSize: 48,
+    filteredCount: 100,
+  }));
+  assert.match(lastPageHtml, /Showing 97–98 of 100/);
+  assert.match(lastPageHtml, /<span>Page 3 of 3<\/span>/);
+  assert.match(lastPageHtml, /<button class="button secondary" data-page="prev" >/);
+  assert.match(lastPageHtml, /<button class="button secondary" data-page="next" disabled>/);
+
+  const singlePageHtml = renderStudyLibrary(makeLibraryInput({
+    page: 0,
+    pageSize: 48,
+    filteredCount: 2,
+  }));
+  assert.doesNotMatch(singlePageHtml, /class="pager"/);
 });

@@ -5,7 +5,14 @@
  */
 
 import { isSafeImagePath } from './curriculum.mjs';
-import { esc } from './subject-view.mjs';
+import {
+  esc,
+  safeHref,
+  charLenClass,
+  glyphLength,
+  renderSubjectDetails,
+  renderSubjectInfoDrawer,
+} from './subject-view.mjs';
 
 const ICONS = {
   home: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
@@ -138,4 +145,309 @@ export function renderContextSession(contextView, { resolveImage } = {}) {
     : '';
 
   return `<section class="session-header"><div class="session-header-left"><button class="text-button" type="button" data-action="exit-session">${icon('back')} Dashboard</button></div><span>Practice in context <b>·</b> ${esc(contextView.pack.label)} <b>·</b> Question ${contextView.position + 1} of ${contextView.totalQuestions}${contextView.inFollowUp ? ' (Follow-up)' : ''}</span></section><div class="session-progress" role="progressbar" aria-label="Practice progress" aria-valuenow="${contextView.resolvedCount}" aria-valuemin="0" aria-valuemax="${contextView.totalQuestions}"><span style="width:${contextView.progressPct}%"></span></div><div class="context-card"><section class="context-pattern-box" aria-labelledby="context-pattern-heading"><div class="context-pattern-head"><span class="eyebrow">PATTERN ${pattern.index + 1} OF ${pattern.total} · ${esc(contextView.pack.title.toUpperCase())}</span><span class="context-pack-badge">${esc(contextView.pack.label)}</span></div><h2 id="context-pattern-heading" class="context-pattern-title"><span lang="ja">${esc(pattern.pattern)}</span> <small>— ${esc(pattern.gloss)}</small></h2><p class="context-pattern-summary">${esc(pattern.summary)}${pattern.readingNote ? ` <span class="context-reading-note">${esc(pattern.readingNote)}</span>` : ''}</p><div class="context-examples" aria-label="Pattern examples">${pattern.examples.map((ex, idx) => `<div class="context-example-item"><span class="context-example-num">Ex ${idx + 1}</span><div class="context-example-body"><p class="context-example-jp" lang="ja">${esc(ex.japanese)}</p>${ex.reading ? `<p class="context-reading" lang="ja">${esc(ex.reading)}</p>` : ''}<p class="context-example-en">${esc(ex.english)}</p>${ex.gloss ? `<small class="context-gloss">Glosses: ${esc(ex.gloss)}</small>` : ''}</div></div>`).join('')}</div>${linkedSubjectsHtml}</section><section class="context-question-box ${contextView.inFollowUp ? 'is-followup' : ''}" aria-labelledby="context-question-heading"><div class="context-question-top"><span class="eyebrow">${contextView.eyebrow}</span><button type="button" class="button secondary context-reading-btn" data-action="toggle-context-reading" aria-pressed="${Boolean(contextView.showReading)}">${icon(contextView.showReading ? 'eyeOff' : 'eye')} <span>${contextView.showReading ? 'Hide reading' : 'Show reading'}</span></button></div><h1 id="context-question-heading">${esc(activeQ.prompt)}</h1><div class="context-prompt-sentence">${promptBodyHtml}${wordHelpTrayHtml}${contextView.targetMeaningText ? `<p class="context-target-meaning">${esc(contextView.targetMeaningText)}</p>` : ''}${contextView.reading ? `<p class="context-reading" lang="ja">${esc(contextView.reading)}</p>` : ''}${activeQ.gloss ? `<p class="context-gloss">Glosses: ${esc(activeQ.gloss)}</p>` : ''}</div><div class="context-choices" role="group" aria-labelledby="context-question-heading">${contextView.choices.map((c) => `<button type="button" class="context-choice ${c.stateClass}" data-context-choice="${esc(c.id)}" ${c.disabled ? 'disabled' : ''} aria-pressed="${c.isSelected}"><span class="context-choice-letter">${esc(c.id)}</span><span class="context-choice-text" ${c.lang === 'ja' ? 'lang="ja"' : ''}>${esc(c.text)}</span></button>`).join('')}</div>${contextView.feedback ? `<div class="answer-feedback context-feedback ${contextView.feedback.correct ? 'correct' : 'incorrect'}" role="status"><strong>${contextView.feedback.correct ? `Choice ${esc(contextView.feedback.choiceId)} is correct` : `Why Choice ${esc(contextView.feedback.choiceId)} doesn’t work`}</strong><span>${esc(contextView.feedback.explanation)}</span></div>` : ''}${workedExampleHtml}${contextView.canStartFollowUp ? `<button type="button" class="button primary full-width context-next-btn" data-action="start-context-followup">Try follow-up question ${icon('arrow')}</button>` : ''}${contextView.canAdvance ? `<button type="button" class="button primary full-width context-next-btn" data-action="next-context-question">${esc(contextView.nextActionLabel)} ${icon('arrow')}</button>` : ''}${sourcesHtml}</section></div><p class="session-footnote">First-attempt answers and follow-up questions are recorded separately so you can see both what you missed and what you understood afterward. Completing, missing, or leaving a question never changes your kanji stages or review dates.</p>`;
+}
+
+const hoursText = (ms) => (ms >= 864e5 ? `${ms / 864e5} day${ms === 864e5 ? '' : 's'}` : `${ms / 36e5} hours`);
+
+/** Render a stage-change milestone tooltip (Level Up / Level Down) for a Study Session. */
+export function renderLevelUpTooltip(ev, { resolveImage } = {}) {
+  if (!ev) return '';
+  const isUp = ev.direction === 'up';
+  return `<div class="levelup-tooltip ${isUp ? 'is-up' : 'is-down'}" role="status" aria-live="polite">
+    <div class="levelup-tooltip-content">
+      <span class="levelup-tooltip-badge">${isUp ? 'Level Up' : 'Level Down'}</span>
+      <strong class="levelup-tooltip-stage">${esc(ev.stageName)}</strong>
+      <span class="levelup-tooltip-item">${glyph(ev.item, '', { resolveImage })} ${esc(ev.item.meaning)}</span>
+      <span class="levelup-tooltip-desc">${isUp ? `Advanced from ${esc(ev.stageBeforeName)}` : `Demoted from ${esc(ev.stageBeforeName)}`}</span>
+    </div>
+    <button type="button" class="levelup-tooltip-close" data-action="dismiss-levelup" aria-label="Dismiss">×</button>
+  </div>`;
+}
+
+/** Render the Study Session view (done, saving, learn, or quiz phase) from pure state and explicit inputs. */
+export function renderStudySession(sv, {
+  draftAnswer = '',
+  nextGrammarPack = null,
+  resolveSubject,
+  resolveImage,
+  canMarkKnown = true,
+} = {}) {
+  const boundGlyph = (subject, alt = 'radical image') => glyph(subject, alt, { resolveImage });
+
+  if (sv.phase === 'done') {
+    const c = sv.completion;
+    const packArg = sv.mode === 'review' ? nextGrammarPack : null;
+    return `<section class="session-done"><div class="done-icon">${icon('check')}</div><span class="eyebrow">A LITTLE MORE THAN YESTERDAY</span><h1>${sv.mode === 'lesson' ? 'A new beginning.' : sv.mode === 'practice' ? 'Practice makes progress.' : sv.mode === 'placement' ? (c.placementScore?.passed ? 'Placement cleared.' : 'Keep studying—almost there.') : 'Nicely remembered.'}</h1><p>${sv.mode === 'lesson' ? `${sv.selected.length} subjects planted in your memory. Your first reviews arrive in ${hoursText(c.firstReviewIntervalMs)}.` : sv.mode === 'practice' ? 'A little extra practice, with your review schedule unchanged.' : sv.mode === 'placement' ? `${c.placementScore ? Math.round(c.placementScore.ratio * 100) : 0}% correct${c.placementScore?.passed ? ` · ${c.placementGranted?.length || 0} subject${(c.placementGranted?.length || 0) === 1 ? '' : 's'} marked Guru I.` : '. Score ≥90% or an 8-answer streak to place.'}${c.placementScore?.passed && c.graduateCandidates?.length ? ` <button class="button secondary" data-action="graduate-level" type="button">Also mark ${c.graduateCandidates.length} unlocked on Level ${esc(c.graduateLevel)}</button>` : ''}${c.extraGraduated ? ` (+${c.extraGraduated} more)` : ''}` : `${c.finishedCount} subjects reviewed. Your next review times are saved.`}</p><div class="result-cards"><div><strong>${sv.mode === 'lesson' ? sv.selected.length : c.finishedCount}</strong><span>subjects ${sv.mode === 'lesson' ? 'learned' : 'completed'}</span></div><div><strong>${c.accuracy}%</strong><span>answer accuracy</span></div></div><div class="session-done-actions"><button class="button primary" data-action="finish">Back to your dashboard ${icon('arrow')}</button>${sv.mode === 'review' ? `<button class="button secondary" type="button" data-action="context-practice"${packArg ? ` data-pack="${esc(packArg.id)}"` : ''}>${packArg ? `Practice in context · ${esc(packArg.title)} · ${esc(packArg.label)}` : 'Practice in context · 3 patterns · 6 questions'}</button>` : ''}</div></section>`;
+  }
+
+  if (sv.phase === 'saving') {
+    return `<section class="session-done session-saving" aria-busy="true"><div class="done-icon">${icon('clock')}</div><span class="eyebrow">${sv.savingReason === 'lesson' ? 'NEW LESSONS' : 'PLACEMENT CHECK'}</span><h1>Saving your results…</h1><p role="status">Please keep this page open. Your results appear as soon as they are saved.</p></section>`;
+  }
+
+  const item = sv.item;
+  if (sv.phase === 'learn') {
+    const pct = sv.progress.selectedCount ? (sv.position / sv.progress.selectedCount) * 100 : 0;
+    const lessonDetailsHtml = renderSubjectDetails(item, {
+      context: 'lesson',
+      canMarkKnown,
+      resolveSubject,
+      glyph: boundGlyph,
+      esc,
+      safeHref,
+    });
+    return `<section class="session-header"><div class="session-header-left"><button class="text-button" data-action="exit-session">${icon('back')} Dashboard</button></div><span>New lessons <b>·</b> ${sv.position + 1} of ${sv.progress.selectedCount}</span></section><div class="session-progress"><span style="width:${pct}%"></span></div><section class="lesson-card">${lessonDetailsHtml}<div class="lesson-controls"><button class="button secondary" data-action="previous-lesson" ${sv.position === 0 ? 'disabled' : ''}>${icon('back')} Previous</button><span>${sv.position + 1} / ${sv.progress.selectedCount}</span><button class="button primary" data-action="next-lesson">${sv.position === sv.progress.selectedCount - 1 ? 'Start the quiz' : 'Next subject'} ${icon('arrow')}</button></div></section><footer class="lesson-tray-footer" aria-label="Lesson batch queue"><div class="lesson-tray-scroll">${sv.tray.map((traySubject, idx) => { const lenClass = charLenClass(traySubject); return `<button type="button" class="lesson-tray-item ${traySubject.type} ${lenClass} ${traySubject.active ? 'active' : ''} ${traySubject.completed ? 'completed' : ''}" data-lesson-jump="${idx}" aria-label="${esc(traySubject.meaning)} (${traySubject.type})"><span class="lesson-tray-glyph ${lenClass}">${boundGlyph(traySubject, '')}</span><span class="lesson-tray-name">${esc(traySubject.meaning)}</span></button>`; }).join('')}</div></footer>`;
+  }
+
+  const kind = sv.kind;
+  const showFeedback = Boolean(sv.feedback && !sv.feedback.retry);
+  const preservedInputVal = showFeedback ? '' : String(draftAnswer ?? '');
+  const hints = sv.hints || [];
+  const hintHtml = hints.length ? `<div class="hint-banners-list">${hints.map((h) => `<button type="button" class="hint-banner" data-action="toggle-info" role="button" aria-expanded="${Boolean(sv.infoOpen)}" title="Click to view subject details">${esc(h)}</button>`).join('')}</div>` : '';
+  const infoDrawerHtml = renderSubjectInfoDrawer(sv, {
+    resolveSubject,
+    glyph: boundGlyph,
+    esc,
+    safeHref,
+    icon,
+  });
+  const wrapUpBtn = sv.wrapUp?.available
+    ? `<button class="text-button wrapup-btn ${sv.wrapUp.active ? 'active' : ''}" data-action="toggle-wrapup" type="button" title="${sv.wrapUp.active ? 'Cancel wrap up' : 'Finish current active items without adding more'}">${icon('clock')} ${sv.wrapUp.active ? 'Wrapping up…' : 'Wrap up'}</button>`
+    : '';
+  const pct = sv.progress.selectedCount ? (sv.progress.finishedCount / sv.progress.selectedCount) * 100 : 0;
+  return `<section class="session-header"><div class="session-header-left"><button class="text-button" data-action="exit-session">${icon('back')} Dashboard</button>${wrapUpBtn}</div><span>${sv.mode === 'lesson' ? 'New lessons' : sv.mode === 'review' ? 'Spaced reviews' : sv.mode === 'placement' ? 'Placement check' : 'Free practice'} <b>·</b> ${sv.progress.finishedCount} of ${sv.progress.selectedCount} subjects</span></section><div class="session-progress"><span style="width:${pct}%"></span></div><section class="quiz-card"><div class="quiz-prompt ${item.type} ${charLenClass(item)}"><span class="subject-kind">${esc(sv.subjectKindLabel)}</span><div class="quiz-character ${charLenClass(item)}">${boundGlyph(item, 'radical image')}</div></div><div class="quiz-body"><h1>${esc(sv.prompt)}</h1><p>${esc(sv.subtext)}</p><form id="answer-form"><label class="sr-only" for="answer">${esc(sv.inputLabel)}</label><input id="answer" data-qid="${esc(item.id)}" data-qkind="${esc(kind)}" class="answer-input ${showFeedback ? (sv.feedback.correct ? 'correct' : 'incorrect') : ''}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" lang="${esc(sv.inputLang)}" enterkeyhint="done" placeholder="${esc(sv.placeholder)}" ${showFeedback ? 'disabled' : ''} value="${esc(showFeedback ? sv.feedback.answer : preservedInputVal)}">${kind === 'reading' ? '' : '<div id="kana-preview" class="kana-preview">Press Enter to check your answer.</div>'}${sv.milestone ? renderLevelUpTooltip(sv.milestone, { resolveImage }) : ''}${showFeedback ? `<div class="answer-feedback ${sv.feedback.correct ? 'correct' : 'incorrect'}" role="status"><strong>${sv.feedback.correct ? (sv.feedback.typo ? 'Your answer had a slight typo' : 'That’s right!') : 'Not quite. Let’s try it again.'}</strong><span>${esc(sv.feedback.summary)}</span></div>${hintHtml}${infoDrawerHtml}<button type="button" class="button primary full-width" data-action="continue-answer">Continue ${icon('arrow')}</button>${sv.feedback.explanationMnemonic ? `<details class="answer-explanation"><summary>Revisit the memory story</summary><p>${esc(sv.feedback.explanationMnemonic)}</p></details>` : ''}` : `<button class="button primary full-width" type="submit">Check answer ${icon('arrow')}</button><button class="text-button dont-know" type="button" data-action="dont-know">I don’t remember yet</button>`}</form></div></section>${sv.mode === 'practice' ? '<p class="session-footnote">Just practice. Your spaced review progress will stay the same.</p>' : sv.mode === 'placement' ? '<p class="session-footnote">Placement only marks Guru when you pass (≥90% or an 8-answer streak). Nothing is demoted.</p>' : ''}`;
+}
+
+const SUBJECT_TYPE_LABELS = { radical: 'Radicals', kanji: 'Kanji', vocabulary: 'Vocabulary' };
+const glyphLabel = (subject) => subject?.character || 'image radical';
+
+function timeUntil(timestamp, now = Date.now()) {
+  if (!timestamp) return 'After your first lesson';
+  const mins = Math.ceil((timestamp - now) / 60000);
+  if (mins <= 0) return 'Ready now';
+  if (mins < 60) return `in ${mins} min`;
+  const hours = Math.floor(mins / 60);
+  const rest = mins % 60;
+  if (hours < 24) return `in ${hours}h${rest ? ` ${rest}m` : ''}`;
+  return `in ${Math.ceil(hours / 24)} days`;
+}
+
+function renderSubjectTile(entry, { resolveImage, resolveStatus } = {}) {
+  const subject = entry?.subject || entry;
+  const st = entry?.status || resolveStatus?.(subject) || { state: 'locked', stage: 0, stageName: 'Locked' };
+  const cl = charLenClass(subject);
+  const srsIndicator = st.stage >= 5
+    ? `<span class="tile-srs-bar is-guru" title="${esc(st.stageName)}"></span>`
+    : st.stage > 0
+      ? `<span class="tile-srs-bar is-apprentice" title="${esc(st.stageName)}"><i class="${st.stage >= 1 ? 'on' : ''}"></i><i class="${st.stage >= 2 ? 'on' : ''}"></i><i class="${st.stage >= 3 ? 'on' : ''}"></i><i class="${st.stage >= 4 ? 'on' : ''}"></i></span>`
+      : '';
+  const statusLabel = st.state === 'locked' ? 'Locked' : st.stageName;
+  const ariaStatus = st.state === 'locked' ? 'locked' : st.stageName;
+  return `<button class="subject-tile ${esc(subject.type)} ${cl} ${st.state === 'locked' ? 'is-locked' : ''} ${st.stage >= 5 ? 'is-guru' : ''}" data-char-len="${glyphLength(subject)}" data-item="${esc(subject.id)}" title="${esc(subject.meaning)} · ${esc(statusLabel)}" aria-label="${esc(glyphLabel(subject))}, ${esc(subject.meaning)}, ${esc(ariaStatus)}"><span class="tile-glyph">${glyph(subject, '', { resolveImage })}</span>${st.state === 'locked' ? icon('lock') : ''}${srsIndicator}</button>`;
+}
+
+function renderForecast(forecast) {
+  const active = forecast?.active || 0;
+  const buckets = forecast?.buckets || [];
+  const scale = active || 1;
+  return `<div class="forecast">${buckets.map(({ label, count }) => `<div class="forecast-row"><span>${esc(label)}</span><div class="forecast-track"><span style="width:${count ? Math.max(12, count / scale * 100) : 0}%"></span></div><strong>${count}</strong></div>`).join('')}</div>`;
+}
+
+function renderConsistencyCard(milestones) {
+  const { count = 0, studiedToday = false, nextMilestone = 1, milestonePct = 0, daysLeft = 1 } = milestones || {};
+  return `<section class="panel days-card"><div class="panel-heading"><div><span class="eyebrow">STUDY HABIT</span><h2>Consistency</h2></div>${icon('leaf')}</div><div class="days-stat-container"><div class="days-stat-number">${count}</div><div class="days-stat-meta"><span class="days-stat-label">total days studied</span><span class="days-badge ${studiedToday ? 'is-today' : ''}">${studiedToday ? `${icon('check')} Studied today` : 'Ready for today'}</span></div></div><div class="days-milestone"><div class="days-milestone-header"><span>Next milestone: <strong>${nextMilestone} days</strong></span><small>${daysLeft} day${daysLeft === 1 ? '' : 's'} to go</small></div><div class="progress-track" aria-label="Progress towards ${nextMilestone} days"><span style="width:${milestonePct}%"></span></div></div><p class="days-card-quote">“Small steps every day build lasting knowledge.”</p><button class="text-button" data-nav="guide">How spaced practice works ${icon('arrow')}</button></section>`;
+}
+
+function renderLevelStatusBanner({ selectedLevel, userLevel, nextLevel, failedLevels = [], levelProgress: lp }) {
+  const totalSubjectsInLevel = lp.radicalTotal + lp.kanjiTotal + lp.vocabularyTotal;
+  const totalPassedInLevel = lp.radicalPassed + lp.kanjiPassed + lp.vocabularyPassed;
+  const subjectsLeftInLevel = totalSubjectsInLevel - totalPassedInLevel;
+  const nextFailed = nextLevel != null && failedLevels.includes(nextLevel);
+
+  let statusIcon = 'check';
+  let statusText = '';
+  let statusClass = 'passed-incomplete';
+
+  if (selectedLevel < userLevel) {
+    if (subjectsLeftInLevel === 0) {
+      statusClass = 'completed';
+      statusText = `You’ve Guru’d all subjects in Level ${selectedLevel}!`;
+    } else {
+      statusClass = 'passed-incomplete';
+      statusText = `You've passed this level, but there are subjects you haven't Guru'd yet.`;
+    }
+  } else if (selectedLevel === userLevel) {
+    if (nextLevel == null) {
+      statusClass = 'final-level';
+      statusIcon = 'spark';
+      statusText = 'You’ve reached the last level available in this app. Keep reviewing to grow every subject to Burned.';
+    } else if (lp.kanjiPassed >= lp.required) {
+      statusClass = 'unlocked';
+      statusText = `Level ${nextLevel} is unlocked! (${lp.kanjiPassed} of ${lp.kanjiTotal} kanji Guru’d). Keep reviewing to finish remaining subjects.`;
+    } else {
+      statusClass = 'in-progress';
+      statusIcon = 'leaf';
+      statusText = `${lp.required - lp.kanjiPassed} more kanji at Guru unlock Level ${nextLevel} (${lp.required} of ${lp.kanjiTotal} needed).${nextFailed ? ' Its study data could not be loaded yet.' : ''}`;
+    }
+  }
+
+  return `<div class="level-status-banner ${statusClass}">
+   <span class="status-banner-icon">${icon(statusIcon)}</span>
+   <p>${esc(statusText)}</p>
+  </div>`;
+}
+
+/**
+ * Render the complete Dashboard view purely from pre-clamped level selection,
+ * Learning Engine projections, and explicit Subject/catalog inputs.
+ */
+export function renderDashboard({
+  selectedLevel,
+  userLevel,
+  availableLevels = [],
+  nextLevel = null,
+  failedLevels = [],
+  filter = 'radical',
+  stats = {},
+  levelProgress: lp = { radicalPassed: 0, radicalTotal: 0, kanjiPassed: 0, kanjiTotal: 0, vocabularyPassed: 0, vocabularyTotal: 0, required: 0 },
+  dailyPacing = {},
+  srsTiers: tiers = [],
+  forecast = { active: 0, buckets: [] },
+  milestones = {},
+  subjects = [],
+  resumableReview = null,
+  contextCatalog = { totalPacks: 0, completedCount: 0, packs: [] },
+  now = Date.now(),
+}, { resolveImage, resolveStatus } = {}) {
+  const minLevel = availableLevels[0] || 1;
+  const canPrev = selectedLevel > minLevel;
+  const canNext = selectedLevel < userLevel;
+
+  const radPct = lp.radicalTotal ? Math.min(100, Math.round((lp.radicalPassed / lp.radicalTotal) * 100)) : 0;
+  const kanjiPct = lp.kanjiTotal ? Math.min(100, Math.round((lp.kanjiPassed / lp.kanjiTotal) * 100)) : 0;
+  const vocabPct = lp.vocabularyTotal ? Math.min(100, Math.round((lp.vocabularyPassed / lp.vocabularyTotal) * 100)) : 0;
+
+  const passedInFilter = filter === 'radical' ? lp.radicalPassed : filter === 'kanji' ? lp.kanjiPassed : lp.vocabularyPassed;
+  const next = stats.nextReviewAt;
+  const { dailyTarget = 0, doneToday = 0, targetMet = false, remainingToday = 0, displayLessons = 0, batchSize = 5 } = dailyPacing;
+  const heroBtnText = targetMet
+    ? 'Study extra lessons'
+    : (stats.learned ? 'Continue learning' : 'Let’s learn something');
+  const heroCaptionText = stats.lessons === 0
+    ? 'Your next lessons unlock as you review.'
+    : targetMet
+      ? `Daily target reached (${doneToday}/${dailyTarget}). ${stats.lessons} more in reserve.`
+      : dailyTarget > 0
+        ? `${Math.min(batchSize, displayLessons)} small lessons now. ${remainingToday} left of daily goal (${stats.lessons} in reserve).`
+        : `${Math.min(batchSize, stats.lessons)} small lessons. A little progress.`;
+
+  const savedRemaining = resumableReview?.remainingCount || 0;
+  const reviewCardHtml = savedRemaining > 0
+    ? `<button class="action-card reviews-card is-resume" data-action="resume-reviews"><div class="action-icon">${icon('clock')}</div><div class="action-text"><span>In-progress review</span><strong>${savedRemaining}<small>subjects left · tap to resume</small></strong></div><span class="round-arrow">${icon('arrow')}</span></button>`
+    : `<button class="action-card reviews-card" data-action="reviews" ${stats.reviews ? '' : 'disabled'}><div class="action-icon">${icon('clock')}</div><div class="action-text"><span>Your reviews</span><strong>${stats.reviews || 0}<small>${stats.reviews ? 'ready to remember' : next ? `next ${timeUntil(next, now)}` : 'start with a lesson'}</small></strong></div><span class="round-arrow">${icon('arrow')}</span></button>`;
+
+  const packs = contextCatalog.packs || [];
+  const contextCardsHtml = packs.map((meta) => {
+    const rec = meta.record || null;
+    return `<div class="context-pack-card ${rec ? 'is-completed' : ''}"><div class="context-pack-card-head"><div><strong>${esc(meta.title)}</strong>${meta.subtitle ? `<small>${esc(meta.subtitle)}</small>` : ''}</div><span class="context-pack-badge">${esc(meta.label)}</span></div>${meta.patternsSummary ? `<p class="context-pack-patterns" lang="ja">${esc(meta.patternsSummary)}</p>` : ''}${rec ? `<div class="context-pack-status"><span class="context-status-pill is-done">${icon('check')} Completed · ${rec.lastScore.correct}/${rec.lastScore.total} first try${rec.followUp?.attempted ? ` · ${rec.followUp.correct}/${rec.followUp.attempted} follow-up` : ''}</span></div>` : ''}<button class="button secondary full-width" type="button" data-action="context-practice" data-pack="${esc(meta.id)}">${rec ? `Practice ${esc(meta.title)} again` : `Open ${esc(meta.title)}`} · ${esc(meta.label)} ${icon('arrow')}</button></div>`;
+  }).join('');
+
+  const dateLabel = new Date(now).toLocaleDateString('en', { weekday: 'short', month: 'short', day: 'numeric' });
+  const levelBannerHtml = renderLevelStatusBanner({ selectedLevel, userLevel, nextLevel, failedLevels, levelProgress: lp });
+  const tilesHtml = subjects.map((entry) => renderSubjectTile(entry, { resolveImage, resolveStatus })).join('');
+
+  return `<section class="page-intro"><div><div class="eyebrow">THE EVERYDAY PRACTICE</div><h1>Your Japanese journey</h1><p>One character at a time. One step closer.</p></div><span class="date-label">${esc(dateLabel)}</span></section>
+ <section class="hero"><div class="hero-copy"><span class="hero-tag"><span></span> A GOOD DAY TO BEGIN</span><h2>Small steps.<br><em>Lasting knowledge.</em></h2><p>Build your foundation with radicals, bring kanji<br class="desktop-br"> to life, and make new words your own.</p><button class="button primary" data-action="lessons" ${stats.lessons ? '' : 'disabled'}>${heroBtnText} ${icon('arrow')}</button><span class="hero-caption">${heroCaptionText}</span></div><div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div><span class="art-word word-one">日</span><span class="art-word word-two">山</span><span class="art-word word-three">人</span><span class="tree-tile">木</span><svg class="botanical" viewBox="0 0 180 220"><path d="M88 215C111 161 78 92 114 19"/><path d="M96 172C34 168 37 124 88 130C103 151 96 172 96 172Z"/><path d="M98 130C162 128 158 84 114 91C97 110 98 130 98 130Z"/><path d="M97 85C58 77 65 40 102 54C109 71 97 85 97 85Z"/><path d="M113 41C155 36 146 9 122 15C113 26 113 41 113 41Z"/></svg><span class="vertical-japanese">毎日、少しずつ。</span><span class="art-note">a little growth, every day</span></div></section>
+ <section class="action-grid" aria-label="Study actions"><button class="action-card lessons-card" data-action="lessons" ${stats.lessons ? '' : 'disabled'}><div class="action-icon">${icon('book')}</div><div class="action-text"><span>Today’s lessons</span><strong>${dailyTarget > 0 ? (targetMet ? `${doneToday}/${dailyTarget}` : `${displayLessons}`) : stats.lessons}<small>${dailyTarget > 0 ? (targetMet ? 'goal met · study more' : `left today · ${stats.lessons} in reserve`) : 'ready to discover'}</small></strong></div><span class="round-arrow">${icon('arrow')}</span></button>${reviewCardHtml}</section>
+ <section class="panel context-panel"><div class="panel-heading"><div><span class="eyebrow">PRACTICE IN CONTEXT · PREVIEW</span><h2>Beginner Grammar Packs</h2></div><div class="context-panel-badges"><span class="context-pack-badge">${contextCatalog.totalPacks} packs</span>${contextCatalog.completedCount > 0 ? `<span class="context-status-pill is-done">${icon('check')} ${contextCatalog.completedCount}/${contextCatalog.totalPacks} completed</span>` : ''}</div></div><p>Use familiar Level 1 words in everyday sentences across ${contextCatalog.totalPacks} progressive packs. Loaded on demand and separate from spaced reviews—never changes your kanji stages or review dates.</p><div class="context-pack-grid">${contextCardsHtml}</div></section>
+ <section class="panel placement-panel"><div class="panel-heading"><div><span class="eyebrow">ALREADY KNOW JAPANESE?</span><h2>Placement check</h2></div></div><p>A short meaning (and reading) quiz. Score ≥90% or a strong streak marks those subjects Guru I so you skip the early waits—without burning them.</p><button class="button secondary" data-action="placement">Start placement ${icon('arrow')}</button></section>
+ <div class="dashboard-grid"><div class="dashboard-primary"><section class="panel level-panel">
+  <div class="panel-heading">
+   <div>
+    <span class="eyebrow">BUILDING YOUR FOUNDATION</span>
+    <h2>Level Progress</h2>
+   </div>
+   <div class="level-nav" role="navigation" aria-label="Select level">
+    <button type="button" class="level-nav-arrow" data-action="prev-dashboard-level" ${canPrev ? '' : 'disabled'} aria-label="Previous level">
+     ${icon('back')}
+    </button>
+    <label class="level-nav-label" title="Jump to level">
+     <select class="level-nav-select" id="dashboard-level-select" aria-label="Current viewed level">
+      ${availableLevels.map((l) => `<option value="${l}" ${l === selectedLevel ? 'selected' : ''}>Level ${l}${l === userLevel ? ' · Current' : ''}</option>`).join('')}
+     </select>
+     <span class="level-nav-text">Level ${selectedLevel} <span class="nav-caret">▾</span></span>
+    </label>
+    <button type="button" class="level-nav-arrow" data-action="next-dashboard-level" ${canNext ? '' : 'disabled'} aria-label="Next level">
+     ${icon('arrow')}
+    </button>
+   </div>
+  </div>
+  <p class="level-progress-sub">Number of subjects <strong>Guru’d</strong> in this level.</p>
+
+  <div class="level-progress-cards" role="tablist" aria-label="Subject progress by category">
+   <button type="button" class="progress-card radical ${filter === 'radical' ? 'selected' : ''}" data-filter="radical" role="tab" aria-selected="${filter === 'radical'}">
+    <div class="progress-card-head">
+     <span class="progress-card-badge radical">部</span>
+     <span class="progress-card-name">Radicals</span>
+    </div>
+    <div class="progress-card-track" role="progressbar" aria-valuenow="${lp.radicalPassed}" aria-valuemin="0" aria-valuemax="${lp.radicalTotal}">
+     <span class="progress-card-fill radical" style="width:${radPct}%"></span>
+    </div>
+    <div class="progress-card-foot">
+     <strong>${lp.radicalPassed}/${lp.radicalTotal}</strong>
+     <span class="see-all">See All <i>›</i></span>
+    </div>
+   </button>
+
+   <button type="button" class="progress-card kanji ${filter === 'kanji' ? 'selected' : ''}" data-filter="kanji" role="tab" aria-selected="${filter === 'kanji'}">
+    <div class="progress-card-head">
+     <span class="progress-card-badge kanji">字</span>
+     <span class="progress-card-name">Kanji</span>
+    </div>
+    <div class="progress-card-track" role="progressbar" aria-valuenow="${lp.kanjiPassed}" aria-valuemin="0" aria-valuemax="${lp.kanjiTotal}">
+     <span class="progress-card-fill kanji" style="width:${kanjiPct}%"></span>
+     ${selectedLevel === userLevel && nextLevel != null && lp.kanjiTotal ? `<i class="unlock-mark" style="left:${lp.required / lp.kanjiTotal * 100}%" title="90% threshold to unlock Level ${nextLevel}"></i>` : ''}
+    </div>
+    <div class="progress-card-foot">
+     <strong>${lp.kanjiPassed}/${lp.kanjiTotal}</strong>
+     <span class="see-all">See All <i>›</i></span>
+    </div>
+   </button>
+
+   <button type="button" class="progress-card vocabulary ${filter === 'vocabulary' ? 'selected' : ''}" data-filter="vocabulary" role="tab" aria-selected="${filter === 'vocabulary'}">
+    <div class="progress-card-head">
+     <span class="progress-card-badge vocabulary">語</span>
+     <span class="progress-card-name">Vocabulary</span>
+    </div>
+    <div class="progress-card-track" role="progressbar" aria-valuenow="${lp.vocabularyPassed}" aria-valuemin="0" aria-valuemax="${lp.vocabularyTotal}">
+     <span class="progress-card-fill vocabulary" style="width:${vocabPct}%"></span>
+    </div>
+    <div class="progress-card-foot">
+     <strong>${lp.vocabularyPassed}/${lp.vocabularyTotal}</strong>
+     <span class="see-all">See All <i>›</i></span>
+    </div>
+   </button>
+  </div>
+
+  ${levelBannerHtml}
+
+  <div class="level-grid-head">
+   <span class="level-grid-title">${SUBJECT_TYPE_LABELS[filter] || ''} <small>· Level ${selectedLevel}</small></span>
+   <span class="level-grid-count">${passedInFilter} / ${subjects.length} subjects Guru’d</span>
+  </div>
+
+  <div class="subject-grid ${filter === 'vocabulary' ? 'is-vocabulary' : ''}">
+   ${tilesHtml}
+  </div>
+
+  <div class="panel-foot">
+   <div class="legend">
+    <span class="legend-srs-item"><i class="legend-srs-guru"></i> Guru+</span>
+    <span class="legend-srs-item"><i class="legend-srs-apprentice"></i> Apprentice</span>
+    <span class="legend-dot locked"></span> Locked
+   </div>
+   <button class="text-button" data-nav="library">Explore all subjects ${icon('arrow')}</button>
+  </div>
+ </section>
+ <section class="panel growth-panel"><div class="panel-heading"><h2>Your growing knowledge</h2>${icon('leaf')}</div><div class="srs-grid">${tiers.map((tier, n) => `<div class="srs-stat srs-${n}"><span class="srs-dot"></span><strong>${tier.count}</strong><span>${esc(tier.name)}</span></div>`).join('')}</div></section></div>
+ <aside class="dashboard-secondary"><section class="panel upcoming-panel"><div class="panel-heading"><h2>Coming up</h2>${icon('clock')}</div><span class="eyebrow">NEXT 24 HOURS</span>${renderForecast(forecast)}<div class="quiet-note">${icon('leaf')}<span>${next ? 'A little space helps a memory take root.' : 'Finish your first lessons and your review schedule will grow here.'}</span></div></section>${renderConsistencyCard(milestones)}</aside></div>`;
 }
