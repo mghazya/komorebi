@@ -32,7 +32,7 @@ import {
   readBackupFile,
 } from '../profile.mjs';
 import { newProfile } from '../engine.mjs';
-import { renderContextSessionMarkup } from './render-context-session-helper.mjs';
+import { renderContextSession } from '../app-view.mjs';
 
 const packRaw = JSON.parse(fs.readFileSync(new URL('../data/context-pack-1.json', import.meta.url), 'utf8'));
 const level1Raw = JSON.parse(fs.readFileSync(new URL('../data/level-1.json', import.meta.url), 'utf8'));
@@ -605,7 +605,7 @@ test('End-to-end Practice in Context flow: miss original -> explain -> follow-up
   // 5. Pack is done, completion screen shows both first-attempt score (4/6) and follow-up outcome (1/2)
   const doneView = controller.view();
   assert.equal(doneView.phase, 'done');
-  const doneHtml = renderContextSessionMarkup(doneView);
+  const doneHtml = renderContextSession(doneView);
   assert.match(doneHtml, /4\/6/);
   assert.match(doneHtml, /1\/2/);
   assert.match(doneHtml, /First try: Missed/);
@@ -787,7 +787,7 @@ test('Tap-to-read word help: interactive words, cloze blank hiding, contextual r
   assert.equal(v.isResolved, true);
 
   // 5. Render checks for word buttons, .context-word-cluster, and word help tray
-  const htmlWordActive = renderContextSessionMarkup(v);
+  const htmlWordActive = renderContextSession(v);
   assert.match(htmlWordActive, /class="context-word-btn is-active"[^>]*data-word-index="1"/);
   assert.match(htmlWordActive, /aria-expanded="true"/);
   assert.match(htmlWordActive, /aria-controls="context-word-help-tray"/);
@@ -800,7 +800,7 @@ test('Tap-to-read word help: interactive words, cloze blank hiding, contextual r
 
   // Render when word help is closed (idle)
   controller.setWordHelp(null);
-  const htmlIdle = renderContextSessionMarkup(controller.view());
+  const htmlIdle = renderContextSession(controller.view());
   assert.match(htmlIdle, /class="context-word-help-tray is-idle"/);
   assert.match(htmlIdle, /Tap or click a word for reading &amp; meaning/);
   assert.doesNotMatch(htmlIdle, /class="context-word-help-tray has-word"/);
@@ -829,7 +829,7 @@ test('Tap-to-read word help: interactive words, cloze blank hiding, contextual r
   assert.equal(entranceWord.meaning, 'entrance');
 
   // Render Q3 to check blank rendering
-  const htmlQ3 = renderContextSessionMarkup(q3View);
+  const htmlQ3 = renderContextSession(q3View);
   assert.match(htmlQ3, /<span class="context-word-blank" aria-label="blank">（　）<\/span>/);
   // Ensure the blank is NOT wrapped in a word button
   assert.doesNotMatch(htmlQ3, /<button[^>]*class="context-word-btn"[^>]*>（　）<\/button>/);
@@ -913,7 +913,7 @@ test('Release readiness: centralized asset versioning, 360px / 200% zoom styling
   assert.ok(wordIdx >= 0);
   pack6Controller.setWordHelp(wordIdx);
 
-  const htmlLongCard = renderContextSessionMarkup(pack6Controller.view());
+  const htmlLongCard = renderContextSession(pack6Controller.view());
   assert.match(htmlLongCard, /下げませんでした/);
   assert.match(htmlLongCard, /さげませんでした/);
   assert.match(htmlLongCard, /sagemasen deshita/);
@@ -1200,7 +1200,7 @@ test('Explicit dialogue formatting in Packs 8-10: separate A/B speaker turns, wo
   // Q1 in Pack 8 (comprehension dialogue):
   // A: これは何ですか。
   // B: 日本語の本です。
-  const htmlPack8Q1 = renderContextSessionMarkup(controller.view());
+  const htmlPack8Q1 = renderContextSession(controller.view());
   assert.match(htmlPack8Q1, /class="context-dialogue"/);
   assert.match(htmlPack8Q1, /<div class="context-dialogue-turn" data-speaker="A"><span class="context-speaker-label" aria-label="Speaker A">A:<\/span>/);
   assert.match(htmlPack8Q1, /<div class="context-dialogue-turn" data-speaker="B"><span class="context-speaker-label" aria-label="Speaker B">B:<\/span>/);
@@ -1208,7 +1208,7 @@ test('Explicit dialogue formatting in Packs 8-10: separate A/B speaker turns, wo
 
   // Toggle reading on -> each speaker turn shows its reading inside its turn
   controller.toggleReading();
-  const htmlPack8Q1Reading = renderContextSessionMarkup(controller.view());
+  const htmlPack8Q1Reading = renderContextSession(controller.view());
   assert.match(htmlPack8Q1Reading, /これは なんですか。/);
   assert.match(htmlPack8Q1Reading, /にほんごの ほんです。/);
 
@@ -1216,7 +1216,7 @@ test('Explicit dialogue formatting in Packs 8-10: separate A/B speaker turns, wo
   const bWordIdx = controller.view().question.words.findIndex((w) => w.text === '日本語');
   assert.equal(bWordIdx, 6);
   controller.setWordHelp(bWordIdx);
-  const htmlPack8WordB = renderContextSessionMarkup(controller.view());
+  const htmlPack8WordB = renderContextSession(controller.view());
   assert.match(htmlPack8WordB, /class="context-word-btn is-active"[^>]*data-word-index="6"[^>]*>日本語<\/button>/);
   assert.match(htmlPack8WordB, /class="context-word-help-text" lang="ja">日本語<\/strong>/);
   assert.match(htmlPack8WordB, /class="context-word-help-kana" lang="ja">にほんご<\/span>/);
@@ -1227,14 +1227,14 @@ test('Explicit dialogue formatting in Packs 8-10: separate A/B speaker turns, wo
   // B: お茶です。
   controller.choose(controller.view().question.correctChoice);
   await controller.next();
-  const htmlPack8Q2 = renderContextSessionMarkup(controller.view());
+  const htmlPack8Q2 = renderContextSession(controller.view());
   assert.match(htmlPack8Q2, /<span class="context-word-blank" aria-label="blank">（　）<\/span>/);
   assert.doesNotMatch(htmlPack8Q2, /<button[^>]*>（　）<\/button>/, 'Cloze blank must never be an interactive word button');
 
   // Ordinary sentence in Pack 9 Q1 renders <p class="context-sentence-jp"> without .context-dialogue
   await controller.leave({ force: true });
   await controller.open('pack:beginner-9');
-  const htmlPack9Q1 = renderContextSessionMarkup(controller.view());
+  const htmlPack9Q1 = renderContextSession(controller.view());
   assert.doesNotMatch(htmlPack9Q1, /class="context-dialogue"/);
   assert.match(htmlPack9Q1, /<p class="context-sentence-jp" lang="ja" aria-label="私は今、冷たい水がほしいです。">/);
 

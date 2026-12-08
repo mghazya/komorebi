@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f6f7f2">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YrsDUrAuP+oEj8NEVDSwzUwpnSah3kb8jfkfrpfoevw='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co http://127.0.0.1:* http://localhost:*; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-mgZJ0bXpOFF3bj5ZqbGjXMyl9jFkrRFE606smNLKrT0='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co http://127.0.0.1:* http://localhost:*; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
   <meta name="description" content="A quiet place to grow your Japanese. Learn radicals, kanji, and vocabulary with short lessons and spaced reviews.">
   <title>Komorebi · Your daily Japanese</title>
   <link rel="manifest" href="./manifest.webmanifest">
@@ -15,6 +15,7 @@
   <script type="importmap">
     {
       "imports": {
+        "./app-view.mjs": "./app-view.mjs?v=20261206-centralized-versioning",
         "./app.mjs": "./app.mjs?v=20261206-centralized-versioning",
         "./cloud.mjs": "./cloud.mjs?v=20261206-centralized-versioning",
         "./config.js": "./config.js?v=20261206-centralized-versioning",
