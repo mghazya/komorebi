@@ -997,6 +997,7 @@ test('Validator enforces all structural and mechanical checks on live/approved p
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'validator-regression-'));
     try {
       fs.cpSync('data', path.join(tmpDir, 'data'), { recursive: true });
+      fs.cpSync('authoring', path.join(tmpDir, 'authoring'), { recursive: true });
       fs.copyFileSync('app.mjs', path.join(tmpDir, 'app.mjs'));
 
       const packFilePath = path.join(tmpDir, 'data', packFileName);
@@ -1047,6 +1048,38 @@ test('Validator enforces all structural and mechanical checks on live/approved p
     }
   });
   assert.match(errC, /do not use choice position C/, 'Live pack with unvaried answer keys must fail validation');
+});
+
+test('Grammar Pack validator reads coverage checklist from authoring/ and names new path in parity error', () => {
+  assert.equal(
+    fs.existsSync('data/context-coverage-checklist.json'),
+    false,
+    'Coverage checklist must not live under data/'
+  );
+  assert.equal(
+    fs.existsSync('authoring/context-coverage-checklist.json'),
+    true,
+    'Coverage checklist must live under authoring/'
+  );
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'validator-checklist-path-'));
+  try {
+    fs.cpSync('data', path.join(tmpDir, 'data'), { recursive: true });
+    fs.cpSync('authoring', path.join(tmpDir, 'authoring'), { recursive: true });
+    fs.copyFileSync('app.mjs', path.join(tmpDir, 'app.mjs'));
+
+    const checklistPath = path.join(tmpDir, 'authoring', 'context-coverage-checklist.json');
+    const checklist = JSON.parse(fs.readFileSync(checklistPath, 'utf8'));
+    checklist.packs = checklist.packs.filter((p) => p.packId !== 'pack:beginner-1');
+    fs.writeFileSync(checklistPath, JSON.stringify(checklist, null, 2));
+
+    assert.throws(
+      () => runMechanicalChecks({ rootDir: tmpDir }),
+      /Pack pack:beginner-1 is missing from authoring\/context-coverage-checklist\.json/
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
 
 test('SRS Progress Invariance: Populated Radicals, Kanji, and Vocabulary across stages 1-9 remain untouched during context practice', async () => {
