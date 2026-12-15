@@ -9,23 +9,23 @@ import {renderStudySession, renderDashboard} from '../app-view.mjs';
 const app=fs.readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
 function fn(name){const start=app.indexOf(`function ${name}(`);assert.ok(start>=0);const tail=app.slice(start);const end=tail.indexOf('\nfunction ',1);return end<0?tail:tail.slice(0,end);}
 import {KANJI_READINGS} from '../kanji-readings.mjs';
-const item={id:'kanji:test',type:'kanji',level:1,character:'去',meaning:'Past',meanings:['Past'],readings:['きょ','こ'],otherReadings:['さ'],meaningMnemonic:'meaning-story',readingMnemonic:'reading-story',sentences:[{japanese:'context-secret',english:'context-translation'}]};
-function startPracticeSession(subject,{random=()=>0}={}){
+const subject={id:'kanji:test',type:'kanji',level:1,character:'去',meaning:'Past',meanings:['Past'],readings:['きょ','こ'],otherReadings:['さ'],meaningMnemonic:'meaning-story',readingMnemonic:'reading-story',sentences:[{japanese:'context-secret',english:'context-translation'}]};
+function startFreePracticeSession(testSubject,{firstKind='reading'}={}){
  let profile=newProfile('Test');
  const session=createStudySession({
-  getItems:()=>[subject],
-  getItem:id=>(id===subject.id?subject:null),
+  getItems:()=>[testSubject],
+  getItem:id=>(id===testSubject.id?testSubject:null),
   getProfile:()=>profile,
   saveProfile:next=>{profile=next;return true;},
-  getLevelOptions:()=>({levels:[subject.level||1],loadedLevels:[subject.level||1]}),
-  random,
+  getLevelOptions:()=>({levels:[testSubject.level||1],loadedLevels:[testSubject.level||1]}),
+  random:()=>(firstKind==='meaning'?0.99:0),
  });
- assert.equal(session.start({mode:'practice',items:[subject]}).ok,true);
+ assert.equal(session.start({mode:'practice',items:[testSubject]}).ok,true);
  return session;
 }
 for(const kind of ['meaning','reading'])for(const correct of [true,false]){
- test(`Item info is available after answering: ${kind}, correct=${correct}`,async()=>{
-  const session=startPracticeSession(item,{random:()=>(kind==='meaning'?0.99:0)});
+ test(`Subject info is available after answering: ${kind}, correct=${correct}`,async()=>{
+  const session=startFreePracticeSession(subject,{firstKind:kind});
   assert.equal(session.view().kind,kind);
   const answer=correct?(kind==='meaning'?'Past':'きょ'):(kind==='meaning'?'wrong':'あ');
   await session.submitAnswer({answer});
@@ -48,8 +48,8 @@ for(const kind of ['meaning','reading'])for(const correct of [true,false]){
   }
  });
 }
-test('Full item info remains available after all queue parts tested',async()=>{
- const session=startPracticeSession(item,{random:()=>0.99});
+test('Full subject info remains available after all queue parts tested',async()=>{
+ const session=startFreePracticeSession(subject,{firstKind:'meaning'});
  assert.equal(session.view().kind,'meaning');
  await session.submitAnswer({answer:'Past'});
  await session.continueAnswer();
@@ -62,16 +62,16 @@ test('Full item info remains available after all queue parts tested',async()=>{
  assert.match(out,/meaning-story/);
  assert.match(out,/reading-story/);
 });
-test('Retry does not expose item info',async()=>{
- const session=startPracticeSession(item,{random:()=>0});
+test('Retry does not expose subject info',async()=>{
+ const session=startFreePracticeSession(subject,{firstKind:'reading'});
  assert.equal(session.view().kind,'reading');
  await session.submitAnswer({answer:'さ'});
  assert.equal(session.view().feedback?.retry,true);
  assert.doesNotMatch(renderStudySession(session.view()),/Item Info|reading-story/);
 });
 test('Hint banner rendered as interactive button with toggle-info action',async()=>{
- const multiSubject = { ...item, meanings: ['Past', 'Previous'] };
- const session = startPracticeSession(multiSubject, { random: () => 0.99 });
+ const multiSubject = { ...subject, meanings: ['Past', 'Previous'] };
+ const session = startFreePracticeSession(multiSubject, { firstKind: 'meaning' });
  assert.equal(session.view().kind, 'meaning');
  await session.submitAnswer({ answer: 'Past' });
  const out = renderStudySession(session.view());
@@ -151,7 +151,7 @@ test('Wrap-up redraw preserves the current input and cursor',()=>{
  assert.equal(input.value,'にほn');assert.equal(input.selectionStart,3);assert.ok(focused);
 });
 test('Random queues retain all parts and placement never grants an incomplete subject',async()=>{
- const subjects=Array.from({length:15},(_,n)=>({...item,id:`kanji:${n}`,level:1,dependencies:[]}));
+ const subjects=Array.from({length:15},(_,n)=>({...subject,id:`kanji:${n}`,level:1,dependencies:[]}));
  const subjectsById=new Map(subjects.map(s=>[s.id,s]));
  const expected=subjects.flatMap(s=>['meaning','reading'].map(kind=>`${s.id}:${kind}`)).sort();
 
@@ -346,8 +346,8 @@ test('Building blocks render clickable chips with data-action view-subject', () 
 });
 
 test('Study Session hints only suggest other readings if multiple readings exist for the tested category', async () => {
- const submitFirst = async (subject, kind, answer) => {
-  const session = startPracticeSession(subject, { random: () => (kind === 'meaning' ? 0.99 : 0) });
+ const submitFirst = async (testSubject, kind, answer) => {
+  const session = startFreePracticeSession(testSubject, { firstKind: kind });
   assert.equal(session.view().kind, kind);
   await session.submitAnswer({ answer });
   return session.view().hints;
