@@ -1,13 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import vm from 'node:vm';
 import {checkAnswer, newProfile} from '../engine.mjs';
 import {renderBuildingBlocks, renderSubjectInfoDrawer} from '../subject-view.mjs';
 import {createStudySession} from '../study-session.mjs';
 import {renderStudySession, renderDashboard} from '../app-view.mjs';
+import {renderPreservingAnswer} from '../workspace-shell.mjs';
 const app=fs.readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
-function fn(name){const start=app.indexOf(`function ${name}(`);assert.ok(start>=0);const tail=app.slice(start);const end=tail.indexOf('\nfunction ',1);return end<0?tail:tail.slice(0,end);}
 import {KANJI_READINGS} from '../kanji-readings.mjs';
 const subject={id:'kanji:test',type:'kanji',level:1,character:'去',meaning:'Past',meanings:['Past'],readings:['きょ','こ'],otherReadings:['さ'],meaningMnemonic:'meaning-story',readingMnemonic:'reading-story',sentences:[{japanese:'context-secret',english:'context-translation'}]};
 function startFreePracticeSession(testSubject,{firstKind='reading'}={}){
@@ -146,9 +145,11 @@ test('Milestone dismissal clears milestone silently without firing onChange',asy
 });
 test('Wrap-up redraw preserves the current input and cursor',()=>{
  let input={value:'にほn',selectionStart:3,selectionEnd:3,disabled:false};let focused=false;
- const c=vm.createContext({$:()=>input,render:()=>{input={value:'',disabled:false,focus:()=>focused=true,setSelectionRange:(a,b)=>{input.selectionStart=a;input.selectionEnd=b;}};}});
- vm.runInContext(fn('renderPreservingAnswer'),c);vm.runInContext('renderPreservingAnswer()',c);
- assert.equal(input.value,'にほn');assert.equal(input.selectionStart,3);assert.ok(focused);
+ renderPreservingAnswer(
+  ()=>input,
+  ()=>{input={value:'',disabled:false,focus:()=>focused=true,setSelectionRange:(a,b)=>{input.selectionStart=a;input.selectionEnd=b;}};},
+ );
+ assert.equal(input.value,'にほn');assert.equal(input.selectionStart,3);assert.equal(input.selectionEnd,3);assert.ok(focused);
 });
 test('Random queues retain all parts and placement never grants an incomplete subject',async()=>{
  const subjects=Array.from({length:15},(_,n)=>({...subject,id:`kanji:${n}`,level:1,dependencies:[]}));

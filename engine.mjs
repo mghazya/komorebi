@@ -1010,12 +1010,3 @@ export function practicePool(items, filter = 'all', query = '', limit = 10) {
   const matches = ofType.filter((i) => matchesSearch(i, query));
   return (matches.length ? matches : ofType.length ? ofType : items).slice(0, limit);
 }
-
-/** App views that have their own browser-history entry (#library, #guide, #settings). */
-export const VIEWS = Object.freeze(['dashboard', 'library', 'guide', 'settings']);
-
-/** Maps a location hash to a view. Supabase auth fragments and unknown hashes return null. */
-export function viewFromHash(hash = '') {
-  const name = String(hash || '').replace(/^#\/?/, '');
-  return VIEWS.includes(name) ? name : null;
-}
