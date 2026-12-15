@@ -2,48 +2,39 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {feedbackSummary,hintBanners} from '../quiz.mjs';
-import {checkAnswer, subjectKindLabel, meaningPrompt, meaningSubtext, answerInputLabel, readingPrompt, readingSubtext, readingTypeLabel, subjectInfo, newProfile} from '../engine.mjs';
+import {checkAnswer, newProfile} from '../engine.mjs';
 import {renderBuildingBlocks, renderSubjectInfoDrawer} from '../subject-view.mjs';
 import {createStudySession} from '../study-session.mjs';
 import {renderStudySession, renderDashboard} from '../app-view.mjs';
 const app=fs.readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
 function fn(name){const start=app.indexOf(`function ${name}(`);assert.ok(start>=0);const tail=app.slice(start);const end=tail.indexOf('\nfunction ',1);return end<0?tail:tail.slice(0,end);}
 import {KANJI_READINGS} from '../kanji-readings.mjs';
-const item={id:'kanji:test',type:'kanji',character:'去',meaning:'Past',meanings:['Past'],readings:['きょ','こ'],otherReadings:['さ'],meaningMnemonic:'meaning-story',readingMnemonic:'reading-story',sentences:[{japanese:'context-secret',english:'context-translation'}]};
-function renderer(kind,remaining,feedback={correct:true,answer:'answer'},{subject=item,infoOpen=true}={}){
- const isRetry=Boolean(feedback?.retry);
- const hasRemaining=remaining.some(q=>q.id===subject.id);
- const revealable={
-  meaning:Boolean(feedback&&!isRetry&&(kind==='meaning'||!hasRemaining)),
-  reading:Boolean(feedback&&!isRetry&&(kind==='reading'||!hasRemaining)),
- };
- const studyView={
-  phase:'quiz',mode:'placement',item:subject,kind,position:0,
-  progress:{selectedCount:1,finishedCount:0},
-  subjectKindLabel:subjectKindLabel(subject,kind),
-  prompt:kind==='meaning'?meaningPrompt(subject):readingPrompt(subject),
-  subtext:kind==='meaning'?meaningSubtext(subject):readingSubtext(subject),
-  inputLabel:answerInputLabel(subject,kind),
-  inputLang:kind==='reading'?'ja':'en',
-  placeholder:kind==='meaning'?'Your answer…':'かな or romaji…',
-  feedback:feedback?{...feedback,summary:feedbackSummary(subject,kind,feedback,remaining)}:null,
-  infoOpen,
-  canShowInfo:Boolean(feedback&&!isRetry),
-  hints:feedback?hintBanners(subject,kind,feedback):[],
-  revealable,
-  subjectInfo:feedback&&!isRetry?subjectInfo(subject,{revealMeaning:revealable.meaning,revealReading:revealable.reading}):null,
-  wrapUp:{available:false,active:false},
-  milestone:null,
- };
- const html = () => renderStudySession(studyView);
- return {html};
+const item={id:'kanji:test',type:'kanji',level:1,character:'去',meaning:'Past',meanings:['Past'],readings:['きょ','こ'],otherReadings:['さ'],meaningMnemonic:'meaning-story',readingMnemonic:'reading-story',sentences:[{japanese:'context-secret',english:'context-translation'}]};
+function startPracticeSession(subject,{random=()=>0}={}){
+ let profile=newProfile('Test');
+ const session=createStudySession({
+  getItems:()=>[subject],
+  getItem:id=>(id===subject.id?subject:null),
+  getProfile:()=>profile,
+  saveProfile:next=>{profile=next;return true;},
+  getLevelOptions:()=>({levels:[subject.level||1],loadedLevels:[subject.level||1]}),
+  random,
+ });
+ assert.equal(session.start({mode:'practice',items:[subject]}).ok,true);
+ return session;
 }
 for(const kind of ['meaning','reading'])for(const correct of [true,false]){
- test(`Item info is available after answering: ${kind}, correct=${correct}`,()=>{
-  const other=kind==='meaning'?'reading':'meaning';
-  const {html}=renderer(kind,[{id:item.id,kind:other}],{correct,answer:'answer'});
-  const out=html();
+ test(`Item info is available after answering: ${kind}, correct=${correct}`,async()=>{
+  const session=startPracticeSession(item,{random:()=>(kind==='meaning'?0.99:0)});
+  assert.equal(session.view().kind,kind);
+  const answer=correct?(kind==='meaning'?'Past':'きょ'):(kind==='meaning'?'wrong':'あ');
+  await session.submitAnswer({answer});
+  assert.equal(
+   session.view().feedback.summary,
+   correct ? (kind==='meaning'?'Past':'きょ / こ') : (kind==='meaning'?'Answer: Past':'Answer: きょ / こ')
+  );
+  session.toggleInfo();
+  const out=renderStudySession(session.view());
   assert.match(out,/Item Info/);
   if(kind==='meaning'){
    assert.match(out,/meaning-story/);
@@ -57,16 +48,33 @@ for(const kind of ['meaning','reading'])for(const correct of [true,false]){
   }
  });
 }
-test('Full item info remains available after all queue parts tested',()=>{
- const {html}=renderer('reading',[]);assert.match(html(),/Item Info/);assert.match(html(),/meaning-story/);assert.match(html(),/reading-story/);
+test('Full item info remains available after all queue parts tested',async()=>{
+ const session=startPracticeSession(item,{random:()=>0.99});
+ assert.equal(session.view().kind,'meaning');
+ await session.submitAnswer({answer:'Past'});
+ await session.continueAnswer();
+ assert.equal(session.view().kind,'reading');
+ await session.submitAnswer({answer:'きょ'});
+ assert.equal(session.view().feedback.summary,'Past · きょ / こ');
+ session.toggleInfo();
+ const out=renderStudySession(session.view());
+ assert.match(out,/Item Info/);
+ assert.match(out,/meaning-story/);
+ assert.match(out,/reading-story/);
 });
-test('Retry does not expose item info',()=>{
- const {html}=renderer('reading',[],{retry:true,answer:'other'});assert.doesNotMatch(html(),/Item Info|reading-story/);
+test('Retry does not expose item info',async()=>{
+ const session=startPracticeSession(item,{random:()=>0});
+ assert.equal(session.view().kind,'reading');
+ await session.submitAnswer({answer:'さ'});
+ assert.equal(session.view().feedback?.retry,true);
+ assert.doesNotMatch(renderStudySession(session.view()),/Item Info|reading-story/);
 });
-test('Hint banner rendered as interactive button with toggle-info action',()=>{
+test('Hint banner rendered as interactive button with toggle-info action',async()=>{
  const multiSubject = { ...item, meanings: ['Past', 'Previous'] };
- const { html } = renderer('meaning', [], { correct: true, answer: 'Past' }, { subject: multiSubject, infoOpen: false });
- const out = html();
+ const session = startPracticeSession(multiSubject, { random: () => 0.99 });
+ assert.equal(session.view().kind, 'meaning');
+ await session.submitAnswer({ answer: 'Past' });
+ const out = renderStudySession(session.view());
  assert.match(out, /class="hint-banner"[^>]*data-action="toggle-info"/);
  assert.match(out, /Did you know this item has multiple possible meanings\?/);
 });
@@ -337,48 +345,50 @@ test('Building blocks render clickable chips with data-action view-subject', () 
  assert.match(html, /Toe/);
 });
 
-test('hintBanners only suggests other readings if multiple readings exist for the tested category', () => {
+test('Study Session hints only suggest other readings if multiple readings exist for the tested category', async () => {
+ const submitFirst = async (subject, kind, answer) => {
+  const session = startPracticeSession(subject, { random: () => (kind === 'meaning' ? 0.99 : 0) });
+  assert.equal(session.view().kind, kind);
+  await session.submitAnswer({ answer });
+  return session.view().hints;
+ };
+
  // Single on'yomi kanji (心: on'yomi しん, kun'yomi こころ)
- const kanjiHeart = { id: 'kanji:心', type: 'kanji', character: '心', readings: ['しん'], otherReadings: ['こころ'] };
- const bannersHeart = hintBanners(kanjiHeart, 'reading', { correct: true });
- assert.deepEqual(bannersHeart, [], '心 should not show other readings banner because it only has one on’yomi reading');
+ const kanjiHeart = { id: 'kanji:心', type: 'kanji', level: 1, character: '心', meaning: 'Heart', meanings: ['Heart'], readings: ['しん'], otherReadings: ['こころ'] };
+ assert.deepEqual(await submitFirst(kanjiHeart, 'reading', 'しん'), [], '心 should not show other readings banner because it only has one on’yomi reading');
 
  // Multi on'yomi kanji (去: on'yomi きょ, こ)
- const kanjiPast = { id: 'kanji:去', type: 'kanji', character: '去', readings: ['きょ', 'こ'], otherReadings: ['さ'] };
- const bannersPast = hintBanners(kanjiPast, 'reading', { correct: true });
- assert.deepEqual(bannersPast, ['This kanji has other on’yomi readings you may encounter.']);
+ const kanjiPast = { id: 'kanji:去', type: 'kanji', level: 1, character: '去', meaning: 'Past', meanings: ['Past'], readings: ['きょ', 'こ'], otherReadings: ['さ'] };
+ assert.deepEqual(await submitFirst(kanjiPast, 'reading', 'きょ'), ['This kanji has other on’yomi readings you may encounter.']);
 
  // Single kun'yomi kanji (川: on'yomi せん, kun'yomi かわ)
- const kanjiRiver = { id: 'kanji:川', type: 'kanji', character: '川', readings: ['かわ'], otherReadings: ['せん'] };
- const bannersRiver = hintBanners(kanjiRiver, 'reading', { correct: true });
- assert.deepEqual(bannersRiver, [], '川 should not show other readings banner because it only has one kun’yomi reading');
+ const kanjiRiver = { id: 'kanji:川', type: 'kanji', level: 1, character: '川', meaning: 'River', meanings: ['River'], readings: ['かわ'], otherReadings: ['せん'] };
+ assert.deepEqual(await submitFirst(kanjiRiver, 'reading', 'かわ'), [], '川 should not show other readings banner because it only has one kun’yomi reading');
 
  // Multi kun'yomi kanji (上: kun'yomi うえ, あ, のぼ, etc.)
- const kanjiAboveKunyomi = { id: 'kanji:上', type: 'kanji', character: '上', readings: ['うえ'], otherReadings: ['じょう'] };
- const bannersAbove = hintBanners(kanjiAboveKunyomi, 'reading', { correct: true });
- assert.deepEqual(bannersAbove, ['This kanji has other kun’yomi readings you may encounter.']);
+ const kanjiAboveKunyomi = { id: 'kanji:上', type: 'kanji', level: 1, character: '上', meaning: 'Above', meanings: ['Above'], readings: ['うえ'], otherReadings: ['じょう'] };
+ assert.deepEqual(await submitFirst(kanjiAboveKunyomi, 'reading', 'うえ'), ['This kanji has other kun’yomi readings you may encounter.']);
 
  // Multi-reading vocabulary (日本: にほん, にっぽん)
- const vocabJapan = { id: 'vocabulary:日本', type: 'vocabulary', character: '日本', readings: ['にほん', 'にっぽん'] };
- const bannersVocab = hintBanners(vocabJapan, 'reading', { correct: true });
- assert.deepEqual(bannersVocab, ['This vocabulary has other readings you may encounter.']);
+ const vocabJapan = { id: 'vocabulary:日本', type: 'vocabulary', level: 1, character: '日本', meaning: 'Japan', meanings: ['Japan'], readings: ['にほん', 'にっぽん'] };
+ assert.deepEqual(await submitFirst(vocabJapan, 'reading', 'にほん'), ['This vocabulary has other readings you may encounter.']);
 
  // Single nanori kanji (叔: nanori お)
- const kanjiUncle = { id: 'kanji:叔', type: 'kanji', character: '叔', readings: ['お'] };
- assert.deepEqual(hintBanners(kanjiUncle, 'reading', { correct: true }), []);
+ const kanjiUncle = { id: 'kanji:叔', type: 'kanji', level: 1, character: '叔', meaning: 'Uncle', meanings: ['Uncle'], readings: ['お'] };
+ assert.deepEqual(await submitFirst(kanjiUncle, 'reading', 'お'), []);
 
  // Multi nanori kanji (瑛: nanori あき, あきら)
- const kanjiCrystal = { id: 'kanji:瑛', type: 'kanji', character: '瑛', readings: [{ reading: 'あき' }] };
+ const kanjiCrystal = { id: 'kanji:瑛', type: 'kanji', level: 1, character: '瑛', meaning: 'Crystal', meanings: ['Crystal'], readings: [{ reading: 'あき' }] };
  assert.deepEqual(
-  hintBanners(kanjiCrystal, 'reading', { correct: true }),
+  await submitFirst(kanjiCrystal, 'reading', 'あき'),
   ['This kanji has other nanori readings you may encounter.']
  );
 
- // Near-miss Levenshtein check preserves 3-letter word detection
- const shortWord = { id: 'kanji:車', type: 'kanji', character: '車', meaning: 'Car', meanings: ['Car'] };
+ // Near-miss check preserves 3-letter word detection with original display casing
+ const shortWord = { id: 'kanji:車', type: 'kanji', level: 1, character: '車', meaning: 'Car', meanings: ['Car'], readings: ['しゃ'] };
  assert.deepEqual(
-  hintBanners(shortWord, 'meaning', { correct: false, answer: 'cat' }),
-  ['Almost! Did you mean “car”?', 'Need help? View the correct meaning and mnemonic.']
+  await submitFirst(shortWord, 'meaning', 'cat'),
+  ['Almost! Did you mean “Car”?', 'Need help? View the correct meaning and mnemonic.']
  );
 });
 
