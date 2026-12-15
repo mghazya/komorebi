@@ -23,15 +23,17 @@ import {
   createContextPractice,
 } from '../context.mjs';
 import { runMechanicalChecks } from '../scripts/validate-context-packs.mjs';
+import { renderStudySession, renderDashboard } from '../app-view.mjs';
+import { verifyReleaseAssets } from '../scripts/release-assets.mjs';
 import {
+  createProfileStore,
   validateProfile,
   serializeBackup,
   parseBackupDocument,
   readBackupFile,
 } from '../profile.mjs';
-import { createCloudSync } from '../sync.mjs';
 import { newProfile } from '../engine.mjs';
-import { renderContextSessionMarkup } from './render-context-session-helper.mjs';
+import { renderContextSession } from '../app-view.mjs';
 
 const packRaw = JSON.parse(fs.readFileSync(new URL('../data/context-pack-1.json', import.meta.url), 'utf8'));
 const level1Raw = JSON.parse(fs.readFileSync(new URL('../data/level-1.json', import.meta.url), 'utf8'));
@@ -447,7 +449,8 @@ test('Storage verification: guest reload, backup round-trip, two-session sync, a
   const remoteRows = new Map();
   let activeSessionUser = { id: 'acct-disposable-a', email: 'a@example.com' };
 
-  const makeMockCloud = (getSessionFn) => ({
+  const makeMockCloud = (getSessionFn, extra = {}) => ({
+    isConfigured: true,
     getSession: getSessionFn,
     async loadProfile() {
       const s = getSessionFn();
@@ -468,6 +471,7 @@ test('Storage verification: guest reload, backup round-trip, two-session sync, a
       remoteRows.set(s.user.id, nextRow);
       return JSON.parse(JSON.stringify(nextRow));
     },
+    ...extra,
   });
 
   remoteRows.set('acct-disposable-a', {
@@ -488,38 +492,52 @@ test('Storage verification: guest reload, backup round-trip, two-session sync, a
     removeItem: (k) => m.delete(k),
   });
 
-  const syncSession1 = createCloudSync({
-    cloud: makeMockCloud(() => (activeSessionUser ? { user: activeSessionUser } : null)),
+  const profileStore1 = createProfileStore({
+    cloud: makeMockCloud(
+      () => (activeSessionUser ? { user: activeSessionUser } : null),
+      {
+        async signOut() {
+          activeSessionUser = null;
+        },
+        async signIn(email) {
+          activeSessionUser = { id: 'acct-disposable-b', email };
+          return { user: activeSessionUser };
+        },
+      },
+    ),
     storage: mockStore(storage1),
-    validate: validateProfile,
-    emptyProfile: (u) => newProfile(u.email, u.id),
+    events: null,
+    newProfile: (name, id) => newProfile(name, id),
   });
-  const syncSession2 = createCloudSync({
+  const profileStore2 = createProfileStore({
     cloud: makeMockCloud(() => ({ user: { id: 'acct-disposable-a', email: 'a@example.com' } })),
     storage: mockStore(storage2),
-    validate: validateProfile,
-    emptyProfile: (u) => newProfile(u.email, u.id),
+    events: null,
+    newProfile: (name, id) => newProfile(name, id),
   });
 
-  await syncSession1.connect();
-  await syncSession2.connect();
+  await profileStore1.start();
+  await profileStore2.start();
 
   const syncOutcome = await completePackWithOneFollowUp({
-    profile: syncSession1.state.profile,
-    saveProfile: (next) => syncSession1.update(next),
+    profile: profileStore1.view().profile,
+    saveProfile: (next) => profileStore1.save(next),
     now: 1762337000000,
   });
   assert.equal(syncOutcome.ok, true);
 
-  await syncSession2.reload();
-  assert.deepEqual(syncSession2.state.profile.contextPractice['pack:beginner-1'].lastScore, { correct: 5, total: 6 });
-  assert.deepEqual(syncSession2.state.profile.contextPractice['pack:beginner-1'].followUp.correct, 1);
+  await profileStore2.reload();
+  assert.deepEqual(profileStore2.view().profile.contextPractice['pack:beginner-1'].lastScore, { correct: 5, total: 6 });
+  assert.deepEqual(profileStore2.view().profile.contextPractice['pack:beginner-1'].followUp.correct, 1);
 
-  activeSessionUser = null;
-  syncSession1.reset(null);
-  activeSessionUser = { id: 'acct-disposable-b', email: 'b@example.com' };
-  await syncSession1.connect();
-  assert.equal(syncSession1.state.profile.contextPractice, undefined, 'Account B must not inherit Account A completion');
+  const signOutOutcome = await profileStore1.signOut();
+  assert.equal(signOutOutcome.ok, true);
+  const signInOutcome = await profileStore1.signIn('b@example.com', 'password123');
+  assert.equal(signInOutcome.ok, true);
+  assert.equal(profileStore1.view().profile.contextPractice, undefined, 'Account B must not inherit Account A completion');
+
+  profileStore1.dispose();
+  profileStore2.dispose();
 });
 
 test('End-to-end Practice in Context flow: miss original -> explain -> follow-up understood, miss follow-up -> worked example, and completion breakdown', async () => {
@@ -588,7 +606,7 @@ test('End-to-end Practice in Context flow: miss original -> explain -> follow-up
   // 5. Pack is done, completion screen shows both first-attempt score (4/6) and follow-up outcome (1/2)
   const doneView = controller.view();
   assert.equal(doneView.phase, 'done');
-  const doneHtml = renderContextSessionMarkup(doneView);
+  const doneHtml = renderContextSession(doneView);
   assert.match(doneHtml, /4\/6/);
   assert.match(doneHtml, /1\/2/);
   assert.match(doneHtml, /First try: Missed/);
@@ -770,7 +788,7 @@ test('Tap-to-read word help: interactive words, cloze blank hiding, contextual r
   assert.equal(v.isResolved, true);
 
   // 5. Render checks for word buttons, .context-word-cluster, and word help tray
-  const htmlWordActive = renderContextSessionMarkup(v);
+  const htmlWordActive = renderContextSession(v);
   assert.match(htmlWordActive, /class="context-word-btn is-active"[^>]*data-word-index="1"/);
   assert.match(htmlWordActive, /aria-expanded="true"/);
   assert.match(htmlWordActive, /aria-controls="context-word-help-tray"/);
@@ -783,7 +801,7 @@ test('Tap-to-read word help: interactive words, cloze blank hiding, contextual r
 
   // Render when word help is closed (idle)
   controller.setWordHelp(null);
-  const htmlIdle = renderContextSessionMarkup(controller.view());
+  const htmlIdle = renderContextSession(controller.view());
   assert.match(htmlIdle, /class="context-word-help-tray is-idle"/);
   assert.match(htmlIdle, /Tap or click a word for reading &amp; meaning/);
   assert.doesNotMatch(htmlIdle, /class="context-word-help-tray has-word"/);
@@ -812,7 +830,7 @@ test('Tap-to-read word help: interactive words, cloze blank hiding, contextual r
   assert.equal(entranceWord.meaning, 'entrance');
 
   // Render Q3 to check blank rendering
-  const htmlQ3 = renderContextSessionMarkup(q3View);
+  const htmlQ3 = renderContextSession(q3View);
   assert.match(htmlQ3, /<span class="context-word-blank" aria-label="blank">（　）<\/span>/);
   // Ensure the blank is NOT wrapped in a word button
   assert.doesNotMatch(htmlQ3, /<button[^>]*class="context-word-btn"[^>]*>（　）<\/button>/);
@@ -866,15 +884,11 @@ test('Tap-to-read word help: interactive words, cloze blank hiding, contextual r
   }
 });
 
-test('Release readiness: fresh asset version tags, 360px / 200% zoom styling, cloze secrecy, and scoring invariance', async () => {
-  // 1. Fresh asset version tags
-  const indexHtml = fs.readFileSync('index.html', 'utf8');
-  assert.match(indexHtml, /href="\.\/style\.css\?v=20261109-packs-8-10-dialogue"/, 'index.html must have fresh style.css version tag');
-  assert.match(indexHtml, /src="\.\/app\.mjs\?v=20261205-subject-view"/, 'index.html must have fresh app.mjs version tag');
-
-  const appCode = fs.readFileSync('app.mjs', 'utf8');
-  assert.match(appCode, /profile\.mjs\?v=20261205-profile-store/, 'app.mjs must have fresh profile.mjs version tag');
-  assert.match(appCode, /context\.mjs\?v=20261205-context-practice/, 'app.mjs must have fresh context.mjs version tag');
+test('Release readiness: centralized asset versioning, 360px / 200% zoom styling, cloze secrecy, and scoring invariance', async () => {
+  // 1. Structural release asset versioning invariants (clean imports, uniform tag, complete importmap, valid CSP hash)
+  const releaseAssets = verifyReleaseAssets();
+  assert.equal(releaseAssets.ok, true);
+  assert.ok(releaseAssets.tag, 'index.html must define a unified release tag');
 
   // 2. CSS supports long word-help cards at 360px viewport and 200% text size
   const css = fs.readFileSync('style.css', 'utf8');
@@ -900,7 +914,7 @@ test('Release readiness: fresh asset version tags, 360px / 200% zoom styling, cl
   assert.ok(wordIdx >= 0);
   pack6Controller.setWordHelp(wordIdx);
 
-  const htmlLongCard = renderContextSessionMarkup(pack6Controller.view());
+  const htmlLongCard = renderContextSession(pack6Controller.view());
   assert.match(htmlLongCard, /下げませんでした/);
   assert.match(htmlLongCard, /さげませんでした/);
   assert.match(htmlLongCard, /sagemasen deshita/);
@@ -1187,7 +1201,7 @@ test('Explicit dialogue formatting in Packs 8-10: separate A/B speaker turns, wo
   // Q1 in Pack 8 (comprehension dialogue):
   // A: これは何ですか。
   // B: 日本語の本です。
-  const htmlPack8Q1 = renderContextSessionMarkup(controller.view());
+  const htmlPack8Q1 = renderContextSession(controller.view());
   assert.match(htmlPack8Q1, /class="context-dialogue"/);
   assert.match(htmlPack8Q1, /<div class="context-dialogue-turn" data-speaker="A"><span class="context-speaker-label" aria-label="Speaker A">A:<\/span>/);
   assert.match(htmlPack8Q1, /<div class="context-dialogue-turn" data-speaker="B"><span class="context-speaker-label" aria-label="Speaker B">B:<\/span>/);
@@ -1195,7 +1209,7 @@ test('Explicit dialogue formatting in Packs 8-10: separate A/B speaker turns, wo
 
   // Toggle reading on -> each speaker turn shows its reading inside its turn
   controller.toggleReading();
-  const htmlPack8Q1Reading = renderContextSessionMarkup(controller.view());
+  const htmlPack8Q1Reading = renderContextSession(controller.view());
   assert.match(htmlPack8Q1Reading, /これは なんですか。/);
   assert.match(htmlPack8Q1Reading, /にほんごの ほんです。/);
 
@@ -1203,7 +1217,7 @@ test('Explicit dialogue formatting in Packs 8-10: separate A/B speaker turns, wo
   const bWordIdx = controller.view().question.words.findIndex((w) => w.text === '日本語');
   assert.equal(bWordIdx, 6);
   controller.setWordHelp(bWordIdx);
-  const htmlPack8WordB = renderContextSessionMarkup(controller.view());
+  const htmlPack8WordB = renderContextSession(controller.view());
   assert.match(htmlPack8WordB, /class="context-word-btn is-active"[^>]*data-word-index="6"[^>]*>日本語<\/button>/);
   assert.match(htmlPack8WordB, /class="context-word-help-text" lang="ja">日本語<\/strong>/);
   assert.match(htmlPack8WordB, /class="context-word-help-kana" lang="ja">にほんご<\/span>/);
@@ -1214,14 +1228,14 @@ test('Explicit dialogue formatting in Packs 8-10: separate A/B speaker turns, wo
   // B: お茶です。
   controller.choose(controller.view().question.correctChoice);
   await controller.next();
-  const htmlPack8Q2 = renderContextSessionMarkup(controller.view());
+  const htmlPack8Q2 = renderContextSession(controller.view());
   assert.match(htmlPack8Q2, /<span class="context-word-blank" aria-label="blank">（　）<\/span>/);
   assert.doesNotMatch(htmlPack8Q2, /<button[^>]*>（　）<\/button>/, 'Cloze blank must never be an interactive word button');
 
   // Ordinary sentence in Pack 9 Q1 renders <p class="context-sentence-jp"> without .context-dialogue
   await controller.leave({ force: true });
   await controller.open('pack:beginner-9');
-  const htmlPack9Q1 = renderContextSessionMarkup(controller.view());
+  const htmlPack9Q1 = renderContextSession(controller.view());
   assert.doesNotMatch(htmlPack9Q1, /class="context-dialogue"/);
   assert.match(htmlPack9Q1, /<p class="context-sentence-jp" lang="ja" aria-label="私は今、冷たい水がほしいです。">/);
 
@@ -1440,24 +1454,33 @@ test('Browser UI dashboard and Review completion screen consume contextPractice.
     getProfile: () => activeProfile,
   });
 
-  const dashboardCode = appSource.slice(
-    appSource.indexOf('function dashboard('),
-    appSource.indexOf('function daysStudiedCard(')
-  );
-  const renderStudySessionCode = appSource.slice(
-    appSource.indexOf('function renderStudySession('),
-    appSource.indexOf('\nfunction ', appSource.indexOf('function renderStudySession(') + 1)
-  );
+  const renderStart = appSource.indexOf('function render(');
+  const renderEnd = appSource.indexOf('\nfunction ', renderStart + 1);
+  const renderCode = appSource.slice(renderStart, renderEnd < 0 ? undefined : renderEnd);
 
-  assert.match(dashboardCode, /contextPractice\.catalog\(/);
-  assert.doesNotMatch(dashboardCode, /four progressive packs/);
-  assert.match(renderStudySessionCode, /contextPractice\.catalog\(/);
-  assert.doesNotMatch(renderStudySessionCode, /data-pack="pack:beginner-1"/);
+  assert.match(renderCode, /contextPractice\.catalog\(/);
+  assert.match(renderCode, /nextGrammarPack/);
+  assert.doesNotMatch(appSource, /data-pack="pack:beginner-1"/);
 
   const initialCatalog = controller.catalog();
   assert.equal(initialCatalog.totalPacks, 10);
   assert.equal(initialCatalog.completedCount, 0);
   assert.equal(initialCatalog.nextPack.id, 'pack:beginner-1');
+  const dashboardHtml = renderDashboard({
+    selectedLevel: 1,
+    learnerLevel: 1,
+    availableLevels: [1],
+    contextCatalog: initialCatalog,
+    now: Date.UTC(2026, 11, 8, 12, 0),
+  });
+  assert.match(dashboardHtml, /10 packs/);
+  assert.match(dashboardHtml, /across 10 progressive packs/);
+  assert.doesNotMatch(dashboardHtml, /four progressive packs/);
+  const initialDoneHtml = renderStudySession(
+    { phase: 'done', mode: 'review', completion: { finishedCount: 1, accuracy: 100 } },
+    { nextGrammarPack: initialCatalog.nextPack }
+  );
+  assert.match(initialDoneHtml, /data-pack="pack:beginner-1"/);
 
   activeProfile = {
     ...activeProfile,
@@ -1654,6 +1677,91 @@ test('createContextPractice next() gates unresolved questions, saves on completi
   assert.equal(staleOut.ok, false);
   assert.equal(staleOut.stale, true);
   assert.equal(controller.view().active, false);
+});
+
+test('createContextPractice normalizes structured { ok, blocked, notice } saveProfile outcomes', async () => {
+  const NOW = 1762335000000;
+  let activeProfile = newProfile('Learner', 'learner-save-contract');
+  let saveResult = { ok: true };
+  const controller = createContextPractice({
+    fetch: async () => ({ ok: true, json: async () => packRaw }),
+    getProfile: () => activeProfile,
+    saveProfile: async (nextProfile) => {
+      if (saveResult && saveResult.ok) activeProfile = nextProfile;
+      return saveResult;
+    },
+    now: () => NOW,
+  });
+
+  const answerAllThroughLast = async () => {
+    await controller.open('pack:beginner-1');
+    for (let i = 0; i < 6; i += 1) {
+      controller.choose(controller.view().question.correctChoice);
+      if (i < 5) await controller.next();
+    }
+  };
+
+  // 1. { ok: true } without notice
+  await answerAllThroughLast();
+  saveResult = { ok: true };
+  const okPlain = await controller.next();
+  assert.equal(okPlain.ok, true);
+  assert.equal(okPlain.blocked, false);
+  assert.equal(okPlain.saveFailed, false);
+  assert.equal(okPlain.notice, null);
+  assert.equal(okPlain.view.phase, 'done');
+  assert.equal(okPlain.view.saveFailed, false);
+
+  // 2. { ok: true, notice } propagates notice
+  await answerAllThroughLast();
+  saveResult = { ok: true, notice: 'Saved to cloud.' };
+  const okNotice = await controller.next();
+  assert.equal(okNotice.ok, true);
+  assert.equal(okNotice.notice, 'Saved to cloud.');
+  assert.equal(okNotice.view.phase, 'done');
+
+  // 3. { ok: false, blocked: true, notice } keeps session open with saveFailed/blocked and custom notice
+  await answerAllThroughLast();
+  saveResult = { ok: false, blocked: true, notice: 'Reconnect your cloud account.' };
+  const blockedCustom = await controller.next();
+  assert.equal(blockedCustom.ok, false);
+  assert.equal(blockedCustom.blocked, true);
+  assert.equal(blockedCustom.saveFailed, true);
+  assert.equal(blockedCustom.notice, 'Reconnect your cloud account.');
+  assert.equal(blockedCustom.view.phase, 'done');
+  assert.equal(blockedCustom.view.saveFailed, true);
+
+  // 4. { ok: false, blocked: true } without notice falls back to standard cloud connection notice
+  await answerAllThroughLast();
+  saveResult = { ok: false, blocked: true };
+  const blockedDefault = await controller.next();
+  assert.equal(blockedDefault.ok, false);
+  assert.equal(blockedDefault.blocked, true);
+  assert.equal(blockedDefault.saveFailed, true);
+  assert.equal(blockedDefault.notice, 'Resolve the cloud connection before making more changes.');
+  assert.equal(blockedDefault.view.phase, 'done');
+
+  // 5. { ok: false, blocked: false, notice } surfaces custom failure notice
+  await answerAllThroughLast();
+  saveResult = { ok: false, blocked: false, notice: 'Saved locally as a draft.' };
+  const failCustom = await controller.next();
+  assert.equal(failCustom.ok, false);
+  assert.equal(failCustom.blocked, false);
+  assert.equal(failCustom.saveFailed, true);
+  assert.equal(failCustom.notice, 'Saved locally as a draft.');
+  assert.equal(failCustom.view.phase, 'done');
+
+  // 6. { ok: false, blocked: false, notice: '' | null } falls back to default completion failure notice
+  for (const emptyNotice of ['', null]) {
+    await answerAllThroughLast();
+    saveResult = { ok: false, blocked: false, notice: emptyNotice };
+    const failDefault = await controller.next();
+    assert.equal(failDefault.ok, false);
+    assert.equal(failDefault.blocked, false);
+    assert.equal(failDefault.saveFailed, true);
+    assert.equal(failDefault.notice, 'Your completion could not be saved right now, so your profile is unchanged.');
+    assert.equal(failDefault.view.phase, 'done');
+  }
 });
 
 test('createContextPractice toggleReading() flips showReading, preserves state, and suppresses duplicate dialogue reading', async () => {

@@ -1,0 +1,502 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  VIEWS,
+  viewFromHash,
+  createWorkspaceShell,
+  quizViewport,
+  installQuizViewport,
+  renderPreservingAnswer,
+} from '../workspace-shell.mjs';
+
+function createFakeBrowser({ hash = '', pathname = '/', search = '' } = {}) {
+  const listeners = new Map();
+  const historyCalls = [];
+  const confirms = [];
+  const scrolls = [];
+  let confirmResult = true;
+
+  const location = {
+    pathname,
+    search,
+    hash,
+    get href() {
+      return `https://komorebi.test${this.pathname}${this.search}${this.hash}`;
+    },
+  };
+
+  const history = {
+    state: null,
+    pushState(data, _title, url) {
+      this.state = data;
+      historyCalls.push({ method: 'pushState', data, url });
+    },
+    replaceState(data, _title, url) {
+      this.state = data;
+      historyCalls.push({ method: 'replaceState', data, url });
+    },
+  };
+
+  const win = {
+    location,
+    history,
+    confirm(msg) {
+      confirms.push(msg);
+      return typeof confirmResult === 'function' ? confirmResult(msg) : confirmResult;
+    },
+    scrollTo(x, y) {
+      scrolls.push([x, y]);
+    },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      listeners.get(type)?.delete(fn);
+    },
+    dispatch(type, event = {}) {
+      for (const fn of listeners.get(type) || []) fn(event);
+    },
+    listenerCount(type) {
+      return listeners.get(type)?.size || 0;
+    },
+  };
+
+  return {
+    win,
+    history,
+    location,
+    historyCalls,
+    confirms,
+    scrolls,
+    setConfirm(val) { confirmResult = val; },
+  };
+}
+
+function createFakeSession(initial = { active: false }) {
+  let current = { ...initial };
+  const calls = [];
+  return {
+    calls,
+    setView(next) { current = { ...next }; },
+    view() { return current; },
+    start(opts) {
+      calls.push({ method: 'start', opts });
+      current = { active: true, mode: opts.mode || 'lesson', phase: 'quiz' };
+      return { ok: true };
+    },
+    open(packId) {
+      calls.push({ method: 'open', packId });
+      current = { active: true, packId, phase: 'question' };
+      return Promise.resolve({ ok: true });
+    },
+    leave(opts) {
+      calls.push({ method: 'leave', opts });
+      current = { active: false };
+    },
+    checkpoint() {
+      calls.push({ method: 'checkpoint' });
+    },
+  };
+}
+
+test('VIEWS and viewFromHash parse valid workspace hashes and return null for unknown or empty hashes', () => {
+  assert.deepEqual(VIEWS, ['dashboard', 'library', 'guide', 'settings']);
+  assert.equal(viewFromHash('#dashboard'), 'dashboard');
+  assert.equal(viewFromHash('#library'), 'library');
+  assert.equal(viewFromHash('#/guide'), 'guide');
+  assert.equal(viewFromHash('settings'), 'settings');
+  assert.equal(viewFromHash(''), null);
+  assert.equal(viewFromHash('#access_token=abc'), null);
+  assert.equal(viewFromHash('#unknown'), null);
+});
+
+test('Navigation initializes from hash, updates history, resets Library state, normalizes Dashboard filter, and clamps Library pages', () => {
+  const browser = createFakeBrowser({ hash: '#library' });
+  const studySession = createFakeSession();
+  const contextPractice = createFakeSession();
+  let renders = 0;
+
+  const shell = createWorkspaceShell({
+    win: browser.win,
+    studySession,
+    contextPractice,
+    onRender: () => { renders++; },
+  });
+
+  shell.init();
+  assert.equal(shell.state().view, 'library');
+  assert.deepEqual(browser.historyCalls.at(-1), {
+    method: 'replaceState',
+    data: { view: 'library' },
+    url: '/#library',
+  });
+
+  shell.setFilter('all');
+  shell.setSearch('mountain');
+  shell.setLibraryPage(3);
+  assert.equal(shell.state().filter, 'all');
+  assert.equal(shell.state().search, 'mountain');
+  assert.equal(shell.state().libraryPage, 3);
+
+  // Clamping when filtered list shrinks
+  const clamped = shell.clampLibraryPage(50); // pageSize 48 => 2 pages (0, 1)
+  assert.deepEqual(clamped, { page: 1, pages: 2 });
+  assert.equal(shell.state().libraryPage, 1);
+
+  // Navigating from Library to Dashboard resets search & libraryPage and normalizes filter 'all' -> 'radical'
+  assert.equal(shell.go('dashboard'), true);
+  assert.equal(shell.state().view, 'dashboard');
+  assert.equal(shell.state().search, '');
+  assert.equal(shell.state().libraryPage, 0);
+  assert.equal(shell.state().filter, 'radical');
+  assert.equal(renders, 1);
+  assert.deepEqual(browser.historyCalls.at(-1), {
+    method: 'pushState',
+    data: { view: 'dashboard' },
+    url: '/',
+  });
+});
+
+test('Session mutual exclusion tears down the other session, manages session history, and blocks while busy', async () => {
+  const browser = createFakeBrowser();
+  const studySession = createFakeSession();
+  const contextPractice = createFakeSession();
+  let busy = false;
+  let renders = 0;
+
+  const shell = createWorkspaceShell({
+    win: browser.win,
+    studySession,
+    contextPractice,
+    isBusy: () => busy,
+    onRender: () => { renders++; },
+  });
+
+  // Start Study Session -> tears down contextPractice and pushes session history
+  const s1 = shell.startStudySession({ mode: 'lesson' });
+  assert.equal(s1.ok, true);
+  assert.equal(contextPractice.calls.at(-1)?.method, 'leave');
+  assert.deepEqual(browser.historyCalls.at(-1), {
+    method: 'pushState',
+    data: { view: 'dashboard', session: true },
+    url: '/',
+  });
+  assert.equal(renders, 1);
+
+  // Start Practice in Context while Study Session is active -> tears down studySession and replaces session history
+  const c1 = await shell.startContextPractice('pack-1');
+  assert.equal(c1.ok, true);
+  assert.equal(studySession.calls.at(-1)?.method, 'leave');
+  assert.deepEqual(browser.historyCalls.at(-1), {
+    method: 'replaceState',
+    data: { view: 'dashboard', session: true },
+    url: '/',
+  });
+  assert.equal(renders, 2);
+
+  // Starting a Study Session while busy is blocked
+  busy = true;
+  const blockedStudy = shell.startStudySession({ mode: 'review' });
+  assert.equal(blockedStudy.ok, false);
+  assert.equal(blockedStudy.blocked, true);
+
+  const blockedContext = await shell.startContextPractice('pack-2');
+  assert.equal(blockedContext.ok, false);
+  assert.equal(blockedContext.blocked, true);
+
+  // Leaving while busy is also blocked (go and popstate)
+  assert.equal(shell.go('library'), false);
+  assert.equal(shell.state().view, 'dashboard');
+
+  const historyBeforePop = browser.historyCalls.length;
+  assert.equal(shell.handlePopState({ state: { view: 'library' } }), false);
+  assert.equal(shell.state().view, 'dashboard');
+  assert.equal(browser.historyCalls.length, historyBeforePop + 1);
+  assert.deepEqual(browser.historyCalls.at(-1), {
+    method: 'pushState',
+    data: { view: 'dashboard', session: true },
+    url: '/',
+  });
+});
+
+test('Failed session start after tearing down a prior session clears session state, resets history, and re-renders', async () => {
+  const browser = createFakeBrowser();
+  const studySession = createFakeSession();
+  const contextPractice = createFakeSession();
+  const toasts = [];
+  let renders = 0;
+
+  const shell = createWorkspaceShell({
+    win: browser.win,
+    studySession,
+    contextPractice,
+    onToast: (msg) => toasts.push(msg),
+    onRender: () => { renders++; },
+  });
+
+  // Active Review -> confirmed Placement start fails -> Review is torn down and UI re-renders
+  assert.equal(shell.startStudySession({ mode: 'review' }).ok, true);
+  studySession.start = () => ({ ok: false, notice: 'No eligible placement subjects.' });
+  const rendersBeforePlacement = renders;
+  const placementOutcome = shell.startStudySession({ mode: 'placement' });
+  assert.equal(placementOutcome.ok, false);
+  assert.equal(studySession.view().active, false);
+  assert.equal(renders, rendersBeforePlacement + 1);
+  assert.deepEqual(browser.historyCalls.at(-1), {
+    method: 'replaceState',
+    data: { view: 'dashboard' },
+    url: '/',
+  });
+  assert.match(toasts.at(-1), /No eligible placement subjects/);
+
+  // Active Study Session -> Practice in Context open fails -> Study Session is torn down and UI re-renders
+  studySession.setView({ active: true, mode: 'lesson', phase: 'quiz' });
+  browser.history.state = { view: 'dashboard', session: true };
+  contextPractice.open = () => Promise.resolve({ ok: false, notice: 'Pack unavailable.' });
+  const rendersBeforeContext = renders;
+  const ctxOutcome = await shell.startContextPractice('pack-missing');
+  assert.equal(ctxOutcome.ok, false);
+  assert.equal(studySession.view().active, false);
+  assert.equal(renders, rendersBeforeContext + 1);
+  assert.deepEqual(browser.historyCalls.at(-1), {
+    method: 'replaceState',
+    data: { view: 'dashboard' },
+    url: '/',
+  });
+  assert.match(toasts.at(-1), /Pack unavailable/);
+});
+
+test('Unified leave-guard checkpoints active Review and applies Review confirm/toast across Leave, popstate, and Placement', () => {
+  const browser = createFakeBrowser();
+  const studySession = createFakeSession();
+  const contextPractice = createFakeSession();
+  const toasts = [];
+  let modalClosed = 0;
+
+  const shell = createWorkspaceShell({
+    win: browser.win,
+    studySession,
+    contextPractice,
+    onToast: (msg) => toasts.push(msg),
+    onCloseModal: () => { modalClosed++; },
+  });
+
+  // 1. Active Review + explicit Leave (cancel then confirm)
+  studySession.setView({ active: true, mode: 'review', phase: 'quiz' });
+  browser.setConfirm(false);
+  assert.equal(shell.leaveSession(), false);
+  assert.equal(studySession.calls.filter((c) => c.method === 'checkpoint').length, 1);
+  assert.match(browser.confirms.at(-1), /Leave this review session\?/);
+  assert.equal(toasts.length, 0);
+
+  browser.setConfirm(true);
+  assert.equal(shell.go('library'), true);
+  assert.equal(studySession.calls.filter((c) => c.method === 'checkpoint').length, 2);
+  assert.match(toasts.at(-1), /Review session saved/);
+
+  // 2. Active Review + popstate (cancel restores history, confirm navigates and closes modal)
+  studySession.setView({ active: true, mode: 'review', phase: 'quiz' });
+  browser.setConfirm(false);
+  assert.equal(shell.handlePopState({ state: { view: 'dashboard' } }), false);
+  assert.equal(studySession.calls.filter((c) => c.method === 'checkpoint').length, 3);
+  assert.match(browser.confirms.at(-1), /Leave this review session\?/);
+  assert.deepEqual(browser.historyCalls.at(-1), {
+    method: 'pushState',
+    data: { view: 'library', session: true },
+    url: '/#library',
+  });
+  assert.equal(shell.state().view, 'library');
+
+  browser.setConfirm(true);
+  assert.equal(shell.handlePopState({ state: { view: 'guide' } }), true);
+  assert.equal(studySession.calls.filter((c) => c.method === 'checkpoint').length, 4);
+  assert.equal(shell.state().view, 'guide');
+  assert.equal(modalClosed, 1);
+
+  // 3. Active Review + Placement launch uses the same unified leave-guard
+  studySession.setView({ active: true, mode: 'review', phase: 'quiz' });
+  browser.setConfirm(false);
+  const cancelledPlacement = shell.startStudySession({ mode: 'placement' });
+  assert.equal(cancelledPlacement.ok, false);
+  assert.equal(cancelledPlacement.cancelled, true);
+  assert.equal(studySession.calls.filter((c) => c.method === 'checkpoint').length, 5);
+  assert.match(browser.confirms.at(-1), /Leave this review session\?/);
+
+  browser.setConfirm(true);
+  const startedPlacement = shell.startStudySession({ mode: 'placement' });
+  assert.equal(startedPlacement.ok, true);
+  assert.equal(studySession.calls.filter((c) => c.method === 'checkpoint').length, 6);
+
+  // 4. Completed sessions (phase === 'done') leave without prompting
+  const confirmsBeforeDone = browser.confirms.length;
+  studySession.setView({ active: true, mode: 'review', phase: 'done' });
+  assert.equal(shell.go('settings'), true);
+  assert.equal(browser.confirms.length, confirmsBeforeDone);
+
+  contextPractice.setView({ active: true, packId: 'pack-1', phase: 'done' });
+  assert.equal(shell.go('dashboard'), true);
+  assert.equal(browser.confirms.length, confirmsBeforeDone);
+});
+
+test('Unified beforeunload checkpoints active Review, prevents unload only for unfinished sessions, and install/dispose cleans up listeners', () => {
+  const browser = createFakeBrowser();
+  const studySession = createFakeSession();
+  const contextPractice = createFakeSession();
+
+  const shell = createWorkspaceShell({
+    win: browser.win,
+    studySession,
+    contextPractice,
+  });
+
+  const dispose = shell.install();
+  assert.equal(browser.win.listenerCount('popstate'), 1);
+  assert.equal(browser.win.listenerCount('beforeunload'), 1);
+
+  const makeUnloadEvent = () => {
+    const evt = { prevented: false, returnValue: undefined, preventDefault() { this.prevented = true; } };
+    return evt;
+  };
+
+  // Idle -> no-op
+  const idleEvent = makeUnloadEvent();
+  browser.win.dispatch('beforeunload', idleEvent);
+  assert.equal(idleEvent.prevented, false);
+  assert.equal(idleEvent.returnValue, undefined);
+  assert.equal(studySession.calls.length, 0);
+
+  // Active unfinished Review -> checkpoints + prevents unload
+  studySession.setView({ active: true, mode: 'review', phase: 'quiz' });
+  const reviewEvent = makeUnloadEvent();
+  browser.win.dispatch('beforeunload', reviewEvent);
+  assert.equal(studySession.calls.filter((c) => c.method === 'checkpoint').length, 1);
+  assert.equal(reviewEvent.prevented, true);
+  assert.equal(reviewEvent.returnValue, '');
+
+  // Finished Review (phase === 'done') -> no checkpoint, no preventDefault
+  studySession.setView({ active: true, mode: 'review', phase: 'done' });
+  const doneEvent = makeUnloadEvent();
+  browser.win.dispatch('beforeunload', doneEvent);
+  assert.equal(studySession.calls.filter((c) => c.method === 'checkpoint').length, 1);
+  assert.equal(doneEvent.prevented, false);
+
+  // Unfinished Practice in Context -> prevents unload
+  studySession.setView({ active: false });
+  contextPractice.setView({ active: true, packId: 'pack-1', phase: 'question' });
+  const ctxEvent = makeUnloadEvent();
+  browser.win.dispatch('beforeunload', ctxEvent);
+  assert.equal(ctxEvent.prevented, true);
+  assert.equal(ctxEvent.returnValue, '');
+
+  // Dispose removes both listeners
+  dispose();
+  assert.equal(browser.win.listenerCount('popstate'), 0);
+  assert.equal(browser.win.listenerCount('beforeunload'), 0);
+});
+
+test('quizViewport clamps height >= 160 and top >= 0, and installQuizViewport registers and disposes listeners', () => {
+  assert.deepEqual(quizViewport({ height: 420, offsetTop: 24 }, 800), { height: 420, top: 24 });
+  assert.deepEqual(quizViewport({ height: 80, offsetTop: -12 }, 800), { height: 160, top: 0 });
+  assert.deepEqual(quizViewport(null, 640), { height: 640, top: 0 });
+  assert.deepEqual(quizViewport(undefined, 100), { height: 160, top: 0 });
+
+  const makeTarget = () => {
+    const map = new Map();
+    return {
+      addEventListener(type, fn) {
+        if (!map.has(type)) map.set(type, new Set());
+        map.get(type).add(fn);
+      },
+      removeEventListener(type, fn) {
+        map.get(type)?.delete(fn);
+      },
+      dispatch(type) {
+        for (const fn of map.get(type) || []) fn();
+      },
+      count(type) {
+        return map.get(type)?.size || 0;
+      },
+    };
+  };
+
+  const visualViewport = { ...makeTarget(), height: 390, offsetTop: 15 };
+  const props = new Map();
+  let nextFrameId = 1;
+  let cancelledId = null;
+  let queuedFrame = null;
+
+  const win = {
+    ...makeTarget(),
+    innerHeight: 800,
+    visualViewport,
+    requestAnimationFrame(cb) {
+      queuedFrame = cb;
+      return nextFrameId++;
+    },
+    cancelAnimationFrame(id) {
+      cancelledId = id;
+    },
+  };
+  const doc = {
+    ...makeTarget(),
+    documentElement: {
+      style: {
+        setProperty(name, value) { props.set(name, value); },
+      },
+    },
+  };
+
+  const controller = installQuizViewport(win, doc);
+  assert.equal(typeof controller.update, 'function');
+  assert.equal(typeof controller.dispose, 'function');
+  assert.equal(props.get('--quiz-viewport-height'), '390px');
+  assert.equal(props.get('--quiz-viewport-top'), '15px');
+  assert.equal(visualViewport.count('resize'), 1);
+  assert.equal(visualViewport.count('scroll'), 1);
+  assert.equal(win.count('resize'), 1);
+  assert.equal(doc.count('focusin'), 1);
+  assert.equal(doc.count('focusout'), 1);
+
+  visualViewport.height = 310;
+  visualViewport.offsetTop = 20;
+  visualViewport.dispatch('resize');
+  assert.equal(props.get('--quiz-viewport-height'), '310px');
+  assert.equal(props.get('--quiz-viewport-top'), '20px');
+
+  controller.dispose();
+  assert.ok(cancelledId !== null);
+  assert.equal(visualViewport.count('resize'), 0);
+  assert.equal(visualViewport.count('scroll'), 0);
+  assert.equal(win.count('resize'), 0);
+  assert.equal(doc.count('focusin'), 0);
+  assert.equal(doc.count('focusout'), 0);
+  assert.equal(typeof queuedFrame, 'function');
+});
+
+test('renderPreservingAnswer preserves value, selectionStart, selectionEnd, and focus across redraws', () => {
+  let input = { value: 'にほn', selectionStart: 1, selectionEnd: 3, disabled: false };
+  let focusedOpts = null;
+
+  renderPreservingAnswer(
+    () => input,
+    () => {
+      input = {
+        value: '',
+        selectionStart: 0,
+        selectionEnd: 0,
+        disabled: false,
+        focus(opts) { focusedOpts = opts; },
+        setSelectionRange(start, end) {
+          this.selectionStart = start;
+          this.selectionEnd = end;
+        },
+      };
+    },
+  );
+
+  assert.equal(input.value, 'にほn');
+  assert.equal(input.selectionStart, 1);
+  assert.equal(input.selectionEnd, 3);
+  assert.deepEqual(focusedOpts, { preventScroll: true });
+});

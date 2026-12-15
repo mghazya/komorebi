@@ -2,10 +2,80 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readReleaseTag } from './release-assets.mjs';
 
-const CHROME_PATH = '/Users/nene/Library/Caches/ms-playwright/chromium-1243/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing';
-const LIVE_URL = 'https://mghazya.github.io/komorebi/';
-const TEMP_USER_DATA_DIR = path.join(os.tmpdir(), `komorebi-verify-${Date.now()}`);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+
+const DEFAULT_CHROME_PATH = '/Users/nene/Library/Caches/ms-playwright/chromium-1243/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing';
+const DEFAULT_LIVE_URL = 'https://mghazya.github.io/komorebi/';
+
+/**
+ * Resolve live verification settings (expected release tag from entry HTML, target URL, and browser path).
+ * CLI flags (--url, --chrome/--browser, --tag) override environment variables, which override defaults.
+ * @param {{ argv?: string[], env?: Record<string, string | undefined>, rootDir?: string }} [options]
+ * @returns {{ liveUrl: string, chromePath: string, expectedTag: string, expectedQuery: string }}
+ */
+export function resolveVerificationConfig({ argv = [], env = process.env, rootDir = ROOT } = {}) {
+  let cliUrl = null;
+  let cliChrome = null;
+  let cliTag = null;
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--url' || arg === '--chrome' || arg === '--browser' || arg === '--tag') {
+      const value = argv[i + 1];
+      if (!value || value.startsWith('-')) {
+        throw new Error(`Missing value for CLI flag ${arg}`);
+      }
+      i += 1;
+      if (arg === '--url') cliUrl = value;
+      else if (arg === '--tag') cliTag = value;
+      else cliChrome = value;
+    } else {
+      throw new Error(`Unknown CLI argument: ${arg}`);
+    }
+  }
+
+  const expectedTag = cliTag || readReleaseTag({ rootDir });
+  return {
+    liveUrl: cliUrl || env.KOMOREBI_LIVE_URL || DEFAULT_LIVE_URL,
+    chromePath: cliChrome || env.KOMOREBI_CHROME_PATH || env.CHROME_PATH || DEFAULT_CHROME_PATH,
+    expectedTag,
+    expectedQuery: `?v=${expectedTag}`,
+  };
+}
+
+/**
+ * Extract the exact `v` query parameter from a relative or absolute asset URL.
+ * @param {string | null | undefined} assetUrl
+ * @returns {string | null}
+ */
+function extractVersionParam(assetUrl) {
+  if (typeof assetUrl !== 'string' || !assetUrl) return null;
+  try {
+    return new URL(assetUrl, 'https://komorebi.invalid').searchParams.get('v');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Assert that live script and stylesheet asset URLs have an exact `v` query parameter matching expectedTag.
+ * @param {{ scriptSrc?: string | null, styleHref?: string | null }} tagInfo
+ * @param {string} expectedTag
+ */
+export function assertLiveAssetTags(tagInfo, expectedTag) {
+  for (const [kind, assetUrl] of [
+    ['script', tagInfo?.scriptSrc],
+    ['style', tagInfo?.styleHref],
+  ]) {
+    if (extractVersionParam(assetUrl) !== expectedTag) {
+      throw new Error(`Expected ${kind} tag to have ?v=${expectedTag}, got ${assetUrl}`);
+    }
+  }
+}
 
 async function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -47,17 +117,21 @@ class CDPClient {
   }
 }
 
-async function main() {
+async function main(argv = process.argv.slice(2)) {
+  const { liveUrl, chromePath, expectedTag, expectedQuery } = resolveVerificationConfig({ argv });
+  const tempUserDataDir = path.join(os.tmpdir(), `komorebi-verify-${Date.now()}`);
+
   console.log('=== STARTING LIVE PRODUCTION VERIFICATION ===');
-  console.log(`Target URL: ${LIVE_URL}`);
-  console.log(`Disposable User Data Dir: ${TEMP_USER_DATA_DIR}`);
+  console.log(`Target URL: ${liveUrl}`);
+  console.log(`Expected release tag: ${expectedTag} (${expectedQuery})`);
+  console.log(`Disposable User Data Dir: ${tempUserDataDir}`);
 
-  fs.mkdirSync(TEMP_USER_DATA_DIR, { recursive: true });
+  fs.mkdirSync(tempUserDataDir, { recursive: true });
 
-  const chrome = spawn(CHROME_PATH, [
+  const chrome = spawn(chromePath, [
     '--headless=new',
     '--remote-debugging-port=9228',
-    `--user-data-dir=${TEMP_USER_DATA_DIR}`,
+    `--user-data-dir=${tempUserDataDir}`,
     '--no-sandbox',
     '--disable-gpu',
   ]);
@@ -112,7 +186,7 @@ async function main() {
   });
 
   console.log('Navigating to live site...');
-  await client.send('Page.navigate', { url: LIVE_URL });
+  await client.send('Page.navigate', { url: liveUrl });
 
   // 1. Wait for dashboard to load
   let loaded = false;
@@ -151,12 +225,7 @@ async function main() {
   console.log('Console errors recorded:', consoleErrors.length);
   console.log('Network failures recorded:', networkFailures.length);
 
-  if (!tagInfo.result.value.scriptSrc?.includes('?v=20261107-context-word-help')) {
-    throw new Error(`Expected script tag to have ?v=20261107-context-word-help, got ${tagInfo.result.value.scriptSrc}`);
-  }
-  if (!tagInfo.result.value.styleHref?.includes('?v=20261107-context-word-help')) {
-    throw new Error(`Expected style tag to have ?v=20261107-context-word-help, got ${tagInfo.result.value.styleHref}`);
-  }
+  assertLiveAssetTags(tagInfo.result.value, expectedTag);
   if (consoleErrors.length > 0) {
     throw new Error(`Console errors found: ${consoleErrors.join('; ')}`);
   }
@@ -488,11 +557,13 @@ async function main() {
   chrome.kill();
 
   // Cleanup temp dir
-  fs.rmSync(TEMP_USER_DATA_DIR, { recursive: true, force: true });
+  fs.rmSync(tempUserDataDir, { recursive: true, force: true });
   console.log('\n=== ALL LIVE VERIFICATION CHECKS PASSED WITH FLYING COLORS ===');
 }
 
-main().catch((err) => {
-  console.error('\n❌ LIVE PRODUCTION VERIFICATION FAILED:', err);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error('\n❌ LIVE PRODUCTION VERIFICATION FAILED:', err);
+    process.exit(1);
+  });
+}

@@ -1,106 +1,76 @@
-import { createReviewNotifications } from './notifications.mjs?v=20261028-reading-prompts';
-import { PUSH_PUBLIC_KEY } from './push-config.mjs?v=20261028-reading-prompts';
-import { installQuizViewport } from './viewport.mjs?v=20261028-reading-prompts';
-installQuizViewport();
-import { newProfile, statusFor, stats, toHiragana, matchesSearch, viewFromHash, intervalFor, learnerLevel, levelProgress, hasPassed, lessonsStartedToday, daysStudiedOf, hasStudiedToday, recordStudyDay, localDateKey, readingsOf } from './engine.mjs?v=20261205-subject-view';
-import { GUEST_STORAGE_KEY, createGuestStore, validateProfile, batchSizeOf, reviewBatchSizeOf, dailyLessonTargetOf, unknownProgressIds, serializeBackup, readBackupFile } from './profile.mjs?v=20261205-profile-store';
-import { loadCurriculum, sanitizeSvg, svgDataUrl, isSafeImagePath } from './curriculum.mjs?v=20261028-reading-prompts';
-import { createStudySession } from './study-session.mjs?v=20261205-subject-view';
-import { createCloudSync } from './sync.mjs?v=20261028-reading-prompts';
-import { renderSubjectDetails, renderSubjectInfoDrawer } from './subject-view.mjs?v=20261205-subject-view';
-import { createContextPractice } from './context.mjs?v=20261205-context-practice';
+import { createReviewNotifications } from './notifications.mjs';
+import { PUSH_PUBLIC_KEY } from './push-config.mjs';
+import { newProfile, statusFor, stats, toHiragana, matchesSearch, learnerLevel, levelProgress, hasPassed, daysStudiedOf, reviewForecast, studyHabitMilestones, dailyLessonPacing, srsTiers } from './engine.mjs';
+import { createWorkspaceShell, installQuizViewport, renderPreservingAnswer } from './workspace-shell.mjs';
+import { createProfileStore, batchSizeOf, reviewBatchSizeOf, dailyLessonTargetOf, unknownProgressIds, serializeBackup } from './profile.mjs';
+import { loadCurriculum, sanitizeSvg, svgDataUrl } from './curriculum.mjs';
+import { createStudySession } from './study-session.mjs';
+import {
+  esc,
+  renderSubjectDetails,
+} from './subject-view.mjs';
+import { createContextPractice } from './context.mjs';
+import { icon, glyph as renderSubjectGlyph, renderContextSession, renderStudySession, renderDashboard, renderStudyLibrary, renderGuide, renderSettings, renderWorkspaceShell, renderGuestProfilesModal, renderCloudAccountModal } from './app-view.mjs';
 
-import { createCloudClient, AUTH_STORAGE_KEY, validateNewPassword, validatePasswordChange, MIN_PASSWORD_LENGTH } from './cloud.mjs?v=20261028-reading-prompts';
-import { CLOUD_CONFIG } from './config.js?v=20261028-reading-prompts';
+import { createCloudClient, MIN_PASSWORD_LENGTH } from './cloud.mjs';
+import { CLOUD_CONFIG } from './config.js';
 const cloud = createCloudClient(CLOUD_CONFIG);
 const reviewNotifications = createReviewNotifications({cloud,publicKey:PUSH_PUBLIC_KEY});
 let notificationPanelEpoch = 0;
-let busy = false;
-// Account-scoped cloud state lives in the sync controller (REVIEW P1): it resets on every account change.
-const sync = createCloudSync({ cloud, validate: validateProfile, emptyProfile: (user) => newProfile(user.email?.split('@')[0] || 'Learner', user.id), hooks: {
- setBusy: (value, message) => setBusy(value, message), isBusy: () => busy, onChange: () => {
-  if (ready) render();
- },
- onSaveError: () => { resetAllSessions(); render(); toast('Progress needs your attention before you continue.'); },
- onDraftError: () => toast('Unsynced progress could not be backed up on this device. Export it before closing.'),
-} });
-const $ = (s, root = document) => root.querySelector(s);
-const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const safeHref = url => {
- if (!url || typeof url !== 'string') return '';
- try {
-  const p = new URL(url, window.location.origin);
-  return (p.protocol === 'http:' || p.protocol === 'https:') ? p.href : '';
- } catch { return ''; }
-};
-const TYPES = { radical: 'Radicals', kanji: 'Kanji', vocabulary: 'Vocabulary' };
-const icons = {
- home:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
- book:'<path d="M12 5C8 2 4 3 2 4v15c4-2 7-1 10 1 3-2 6-3 10-1V4c-2-1-6-2-10 1Zm0 0v15"/>',
- leaf:'<path d="M19 3C7 1 2 8 5 15s16 7 14-12ZM5 21 16 8M9 16l-1-6m5 2 5 1"/>',
- settings:'<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/>',
- arrow:'<path d="M4 12h16m-6-6 6 6-6 6"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
- check:'<path d="m5 12 4 4L19 6"/>', lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
- chevron:'<path d="m8 5 7 7-7 7"/>', close:'<path d="m6 6 12 12M6 18 18 6"/>', download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
- spark:'<path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z"/>', back:'<path d="M20 12H4m6-6-6 6 6 6"/>', play:'<path d="m8 4 12 8-12 8Z"/>', people:'<circle cx="9" cy="7" r="3"/><path d="M3 21v-4a6 6 0 0 1 12 0v4M17 4a3 3 0 0 1 0 6m2 11v-4a6 6 0 0 0-2-4"/>', plus:'<path d="M12 4v16M4 12h16"/>',
- homeDoor:'<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
- inbox:'<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
- eye:'<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
- eyeOff:'<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/>'
-};
-const icon = (name, extra='') => `<svg class="icon ${extra}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || icons.leaf}</svg>`;
-let items = [], itemsById = new Map(), curriculum = null, ready = false, view = 'dashboard', filter = 'radical', search = '', toastTimer;
-let dashboardLevel = null;
-let libraryLevel = null, libraryPage = 0;
-const LIBRARY_PAGE_SIZE = 48;
-const images = new Map(); // sanitized radical SVGs: path -> data URL (null when unavailable)
-const guestStore = createGuestStore({
+const profileStore = createProfileStore({
+  cloud,
   storage: typeof localStorage !== 'undefined' ? localStorage : undefined,
-  createProfile: (name) => newProfile(name),
+  events: typeof window !== 'undefined' ? window : undefined,
+  cleanupNotifications: () => (PUSH_PUBLIC_KEY ? reviewNotifications.cleanupForSignOut() : { ok: true }),
+  newProfile,
+  canBackgroundRefresh: () => !activeStudyView() && !activeContextView(),
+  redirectTo: () => (typeof location !== 'undefined' ? location.origin + location.pathname : ''),
   hooks: {
-    onConflict: () => {
-      resetAllSessions();
-      render();
-      toast('Progress changed in another tab. Your latest saved progress has been loaded. Please retry.');
+    onChange: () => {
+      syncBusyCover();
+      if (ready) render();
     },
-    onStorageWarning: (message) => toast(message),
+    onOwnerChange: ({ reason, notice }) => {
+      shell.resetAllSessions();
+      if (reason === 'external-auth' || reason === 'external-guest') {
+        const modal = $('#modal');
+        if (modal?.open) modal.close();
+      }
+      if (ready) render();
+      if (notice) toast(notice);
+    },
   },
 });
-const profile = () => sync.state.profile || guestStore.activeProfile();
+const $ = (s, root = document) => root.querySelector(s);
+let items = [], itemsById = new Map(), curriculum = null, ready = false, toastTimer;
+const LIBRARY_PAGE_SIZE = 48;
+const images = new Map(); // sanitized radical SVGs: path -> data URL (null when unavailable)
+const profile = () => profileStore.view().profile;
 const getItem = id => itemsById.get(id);
 const levelOptions = () => ({ levels: curriculum?.availableLevels || [], loadedLevels: curriculum?.loadedLevels || [] });
 const currentLevel = (p = profile()) => learnerLevel(items, p, levelOptions());
 const ctx = (p = profile()) => ({ maxLevel: currentLevel(p) });
 const statusOf = (item, p = profile()) => statusFor(item, p, Date.now(), ctx(p));
-const levelOf = id => getItem(id)?.level;
 const nextLevelAfter = level => (curriculum?.availableLevels || []).find(l => l > level);
 const studySession = createStudySession({
   getItems: () => items,
   getItem: (id) => getItem(id),
   getProfile: () => profile(),
-  saveProfile: (next) => saveProfileRaw(next),
+  saveProfile: profileStore.save,
   getLevelOptions: () => levelOptions(),
   reviewStore: typeof localStorage !== 'undefined' ? localStorage : undefined,
-  onChange: () => { if (ready) render(); },
+  onChange: () => { syncBusyCover(); if (ready) render(); },
   now: () => Date.now(),
   random: () => Math.random(),
 });
 const contextPractice = createContextPractice({
   getProfile: () => profile(),
-  saveProfile: (next) => saveProfileRaw(next),
+  saveProfile: profileStore.save,
   getItem: (id) => getItem(id),
   onChange: () => { if (ready) render(); },
-  onBusy: (value, message) => setBusy(value, message),
+  onBusy: () => syncBusyCover(),
   now: () => Date.now(),
 });
-const activeStudyView = () => {
-  const v = studySession.view();
-  return v.active ? v : null;
-};
-const activeContextView = () => {
-  const v = contextPractice.view();
-  return v.active ? v : null;
-};
 let milestoneTimer = null;
 function clearMilestoneTimer() {
   if (milestoneTimer) {
@@ -108,54 +78,56 @@ function clearMilestoneTimer() {
     milestoneTimer = null;
   }
 }
-function teardownStudySession() {
-  clearMilestoneTimer();
-  studySession.leave({ force: true });
-}
-function teardownAllSessions() {
-  teardownStudySession();
-  contextPractice.leave({ force: true });
-}
-function resetAllSessions() {
-  teardownStudySession();
-  contextPractice.reset();
-}
+const shell = createWorkspaceShell({
+  win: typeof window !== 'undefined' ? window : null,
+  studySession,
+  contextPractice,
+  isBusy: () => isBusy(),
+  canStartSession: () => canStartSession(),
+  isReady: () => ready,
+  onRender: () => render(),
+  onToast: (message) => toast(message),
+  onCloseModal: () => {
+    const modal = $('#modal');
+    if (modal?.open) modal.close();
+  },
+  onTeardownStudy: () => clearMilestoneTimer(),
+  libraryPageSize: LIBRARY_PAGE_SIZE,
+});
+const activeStudyView = () => shell.activeStudyView();
+const activeContextView = () => shell.activeContextView();
 function notifyLevelUnlocked(level) {
   if (level) {
     setTimeout(() => toast(`Level ${level} is unlocked. New lessons are ready to grow.`), 0);
   }
 }
-const pad2 = n => String(n).padStart(2, '0');
-const hoursText = ms => ms >= 864e5 ? `${ms/864e5} day${ms===864e5?'':'s'}` : `${ms/36e5} hours`;
-/** Glyph markup: the real character, or a sanitized local SVG for image-only radicals. Never a guessed substitute. */
-function glyph(item, alt = 'radical image') {
- if (item?.character) return `<span lang="ja">${esc(item.character)}</span>`;
- const url = isSafeImagePath(item?.characterImage) ? images.get(item.characterImage) : null;
- if (url) return `<img class="glyph-img" src="${esc(url)}" alt="${esc(alt)}">`;
- return `<span class="glyph-missing">${esc(alt === '' ? '' : 'image unavailable')}</span>`;
-}
-const glyphLength = item => Math.min(4, Math.max(1, Array.from(item?.character || '').length || 1));
-const charLenClass = item => `char-len-${glyphLength(item)}`;
-const glyphLabel = item => item?.character || 'image radical';
-const timeUntil = timestamp => {
- if (!timestamp) return 'After your first lesson';
- const mins = Math.ceil((timestamp-Date.now())/60000);
- if (mins <= 0) return 'Ready now';
- if (mins < 60) return `in ${mins} min`;
- const hours = Math.floor(mins/60), rest = mins%60;
- if (hours < 24) return `in ${hours}h${rest ? ` ${rest}m` : ''}`;
- return `in ${Math.ceil(hours/24)} days`;
-};
+const resolveImage = (path) => images.get(path) ?? null;
+const glyph = (item, alt = 'radical image') => renderSubjectGlyph(item, alt, { resolveImage });
 const prettyDate = timestamp => new Date(timestamp).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 function toast(message) { $('#toast').textContent = message; $('#toast').classList.add('visible'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),4500); }
-async function saveProfileRaw(p) {
- if (!sync.state.profile && !cloud.getSession()) return guestStore.saveProfile(p);
- return sync.update(p);
+const isBusy = () => profileStore.view().busy || Boolean(activeStudyView()?.busy) || Boolean(activeContextView()?.busy);
+const busyMessageOf = () => profileStore.view().busyMessage || activeContextView()?.busyMessage || 'Saving your progress…';
+function syncBusyCover() {
+  if (typeof document === 'undefined') return;
+  const active = isBusy();
+  document.querySelector('.busy-cover')?.remove();
+  if (active) {
+    const el = document.createElement('div');
+    el.className = 'busy-cover';
+    el.setAttribute('role', 'status');
+    el.innerHTML = `<span>${esc(busyMessageOf())}</span>`;
+    document.body.appendChild(el);
+  }
 }
-async function updateProfile(p) {
- const result = await saveProfileRaw(p);
- if (result === 'blocked') { toast('Resolve the cloud connection before making more changes.'); return false; }
- return result;
+async function saveSettingsUpdate(updater, successMessage) {
+  const out = await profileStore.save(updater);
+  if (out.ok) {
+    render();
+    if (out.notice) toast(out.notice);
+    else if (successMessage) toast(successMessage);
+  } else if (out.notice) {
+    toast(out.notice);
+  }
 }
 function render() {
   const sv = activeStudyView();
@@ -165,28 +137,82 @@ function render() {
   document.body.classList.toggle('quiz-active', Boolean(sv && sv.phase === 'quiz'));
   document.body.classList.toggle('review-active', isReviewing);
   document.body.classList.toggle('lesson-active', isLesson);
-  const p=profile(), s=stats(items,p,Date.now(),ctx(p));
+  const now = Date.now();
+  const pv=profileStore.view(), p=pv.profile, s=stats(items,p,now,ctx(p));
   const prevAns = typeof document !== 'undefined' ? document.getElementById('answer') : null;
   const activeQid = sv?.item?.id;
   const activeQkind = sv?.kind;
-  const prevPos = (prevAns && activeQid && prevAns.dataset.qid === activeQid && prevAns.dataset.qkind === activeQkind)
-    ? prevAns.selectionStart
-    : null;
- $('#app').innerHTML=`
- <a class="skip-link" href="#main">Skip to main content</a>
- <aside class="sidebar">
-  <a class="brand" href="#dashboard" aria-label="Komorebi dashboard"><span class="brand-mark">木</span><span>komorebi<small>YOUR DAILY JAPANESE</small></span></a>
-  <div class="workspace-label">YOUR STUDY SPACE</div>
-  <nav aria-label="Main navigation">
-   ${[['dashboard','home','Dashboard'],['library','book','Study library'],['guide','leaf','How it works'],['settings','settings','Settings']].map(([id,i,label])=>`<button class="nav-link ${view===id?'active':''}" data-nav="${id}" ${view===id?'aria-current="page"':''}>${icon(i)}<span>${label}</span>${id==='dashboard'&&s.reviews?`<span class="nav-count">${s.reviews}</span>`:''}</button>`).join('')}
-  </nav>
-  <div class="sidebar-bottom"><div class="small-sprout">${icon('leaf')}</div><h3>A little, every day.</h3><p>A few quiet minutes can take you a long way.</p><div class="sidebar-line"></div><span class="local-indicator"></span> ${sync.state.profile?(sync.state.error?'Cloud sync needs attention':'Synced to your account'):guestStore.storageOK()?'Guest progress on this device':'Saving unavailable'}</div>
- </aside>
- <div class="main-shell">
-  <header class="topbar"><span class="breadcrumb">My learning <span>/</span> <strong>${sv ? (sv.mode==='lesson'?'Lessons':sv.mode==='review'?'Reviews':sv.mode==='placement'?'Placement':'Practice') : cv ? 'Practice in context' : {dashboard:'Dashboard',library:'Study library',guide:'How it works',settings:'Settings'}[view]}</strong></span><div class="header-actions"><span class="level-pill" aria-label="Your level: ${currentLevel(p)}">LEVEL <b>${pad2(currentLevel(p))}</b></span><button class="profile-button" data-action="profiles" aria-label="Your learner account"><span class="avatar">${esc(Array.from(p.name)[0].toUpperCase())}</span><span class="profile-name">${esc(p.name)}</span><span class="down-chevron">⌄</span></button></div></header>
-  <main id="main" tabindex="-1">${accountBanner()}${dataBanner()}${!guestStore.storageOK()?'<div class="storage-warning">Your browser could not load or save progress. You can study, but export a backup before closing. Existing saved data has not been overwritten.</div>':''}${sv?renderStudySession(sv):cv?renderContextSession(cv):view==='dashboard'?dashboard(s):view==='library'?library():view==='guide'?guide():settings()}</main>
-  <footer><span>木漏れ日 <span class="footer-dot">·</span> Sunlight through the leaves.</span><span>Inspired by WaniKani <span class="footer-dot">·</span> Made for a little daily growth</span></footer>
- </div>`;
+  const matchesActiveAnswer = Boolean(prevAns && activeQid && prevAns.dataset.qid === activeQid && prevAns.dataset.qkind === activeQkind);
+  const prevPos = matchesActiveAnswer ? prevAns.selectionStart : null;
+  const draftAnswer = matchesActiveAnswer && (!sv.feedback || sv.feedback.retry) ? (prevAns.value || '') : '';
+  const nextGrammarPack = sv?.phase === 'done' && sv.mode === 'review' ? contextPractice.catalog(p).nextPack : null;
+  const { view, filter, dashboardLevel } = shell.state();
+  let mainContent = '';
+  if (sv) {
+    mainContent = renderStudySession(sv, { draftAnswer, nextGrammarPack, resolveSubject: getItem, resolveImage, canMarkKnown: sv.phase === 'learn' ? !hasPassed(p.progress[sv.item.id]) : false });
+  } else if (cv) {
+    mainContent = renderContextSession(cv, { resolveImage });
+  } else if (view === 'dashboard') {
+    const level = currentLevel(p);
+    const availableLevels = (curriculum?.availableLevels || [level]).filter((l) => l <= level);
+    const minLevel = availableLevels[0] || 1;
+    let selectedLevel = dashboardLevel;
+    if (selectedLevel == null || selectedLevel > level || selectedLevel < minLevel) {
+      selectedLevel = level;
+      shell.setDashboardLevel(level);
+    }
+    const filteredSubjects = items.filter((subject) => subject.level === selectedLevel && subject.type === filter);
+    mainContent = renderDashboard({
+      selectedLevel,
+      learnerLevel: level,
+      availableLevels,
+      nextLevel: nextLevelAfter(selectedLevel),
+      failedLevels: curriculum?.failedLevels || [],
+      filter,
+      stats: s,
+      levelProgress: levelProgress(items, p, selectedLevel),
+      dailyPacing: dailyLessonPacing(p, s, now),
+      srsTiers: srsTiers(s),
+      forecast: reviewForecast(p, now),
+      milestones: studyHabitMilestones(p, now),
+      subjects: filteredSubjects,
+      resumableReview: studySession.view().resumableReview,
+      contextCatalog: contextPractice.catalog(p),
+      now,
+    }, {
+      resolveImage,
+      resolveStatus: (subject) => statusOf(subject, p),
+    });
+  } else if (view === 'library') {
+    mainContent = library();
+  } else if (view === 'guide') {
+    mainContent = renderGuide();
+  } else {
+    mainContent = renderSettings({
+      profileName: p.name,
+      daysStudied: daysStudiedOf(p),
+      batchSize: batchSizeOf(p),
+      dailyLessonTarget: dailyLessonTargetOf(p),
+      reviewBatchSize: reviewBatchSizeOf(p),
+      inCloud: pv.mode === 'cloud',
+      cloudEmail: pv.cloud.email || '',
+      cloudError: Boolean(pv.cloud.error),
+      unknownCount: curriculum ? unknownProgressIds(p, curriculum.knownIds).length : 0,
+      counts: curriculum?.counts || { radical: 0, kanji: 0, vocabulary: 0 },
+      loadedLevels: curriculum?.loadedLevels || [],
+    });
+  }
+ $('#app').innerHTML = renderWorkspaceShell({
+   view,
+   studyMode: sv?.mode || null,
+   contextActive: Boolean(cv),
+   dueReviews: s.reviews,
+   level: currentLevel(p),
+   profileName: p.name,
+   account: pv,
+   failedLevels: curriculum?.failedLevels || [],
+   mainContent,
+ });
  bind();
  if ($('#notification-settings')) mountNotificationSettings();
  if(sv?.phase==='quiz' && (!sv.feedback || sv.feedback.retry)) {
@@ -201,235 +227,38 @@ function render() {
   });
  }
 }
-function dashboard(s) {
- const p=profile(), userLevel=currentLevel(p);
- const availableLevels=(curriculum?.availableLevels||[userLevel]).filter(l=>l<=userLevel);
- const minLevel=availableLevels[0]||1;
- if (dashboardLevel==null || dashboardLevel>userLevel || dashboardLevel<minLevel) {
-  dashboardLevel = userLevel;
- }
- const selectedLevel = dashboardLevel;
- const lp = levelProgress(items, p, selectedLevel);
- const nextLevel = nextLevelAfter(selectedLevel);
- const levelItems = items.filter(i => i.level === selectedLevel);
- const learnedInLevel = levelItems.filter(i => p.progress[i.id]?.stage > 0).length;
- const nextFailed = nextLevel != null && curriculum?.failedLevels.includes(nextLevel);
-
- const canPrev = selectedLevel > minLevel;
- const canNext = selectedLevel < userLevel;
-
- const radPct = lp.radicalTotal ? Math.min(100, Math.round(lp.radicalPassed / lp.radicalTotal * 100)) : 0;
- const kanjiPct = lp.kanjiTotal ? Math.min(100, Math.round(lp.kanjiPassed / lp.kanjiTotal * 100)) : 0;
- const vocabPct = lp.vocabularyTotal ? Math.min(100, Math.round(lp.vocabularyPassed / lp.vocabularyTotal * 100)) : 0;
-
- const totalItemsInLevel = lp.radicalTotal + lp.kanjiTotal + lp.vocabularyTotal;
- const totalPassedInLevel = lp.radicalPassed + lp.kanjiPassed + lp.vocabularyPassed;
- const itemsLeftInLevel = totalItemsInLevel - totalPassedInLevel;
-
- let statusIcon = 'check';
- let statusText = '';
- let statusClass = 'passed-incomplete';
-
- if (selectedLevel < userLevel) {
-  if (itemsLeftInLevel === 0) {
-   statusClass = 'completed';
-   statusText = `You’ve Guru’d all items in Level ${selectedLevel}!`;
-  } else {
-   statusClass = 'passed-incomplete';
-   statusText = `You've passed this level, but there are items you haven't Guru'd yet.`;
-  }
- } else if (selectedLevel === userLevel) {
-  if (nextLevel == null) {
-   statusClass = 'final-level';
-   statusIcon = 'spark';
-   statusText = 'You’ve reached the last level available in this app. Keep reviewing to grow every subject to Burned.';
-  } else if (lp.kanjiPassed >= lp.required) {
-   statusClass = 'unlocked';
-   statusText = `Level ${nextLevel} is unlocked! (${lp.kanjiPassed} of ${lp.kanjiTotal} kanji Guru’d). Keep reviewing to finish remaining items.`;
-  } else {
-   statusClass = 'in-progress';
-   statusIcon = 'leaf';
-   statusText = `${lp.required - lp.kanjiPassed} more kanji at Guru unlock Level ${nextLevel} (${lp.required} of ${lp.kanjiTotal} needed).${nextFailed ? ' Its study data could not be loaded yet.' : ''}`;
-  }
- }
-
- const filteredItems = levelItems.filter(i => i.type === filter);
- const passedInFilter = filter === 'radical' ? lp.radicalPassed : filter === 'kanji' ? lp.kanjiPassed : lp.vocabularyPassed;
-
- const next = s.nextReviewAt;
- const dailyTarget = dailyLessonTargetOf(p);
- const doneToday = lessonsStartedToday(p);
- const targetMet = dailyTarget > 0 && doneToday >= dailyTarget;
- const remainingToday = dailyTarget > 0 ? Math.max(0, dailyTarget - doneToday) : s.lessons;
- const displayLessons = dailyTarget > 0 ? Math.min(remainingToday, s.lessons) : s.lessons;
- const batchSize = batchSizeOf(p);
- const heroBtnText = targetMet
-  ? 'Study extra lessons'
-  : (s.learned ? 'Continue learning' : 'Let’s learn something');
- const heroCaptionText = s.lessons === 0
-  ? 'Your next lessons unlock as you review.'
-  : targetMet
-    ? `Daily target reached (${doneToday}/${dailyTarget}). ${s.lessons} more in reserve.`
-    : dailyTarget > 0
-      ? `${Math.min(batchSize, displayLessons)} small lessons now. ${remainingToday} left of daily goal (${s.lessons} in reserve).`
-      : `${Math.min(batchSize, s.lessons)} small lessons. A little progress.`;
-
-  const resumable = studySession.view().resumableReview;
-  const savedRemaining = resumable?.remainingCount || 0;
-  const reviewCardHtml = savedRemaining > 0
-   ? `<button class="action-card reviews-card is-resume" data-action="resume-reviews"><div class="action-icon">${icon('clock')}</div><div class="action-text"><span>In-progress review</span><strong>${savedRemaining}<small>subjects left · tap to resume</small></strong></div><span class="round-arrow">${icon('arrow')}</span></button>`
-   : `<button class="action-card reviews-card" data-action="reviews" ${s.reviews?'':'disabled'}><div class="action-icon">${icon('clock')}</div><div class="action-text"><span>Your reviews</span><strong>${s.reviews}<small>${s.reviews?'ready to remember':next?`next ${timeUntil(next)}`:'start with a lesson'}</small></strong></div><span class="round-arrow">${icon('arrow')}</span></button>`;
-  const contextCatalog = contextPractice.catalog(p);
-  const contextCardsHtml = contextCatalog.packs.map((meta) => {
-   const rec = meta.record || null;
-   return `<div class="context-pack-card ${rec ? 'is-completed' : ''}"><div class="context-pack-card-head"><div><strong>${esc(meta.title)}</strong>${meta.subtitle ? `<small>${esc(meta.subtitle)}</small>` : ''}</div><span class="context-pack-badge">${esc(meta.label)}</span></div>${meta.patternsSummary ? `<p class="context-pack-patterns" lang="ja">${esc(meta.patternsSummary)}</p>` : ''}${rec ? `<div class="context-pack-status"><span class="context-status-pill is-done">${icon('check')} Completed · ${rec.lastScore.correct}/${rec.lastScore.total} first try${rec.followUp?.attempted ? ` · ${rec.followUp.correct}/${rec.followUp.attempted} follow-up` : ''}</span></div>` : ''}<button class="button secondary full-width" type="button" data-action="context-practice" data-pack="${esc(meta.id)}">${rec ? `Practice ${esc(meta.title)} again` : `Open ${esc(meta.title)}`} · ${esc(meta.label)} ${icon('arrow')}</button></div>`;
-  }).join('');
-
- return `<section class="page-intro"><div><div class="eyebrow">THE EVERYDAY PRACTICE</div><h1>Your Japanese journey</h1><p>One character at a time. One step closer.</p></div><span class="date-label">${new Date().toLocaleDateString('en',{weekday:'short',month:'short',day:'numeric'})}</span></section>
- <section class="hero"><div class="hero-copy"><span class="hero-tag"><span></span> A GOOD DAY TO BEGIN</span><h2>Small steps.<br><em>Lasting knowledge.</em></h2><p>Build your foundation with radicals, bring kanji<br class="desktop-br"> to life, and make new words your own.</p><button class="button primary" data-action="lessons" ${s.lessons?'':'disabled'}>${heroBtnText} ${icon('arrow')}</button><span class="hero-caption">${heroCaptionText}</span></div><div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div><span class="art-word word-one">日</span><span class="art-word word-two">山</span><span class="art-word word-three">人</span><span class="tree-tile">木</span><svg class="botanical" viewBox="0 0 180 220"><path d="M88 215C111 161 78 92 114 19"/><path d="M96 172C34 168 37 124 88 130C103 151 96 172 96 172Z"/><path d="M98 130C162 128 158 84 114 91C97 110 98 130 98 130Z"/><path d="M97 85C58 77 65 40 102 54C109 71 97 85 97 85Z"/><path d="M113 41C155 36 146 9 122 15C113 26 113 41 113 41Z"/></svg><span class="vertical-japanese">毎日、少しずつ。</span><span class="art-note">a little growth, every day</span></div></section>
- <section class="action-grid" aria-label="Study actions"><button class="action-card lessons-card" data-action="lessons" ${s.lessons?'':'disabled'}><div class="action-icon">${icon('book')}</div><div class="action-text"><span>Today’s lessons</span><strong>${dailyTarget > 0 ? (targetMet ? `${doneToday}/${dailyTarget}` : `${displayLessons}`) : s.lessons}<small>${dailyTarget > 0 ? (targetMet ? 'goal met · study more' : `left today · ${s.lessons} in reserve`) : 'ready to discover'}</small></strong></div><span class="round-arrow">${icon('arrow')}</span></button>${reviewCardHtml}</section>
- <section class="panel context-panel"><div class="panel-heading"><div><span class="eyebrow">PRACTICE IN CONTEXT · PREVIEW</span><h2>Beginner Grammar Packs</h2></div><div class="context-panel-badges"><span class="context-pack-badge">${contextCatalog.totalPacks} packs</span>${contextCatalog.completedCount > 0 ? `<span class="context-status-pill is-done">${icon('check')} ${contextCatalog.completedCount}/${contextCatalog.totalPacks} completed</span>` : ''}</div></div><p>Use familiar Level 1 words in everyday sentences across ${contextCatalog.totalPacks} progressive packs. Loaded on demand and separate from spaced reviews—never changes your kanji stages or review dates.</p><div class="context-pack-grid">${contextCardsHtml}</div></section>
- <section class="panel placement-panel"><div class="panel-heading"><div><span class="eyebrow">ALREADY KNOW JAPANESE?</span><h2>Placement check</h2></div></div><p>A short meaning (and reading) quiz. Score ≥90% or a strong streak marks those subjects Guru I so you skip the early waits—without burning them.</p><button class="button secondary" data-action="placement">Start placement ${icon('arrow')}</button></section>
- <div class="dashboard-grid"><div class="dashboard-primary"><section class="panel level-panel">
-  <div class="panel-heading">
-   <div>
-    <span class="eyebrow">BUILDING YOUR FOUNDATION</span>
-    <h2>Level Progress</h2>
-   </div>
-   <div class="level-nav" role="navigation" aria-label="Select level">
-    <button type="button" class="level-nav-arrow" data-action="prev-dashboard-level" ${canPrev?'':'disabled'} aria-label="Previous level">
-     ${icon('back')}
-    </button>
-    <label class="level-nav-label" title="Jump to level">
-     <select class="level-nav-select" id="dashboard-level-select" aria-label="Current viewed level">
-      ${availableLevels.map(l=>`<option value="${l}" ${l===selectedLevel?'selected':''}>Level ${l}${l===userLevel?' · Current':''}</option>`).join('')}
-     </select>
-     <span class="level-nav-text">Level ${selectedLevel} <span class="nav-caret">▾</span></span>
-    </label>
-    <button type="button" class="level-nav-arrow" data-action="next-dashboard-level" ${canNext?'':'disabled'} aria-label="Next level">
-     ${icon('arrow')}
-    </button>
-   </div>
-  </div>
-  <p class="level-progress-sub">Number of items <strong>Guru’d</strong> in this level.</p>
-
-  <div class="level-progress-cards" role="tablist" aria-label="Subject progress by category">
-   <button type="button" class="progress-card radical ${filter==='radical'?'selected':''}" data-filter="radical" role="tab" aria-selected="${filter==='radical'}">
-    <div class="progress-card-head">
-     <span class="progress-card-badge radical">部</span>
-     <span class="progress-card-name">Radicals</span>
-    </div>
-    <div class="progress-card-track" role="progressbar" aria-valuenow="${lp.radicalPassed}" aria-valuemin="0" aria-valuemax="${lp.radicalTotal}">
-     <span class="progress-card-fill radical" style="width:${radPct}%"></span>
-    </div>
-    <div class="progress-card-foot">
-     <strong>${lp.radicalPassed}/${lp.radicalTotal}</strong>
-     <span class="see-all">See All <i>›</i></span>
-    </div>
-   </button>
-
-   <button type="button" class="progress-card kanji ${filter==='kanji'?'selected':''}" data-filter="kanji" role="tab" aria-selected="${filter==='kanji'}">
-    <div class="progress-card-head">
-     <span class="progress-card-badge kanji">字</span>
-     <span class="progress-card-name">Kanji</span>
-    </div>
-    <div class="progress-card-track" role="progressbar" aria-valuenow="${lp.kanjiPassed}" aria-valuemin="0" aria-valuemax="${lp.kanjiTotal}">
-     <span class="progress-card-fill kanji" style="width:${kanjiPct}%"></span>
-     ${selectedLevel===userLevel && nextLevel!=null && lp.kanjiTotal ? `<i class="unlock-mark" style="left:${lp.required/lp.kanjiTotal*100}%" title="90% threshold to unlock Level ${nextLevel}"></i>` : ''}
-    </div>
-    <div class="progress-card-foot">
-     <strong>${lp.kanjiPassed}/${lp.kanjiTotal}</strong>
-     <span class="see-all">See All <i>›</i></span>
-    </div>
-   </button>
-
-   <button type="button" class="progress-card vocabulary ${filter==='vocabulary'?'selected':''}" data-filter="vocabulary" role="tab" aria-selected="${filter==='vocabulary'}">
-    <div class="progress-card-head">
-     <span class="progress-card-badge vocabulary">語</span>
-     <span class="progress-card-name">Vocabulary</span>
-    </div>
-    <div class="progress-card-track" role="progressbar" aria-valuenow="${lp.vocabularyPassed}" aria-valuemin="0" aria-valuemax="${lp.vocabularyTotal}">
-     <span class="progress-card-fill vocabulary" style="width:${vocabPct}%"></span>
-    </div>
-    <div class="progress-card-foot">
-     <strong>${lp.vocabularyPassed}/${lp.vocabularyTotal}</strong>
-     <span class="see-all">See All <i>›</i></span>
-    </div>
-   </button>
-  </div>
-
-  <div class="level-status-banner ${statusClass}">
-   <span class="status-banner-icon">${icon(statusIcon)}</span>
-   <p>${esc(statusText)}</p>
-  </div>
-
-  <div class="level-grid-head">
-   <span class="level-grid-title">${TYPES[filter]} <small>· Level ${selectedLevel}</small></span>
-   <span class="level-grid-count">${passedInFilter} / ${filteredItems.length} items Guru’d</span>
-  </div>
-
-  <div class="subject-grid ${filter==='vocabulary'?'is-vocabulary':''}">
-   ${filteredItems.map(i=>tile(i)).join('')}
-  </div>
-
-  <div class="panel-foot">
-   <div class="legend">
-    <span class="legend-srs-item"><i class="legend-srs-guru"></i> Guru+</span>
-    <span class="legend-srs-item"><i class="legend-srs-apprentice"></i> Apprentice</span>
-    <span class="legend-dot locked"></span> Locked
-   </div>
-   <button class="text-button" data-nav="library">Explore all subjects ${icon('arrow')}</button>
-  </div>
- </section>
- <section class="panel growth-panel"><div class="panel-heading"><h2>Your growing knowledge</h2>${icon('leaf')}</div><div class="srs-grid">${[{name:'Apprentice',start:1,end:4},{name:'Guru',start:5,end:6},{name:'Master',start:7,end:7},{name:'Enlightened',start:8,end:8},{name:'Burned',start:9,end:9}].map((g,n)=>`<div class="srs-stat srs-${n}"><span class="srs-dot"></span><strong>${Object.values(p.progress).filter(x=>x&&x.stage>=g.start&&x.stage<=g.end).length}</strong><span>${g.name}</span></div>`).join('')}</div></section></div>
- <aside class="dashboard-secondary"><section class="panel upcoming-panel"><div class="panel-heading"><h2>Coming up</h2>${icon('clock')}</div><span class="eyebrow">NEXT 24 HOURS</span>${upcoming(p)}<div class="quiet-note">${icon('leaf')}<span>${next?'A little space helps a memory take root.':'Finish your first lessons and your review schedule will grow here.'}</span></div></section>${daysStudiedCard(p)}</aside></div>`;
-}
-function daysStudiedCard(p) {
- const count = daysStudiedOf(p);
- const studiedToday = hasStudiedToday(p);
- const milestones = [10, 20, 30, 40, 50, 75, 100, 150, 200, 250, 300, 365, 500, 1000];
- const nextMilestone = milestones.find(m => m > count) || (Math.floor(count / 50) + 1) * 50;
- const prevMilestone = [...milestones].reverse().find(m => m <= count) || 0;
- const milestoneRange = Math.max(1, nextMilestone - prevMilestone);
- const progressInMilestone = Math.max(0, count - prevMilestone);
- const milestonePct = Math.min(100, Math.round((progressInMilestone / milestoneRange) * 100));
- const daysLeft = nextMilestone - count;
- return `<section class="panel days-card"><div class="panel-heading"><div><span class="eyebrow">STUDY HABIT</span><h2>Consistency</h2></div>${icon('leaf')}</div><div class="days-stat-container"><div class="days-stat-number">${count}</div><div class="days-stat-meta"><span class="days-stat-label">total days studied</span><span class="days-badge ${studiedToday ? 'is-today' : ''}">${studiedToday ? `${icon('check')} Studied today` : 'Ready for today'}</span></div></div><div class="days-milestone"><div class="days-milestone-header"><span>Next milestone: <strong>${nextMilestone} days</strong></span><small>${daysLeft} day${daysLeft === 1 ? '' : 's'} to go</small></div><div class="progress-track" aria-label="Progress towards ${nextMilestone} days"><span style="width:${milestonePct}%"></span></div></div><p class="days-card-quote">“Small steps every day build lasting knowledge.”</p><button class="text-button" data-nav="guide">How spaced practice works ${icon('arrow')}</button></section>`;
-}
-function tile(item) {
- const st=statusOf(item);
- const cl=charLenClass(item);
- const srsIndicator = st.stage >= 5
-  ? `<span class="tile-srs-bar is-guru" title="${esc(st.stageName)}"></span>`
-  : st.stage > 0
-  ? `<span class="tile-srs-bar is-apprentice" title="${esc(st.stageName)}"><i class="${st.stage>=1?'on':''}"></i><i class="${st.stage>=2?'on':''}"></i><i class="${st.stage>=3?'on':''}"></i><i class="${st.stage>=4?'on':''}"></i></span>`
-  : '';
- return `<button class="subject-tile ${item.type} ${cl} ${st.state==='locked'?'is-locked':''} ${st.stage>=5?'is-guru':''}" data-char-len="${glyphLength(item)}" data-item="${esc(item.id)}" title="${esc(item.meaning)} · ${esc(st.state==='locked'?'Locked':st.stageName)}" aria-label="${esc(glyphLabel(item))}, ${esc(item.meaning)}, ${esc(st.state==='locked'?'locked':st.stageName)}"><span class="tile-glyph">${glyph(item,'')}</span>${st.state==='locked'?icon('lock'):''}${srsIndicator}</button>`;
-}
-function upcoming(p) {
- const now=Date.now(), active=Object.values(p.progress).filter(x=>x&&x.stage<9).length||1, spans=[{label:'Now',min:-Infinity,max:0},{label:'In 4 hours',min:0,max:4},{label:'In 8 hours',min:4,max:8},{label:'Later today',min:8,max:24}];
- return `<div class="forecast">${spans.map((s,index)=>{const count=Object.values(p.progress).filter(x=>x&&x.stage<9 && (x.availableAt-now)/36e5>s.min && (x.availableAt-now)/36e5<=s.max).length;return `<div class="forecast-row"><span>${s.label}</span><div class="forecast-track"><span style="width:${count?Math.max(12,count/active*100):0}%"></span></div><strong>${count}</strong></div>`;}).join('')}</div>`;
-}
 function libraryItems() {
- const lvl=libraryLevel??currentLevel();
+ const lvl=shell.state().libraryLevel??currentLevel();
  return items.filter(i=>(lvl==='all'||i.level===lvl));
 }
 function library() {
- const p=profile(), learner=currentLevel(p), lvl=libraryLevel??learner;
- const filtered=libraryItems().filter(i=>(filter==='all'||i.type===filter) && matchesSearch(i,search));
- const pages=Math.max(1,Math.ceil(filtered.length/LIBRARY_PAGE_SIZE)); if(libraryPage>=pages)libraryPage=pages-1;
- const start=libraryPage*LIBRARY_PAGE_SIZE, shown=filtered.slice(start,start+LIBRARY_PAGE_SIZE);
- const failed=lvl!=='all'&&curriculum?.failedLevels.includes(lvl);
- const levelChoices=(curriculum?.availableLevels||[]).map(l=>`<option value="${l}" ${lvl===l?'selected':''}>Level ${l}${curriculum.failedLevels.includes(l)?' · not loaded':l>learner?' · locked':l===learner?' · your level':''}</option>`).join('');
- const total=curriculum?.counts.total??items.length, levelsCount=curriculum?.loadedLevels.length||1;
- return `<section class="page-intro"><div><div class="eyebrow">A PLACE TO EXPLORE</div><h1>Study library</h1><p>Browse all ${total.toLocaleString('en')} subjects across ${levelsCount} level${levelsCount===1?'':'s'}. Browsing never unlocks lessons.</p></div><button class="button secondary" data-action="practice">${icon('play')} Free practice</button></section><section class="panel library-panel"><div class="library-toolbar"><label class="level-select"><span>Level</span><select id="library-level" aria-label="Browse level"><option value="all" ${lvl==='all'?'selected':''}>All levels</option>${levelChoices}</select></label><div class="type-tabs">${[['all','All subjects'],...Object.entries(TYPES)].map(([t,l])=>`<button data-filter="${t}" class="${filter===t?'selected':''}">${l}</button>`).join('')}</div><label class="search-box"><span class="sr-only">Search subjects</span><input id="search" type="search" placeholder="Search characters, meanings or readings…" value="${esc(search)}"></label></div>${lvl!=='all'&&lvl>learner?`<p class="small-note library-note">Level ${lvl} is browse-only for now. Its lessons open when you reach Level ${lvl}.</p>`:''}<p class="library-count" aria-live="polite">${filtered.length?`Showing ${start+1}–${start+shown.length} of ${filtered.length.toLocaleString('en')}`:''}</p><div class="library-list">${shown.map(i=>{const st=statusOf(i,p);const cl=charLenClass(i);return `<button class="library-row" data-item="${esc(i.id)}" aria-label="${esc(glyphLabel(i))}, ${esc(i.meaning)}, Level ${esc(i.level)}, ${esc(st.state==='locked'?'Locked':st.state==='lesson'?'Ready to learn':st.stageName)}"><span class="library-character ${i.type} ${cl}">${glyph(i,'')}</span><span class="library-meaning"><strong>${esc(i.meaning)}</strong><small>${i.type==='radical'?'Radical · building block':esc(readingsOf(i).join(' / '))}</small></span><span class="subject-label ${i.type}">${i.type}</span><span class="status-label">L${esc(i.level)} · ${st.state==='locked'?'Locked':st.state==='lesson'?'Ready to learn':esc(st.stageName)}</span>${icon('chevron')}</button>`}).join('')||`<div class="empty-state">${failed?`Level ${lvl} could not be loaded. Your saved progress for it is kept. Reload to try again.`:'No subjects found. Try a character, meaning, or reading.'}</div>`}</div>${pages>1?`<nav class="pager" aria-label="Library pages"><button class="button secondary" data-page="prev" ${libraryPage===0?'disabled':''}>${icon('back')} Previous</button><span>Page ${libraryPage+1} of ${pages}</span><button class="button secondary" data-page="next" ${libraryPage>=pages-1?'disabled':''}>Next ${icon('arrow')}</button></nav>`:''}</section><p class="page-note">Free practice explores the visible list without changing your review schedule.</p>`;
-}
-function guide() {
- return `<section class="page-intro"><div><div class="eyebrow">FAMILIAR RHYTHM, YOUR OWN PACE</div><h1>A little practice goes a long way.</h1><p>A learning loop inspired by the WaniKani process you know.</p></div></section><div class="guide-grid"><section class="panel guide-section"><span class="number-label">01</span><h2>Learn the little pieces</h2><p>Start with a small batch of radicals. Read the memory story, then prove you remember with a short quiz. Radicals only need a meaning; kanji and vocabulary need both a meaning and a reading.</p></section><section class="panel guide-section"><span class="number-label">02</span><h2>Give your memory some space</h2><p>After you finish a lesson quiz, the item enters Apprentice. Your first review appears in 2 hours on Levels 1–2 and in 4 hours from Level 3. Correct reviews gradually increase the time before you see it again. Misses lower the stage and bring it back sooner.</p></section><section class="panel guide-section"><span class="number-label">03</span><h2>Build on what you remember</h2><p>When a radical reaches Guru, it can unlock kanji that use it. Guru kanji unlock vocabulary. When 90% of a level’s kanji have reached Guru, the next level opens. Earned unlocks stay earned even if a stage later drops.</p></section><section class="panel guide-section"><span class="number-label">04</span><h2>Make it a family habit</h2><p>Each learner has separate progress. Sign in with your email and password to save progress to your account and continue on another device. Guest profiles stay in this browser. Export a backup from Settings whenever you want an extra copy.</p></section></div><section class="panel schedule-panel"><h2>The review rhythm</h2><p>Each label shows the wait at that stage. Levels 1–2 use WaniKani’s faster Apprentice timing; Level 3 onward uses the standard timing.</p>${[['Levels 1–2',['2 hours','4 hours','8 hours','23 hours']],['Level 3 and up',['4 hours','8 hours','23 hours','47 hours']]].map(([label,early])=>`<h3 class="schedule-label">${label}</h3><div class="schedule-flow">${[...early.map((d,n)=>`Apprentice ${n+1}|${d}`),'Guru 1|6 days 23 hours','Guru 2|13 days 23 hours','Master|29 days 23 hours','Enlightened|119 days 23 hours','Burned|Remembered'].map(t=>{const [n,d]=t.split('|');return `<div><strong>${n}</strong><span>${d}</span></div>`}).join('')}</div>`).join('')}<p class="page-note">This is an independent study app, not an official WaniKani client. Review times are kept exactly as scheduled when the app is updated.</p><a class="text-button" href="https://knowledge.wanikani.com/wanikani/srs-stages/" target="_blank" rel="noopener noreferrer">WaniKani’s SRS stages ${icon('arrow')}</a></section>`;
-}
-function settings() {
- const p=profile(), unknown=curriculum?unknownProgressIds(p,curriculum.knownIds).length:0, c=curriculum?.counts||{radical:0,kanji:0,vocabulary:0}, lv=curriculum?.loadedLevels||[];
- return `<section class="page-intro"><div><div class="eyebrow">MAKE YOURSELF AT HOME</div><h1>Your study space</h1><p>A pace that fits you, and progress that stays yours.</p></div></section><div class="settings-grid"><section class="panel settings-section"><h2>Learner profile</h2><p>${sync.state.profile?'Your account keeps your lessons and reviews in sync.':'Guest profiles have separate progress on this browser.'}</p><label class="field-label" for="profile-name">Your name</label><form id="rename-form" class="inline-form"><input id="profile-name" required maxlength="40" value="${esc(p.name)}"><button class="button secondary">Save name</button></form><label class="field-label" for="days-studied-input">Total days studied</label><form id="days-studied-form" class="inline-form"><input id="days-studied-input" type="number" min="0" max="99999" value="${daysStudiedOf(p)}" required><button class="button secondary">Save days</button></form><button class="text-button" data-action="profiles">${icon('people')} ${sync.state.profile?'Manage account':'Manage guest learners'}</button><hr><h2>Lesson size</h2><p>Choose how many new subjects to learn in one sitting.</p><div class="batch-options">${[3,5,10].map(n=>`<button class="${batchSizeOf(p)===n?'selected':''}" data-batch="${n}" aria-pressed="${batchSizeOf(p)===n}">${n}<small>subjects</small></button>`).join('')}</div><hr><h2>Daily lesson target</h2><p>Pace your new lessons per day like WaniKani to prevent review avalanches.</p><div class="batch-options">${[5,10,15,20,0].map(n=>`<button class="${dailyLessonTargetOf(p)===n?'selected':''}" data-daily-target="${n}" aria-pressed="${dailyLessonTargetOf(p)===n}">${n===0?'Off':n}<small>${n===0?'unlimited':'per day'}</small></button>`).join('')}</div><hr><h2>Review batch size</h2><p>Choose how many due reviews to tackle in one sitting.</p><div class="batch-options">${[10,20,50,0].map(n=>`<button class="${reviewBatchSizeOf(p)===n?'selected':''}" data-review-batch="${n}" aria-pressed="${reviewBatchSizeOf(p)===n}">${n===0?'All':n}<small>${n===0?'due reviews':'subjects'}</small></button>`).join('')}</div></section><section class="panel settings-section"><h2>Keep your progress safe</h2><p>${sync.state.profile?'Your progress is saved to your cloud account after each completed lesson batch or review item. A backup gives you an extra copy.':'You’re using a guest profile. Progress lives in this browser until you sign in and transfer it to an empty account.'}</p>${sync.state.profile?`<div class="cloud-account">${icon('check')}<span><strong>${esc(cloud.getSession()?.user.email||'Your account')}</strong><small>${sync.state.error?'Sync needs attention':'Cloud progress connected'}</small></span></div><button class="text-button" data-action="change-password">${icon('lock')} Change password</button>`:`<button class="button secondary full-width" data-action="account">${icon('people')} Sign in to sync progress</button>`}<button class="button primary full-width" data-action="export">${icon('download')} Export my progress</button><label class="button secondary full-width import-label">Import a backup<input id="import-file" type="file" accept=".json,application/json" class="sr-only"></label>${unknown?`<p class="small-note">${unknown} saved subject${unknown===1?'':'s'} belong to levels that aren’t loaded in this version. They are kept safely in your progress and backups.</p>`:''}<p class="small-note">${sync.state.profile?'Import is available for an empty cloud account. Existing cloud progress is never replaced by an import.':'Importing adds a new guest profile. Sign in to an empty account to transfer your guest progress to the cloud.'}</p><hr><h2>Review reminders</h2><div id="notification-settings" aria-live="polite">Checking notification support…</div><hr><h2>Already know Japanese?</h2><p>Run a placement check on your current level (and earlier ones). Strong scores mark items Guru I—dependents unlock, early 2-hour waits are skipped, and later reviews stay light.</p><button class="button secondary full-width" data-action="placement">Start placement check</button><hr><h2>About this little space</h2><p>Komorebi (木漏れ日) means sunlight filtering through leaves. This version includes ${c.radical.toLocaleString('en')} radicals, ${c.kanji.toLocaleString('en')} kanji, and ${c.vocabulary.toLocaleString('en')} vocabulary words${lv.length?` across Level${lv.length===1?` ${lv[0]}`:`s ${lv[0]}–${lv[lv.length-1]}`}`:''}.</p><p class="small-note">Study explanations are from your supplied WaniKani export. WaniKani is a trademark of Tofugu LLC. This app is independent and unaffiliated.</p></section></div>`;
+ const currentProfile = profile();
+ const learner = currentLevel(currentProfile);
+ const availableLevels = curriculum?.availableLevels || [];
+ let { libraryLevel, filter, search } = shell.state();
+ if (libraryLevel !== null && libraryLevel !== 'all' && availableLevels.length && !availableLevels.includes(libraryLevel)) {
+  libraryLevel = learner;
+  shell.setLibraryLevel(learner);
+ }
+ const selectedLevel = libraryLevel ?? learner;
+ const filtered = libraryItems().filter((subject) => (filter === 'all' || subject.type === filter) && matchesSearch(subject, search));
+ const { page } = shell.clampLibraryPage(filtered.length);
+ const start = page * LIBRARY_PAGE_SIZE;
+ const shown = filtered.slice(start, start + LIBRARY_PAGE_SIZE);
+ return renderStudyLibrary({
+  page,
+  pageSize: LIBRARY_PAGE_SIZE,
+  totalSubjects: curriculum?.counts.total ?? items.length,
+  filteredCount: filtered.length,
+  loadedLevelsCount: curriculum?.loadedLevels.length || 1,
+  availableLevels,
+  failedLevels: curriculum?.failedLevels || [],
+  selectedLevel,
+  learnerLevel: learner,
+  filter,
+  search,
+  subjects: shown.map((subject) => ({ subject, status: statusOf(subject, currentProfile) })),
+ }, { resolveImage });
 }
 function subjectDetails(item, context='detail') {
   return renderSubjectDetails(item, {
@@ -438,8 +267,6 @@ function subjectDetails(item, context='detail') {
     canMarkKnown: !hasPassed(profile().progress[item.id]) && !activeContextView(),
     resolveSubject: getItem,
     glyph,
-    esc,
-    safeHref,
     formatDate: prettyDate,
   });
 }
@@ -450,13 +277,13 @@ function openSubject(id) {
   modal.querySelectorAll('[data-action="view-subject"]').forEach(b=>b.onclick=()=>{const id=b.dataset.item;if(id)openSubject(id);});
 }
 function openProfiles() {
- if (cloud.getSession()) { openAccount(); return; }
- const modal=$('#modal');modal.className='profiles-dialog';modal.innerHTML=`<button class="modal-close" data-close aria-label="Close profiles">${icon('close')}</button><span class="eyebrow">YOUR FAMILY’S STUDY SPACE</span><h2 id="modal-title">Who’s learning today?</h2><p>Separate progress for every learner on this browser.</p><div class="profile-list">${guestStore.profiles().map(p=>`<button data-profile="${esc(p.id)}"><span class="avatar">${esc(Array.from(p.name)[0].toUpperCase())}</span><span><strong>${esc(p.name)}</strong><small>${Object.keys(p.progress).length} subjects learned</small></span>${p.id===profile().id?icon('check'):icon('chevron')}</button>`).join('')}</div><form id="add-profile"><label class="field-label" for="new-name">Add a learner</label><div class="inline-form"><input id="new-name" placeholder="Your brother’s name" required maxlength="40"><button class="button primary">${icon('plus')} Add</button></div></form><p class="small-note">These are guest profiles on this browser. For accounts that sync across devices, sign in.</p><button class="button secondary full-width" id="guest-signin">Sign in to your account</button>`;modal.showModal();$('[data-close]',modal).onclick=()=>modal.close();
+ const pv = profileStore.view();
+ if (pv.mode === 'cloud' || pv.cloud.signedIn) { openAccount(); return; }
+ const modal=$('#modal');modal.className='profiles-dialog';modal.innerHTML=renderGuestProfilesModal({profiles:pv.guest.profiles,activeId:pv.guest.activeId});modal.showModal();$('[data-close]',modal).onclick=()=>modal.close();
  $('#guest-signin').onclick=()=>{modal.close();openAccount();};
- modal.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{if(!leaveSession())return;if(guestStore.selectProfile(b.dataset.profile)){resetAllSessions();dashboardLevel=null;modal.close();render();}});
- $('#add-profile',modal).onsubmit=e=>{e.preventDefault();if(!leaveSession())return;const name=$('#new-name').value.trim();if(!name)return;if(guestStore.addProfile(name)){resetAllSessions();dashboardLevel=null;modal.close();render();toast(`Welcome, ${name}. Your journey starts here.`);}};
+ modal.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{if(!shell.leaveSession())return;const out=profileStore.selectGuest(b.dataset.profile);if(out.ok){modal.close();}else if(out.notice){toast(out.notice);}});
+ $('#add-profile',modal).onsubmit=e=>{e.preventDefault();if(!shell.leaveSession())return;const name=$('#new-name').value.trim();if(!name)return;const out=profileStore.createGuest(name);if(out.ok){modal.close();toast(out.notice||`Welcome, ${name}. Your journey starts here.`);}else if(out.notice){toast(out.notice);}};
 }
-const LEAVE_MESSAGE='Leave this session? Completed review items are saved. An unfinished lesson batch or review item will need to be repeated.';
 
 async function markKnown(itemId) {
   const item = getItem(itemId);
@@ -473,22 +300,13 @@ async function markKnown(itemId) {
   notifyLevelUnlocked(outcome.levelUnlocked);
   if (outcome.sessionEmptied) {
     if ($('#modal').open) $('#modal').close();
-    go('dashboard');
+    shell.go('dashboard');
     if (outcome.notice) toast(outcome.notice);
     return;
   }
   if ($('#modal').open && $('#modal').classList.contains('subject-dialog')) $('#modal').close();
   render();
   if (outcome.notice) toast(outcome.notice);
-}
-
-function beginPlacement() {
-  const sv = activeStudyView();
-  const cv = activeContextView();
-  if ((sv && sv.phase !== 'done') || (cv && cv.phase !== 'done')) {
-    if (!window.confirm(LEAVE_MESSAGE)) return;
-  }
-  startStudySession({ mode: 'placement' });
 }
 
 async function graduatePlacementLevel() {
@@ -504,173 +322,18 @@ async function graduatePlacementLevel() {
 }
 
 function canStartSession() {
-  if (busy || activeStudyView()?.busy || activeContextView()?.busy) return false;
-  if (sync.state.profile && sync.state.error) {
+  if (isBusy()) return false;
+  const pv = profileStore.view();
+  if (pv.mode === 'cloud' && (pv.cloud.error || pv.cloud.placeholder)) {
     toast('Resolve cloud sync first so your progress can be saved safely.');
     return false;
   }
   return true;
 }
 
-async function beginContextPractice(packId) {
-  if (!canStartSession()) return;
-  const sv = activeStudyView();
-  const cv = activeContextView();
-  if (((sv && sv.phase !== 'done') || (cv && cv.phase !== 'done')) && !leaveSession()) return;
-  teardownStudySession();
-  const outcome = await contextPractice.open(packId);
-  if (outcome.stale) return;
-  if (!outcome.ok) {
-    if (outcome.notice) toast(outcome.notice);
-    return;
-  }
-  if (history.state?.session) historyCall('replaceState', { view, session: true }, urlForView(view));
-  else historyCall('pushState', { view, session: true }, urlForView(view));
-  render();
-  window.scrollTo(0, 0);
-}
-
-function renderContextSession(cv) {
-  if (cv.phase === 'saving') {
-    return `<section class="session-done session-saving" aria-busy="true"><div class="done-icon">${icon('clock')}</div><span class="eyebrow">PRACTICE IN CONTEXT</span><h1>Saving your practice completion…</h1><p role="status">Please keep this page open. Your summary appears as soon as it is saved.</p></section>`;
-  }
-  if (cv.phase === 'done') {
-    const score = cv.score;
-    const fu = score.followUp || { attempted: 0, correct: 0, workedExamplesShown: 0, items: {} };
-    const followUpSentence = fu.attempted > 0
-      ? ` On the follow-up questions for the ${fu.attempted} missed item${fu.attempted === 1 ? '' : 's'}, you understood ${fu.correct} of ${fu.attempted}${fu.workedExamplesShown ? ` and reviewed ${fu.workedExamplesShown} worked example${fu.workedExamplesShown === 1 ? '' : 's'}` : ''}.`
-      : '';
-    const recapRows = cv.recap.map((r) => {
-      const statusBadge = r.firstCorrect
-        ? `<span class="context-recap-badge is-correct">First try: Correct</span>`
-        : `<span class="context-recap-badge is-missed">First try: Missed</span>`;
-      const followUpBadge = !r.firstCorrect && r.followUpResult
-        ? (r.followUpResult.correct
-          ? `<span class="context-recap-badge is-followup-ok">Follow-up: Understood</span>`
-          : `<span class="context-recap-badge is-worked">Follow-up: Missed · Worked example reviewed</span>`)
-        : '';
-      return `<li class="context-recap-item"><div class="context-recap-main"><strong>Q${r.index + 1} · <span lang="ja">${esc(r.pattern)}</span></strong><span class="context-recap-jp" lang="ja">${esc(r.japanese)}</span></div><div class="context-recap-badges">${statusBadge}${followUpBadge}</div></li>`;
-    }).join('');
-    const sourcesHtml = cv.pack.sources?.length
-      ? `<details class="context-sources"><summary>Optional lesson sources &amp; notes</summary><ul>${cv.pack.sources.map((src) => `<li>${esc(src)}</li>`).join('')}</ul></details>`
-      : '';
-    const nextPackMeta = cv.nextPack;
-    return `<section class="session-done context-done"><div class="done-icon">${icon('check')}</div><span class="eyebrow">${esc(cv.eyebrow)}</span><h1>Practice complete.</h1><p>${score.correct} of ${score.total} answered right on the first attempt.${followUpSentence}${cv.saveFailed ? ' Your completion could not be saved right now, so your profile is unchanged.' : ' Saved to your learner profile under Practice in context. Your kanji stages and review dates are unchanged.'}</p><div class="result-cards"><div><strong>${score.correct}/${score.total}</strong><span>correct on first attempt</span></div><div><strong>${fu.attempted ? `${fu.correct}/${fu.attempted}` : 'None needed'}</strong><span>${fu.attempted ? 'understood on follow-up' : 'all right on first try'}</span></div><div><strong>${cv.pack.patterns.length}</strong><span>grammar patterns practiced</span></div></div><div class="context-recap-box" aria-label="Question breakdown"><span class="info-eyebrow">FIRST ATTEMPT &amp; FOLLOW-UP BREAKDOWN</span><ul class="context-recap-list">${recapRows}</ul></div><div class="context-done-actions"><button class="button primary" type="button" data-action="finish">Back to your dashboard ${icon('arrow')}</button>${nextPackMeta ? `<button class="button secondary" type="button" data-action="context-practice" data-pack="${esc(nextPackMeta.id)}">Open ${esc(nextPackMeta.title)} · ${esc(nextPackMeta.label)} ${icon('arrow')}</button>` : ''}<button class="button secondary" type="button" data-action="context-practice" data-pack="${esc(cv.pack.id)}">Practice again</button></div>${sourcesHtml}</section>`;
-  }
-
-  const pattern = cv.pattern;
-  const activeQ = cv.activeQuestion;
-  const sourcesHtml = cv.pack.sources?.length
-    ? `<details class="context-sources"><summary>Optional lesson sources &amp; notes</summary><ul>${cv.pack.sources.map((src) => `<li>${esc(src)}</li>`).join('')}</ul></details>`
-    : '';
-  const workedExample = cv.feedback?.workedExample;
-  const workedExampleHtml = workedExample
-    ? `<div class="context-worked-example" role="region" aria-label="Worked example"><span class="info-eyebrow">WORKED EXAMPLE · <span lang="ja">${esc(pattern.pattern)}</span></span><p class="context-worked-jp" lang="ja">${esc(workedExample.japanese)}</p>${workedExample.reading ? `<p class="context-reading" lang="ja">${esc(workedExample.reading)}</p>` : ''}<p class="context-worked-en">${esc(workedExample.englishText)}</p><p class="context-worked-breakdown">${esc(workedExample.breakdown)}</p></div>`
-    : '';
-
-  const renderTokens = (tokenList) => tokenList.map((tok) => {
-    if (tok.kind === 'punct') {
-      return `<span class="context-word-punct">${esc(tok.text)}</span>`;
-    }
-    if (tok.kind === 'blank') {
-      const blankHtml = `<span class="context-word-blank" aria-label="blank">（　）</span>`;
-      return tok.trailingPunct
-        ? `<span class="context-word-cluster">${blankHtml}<span class="context-word-punct">${esc(tok.trailingPunct)}</span></span>`
-        : blankHtml;
-    }
-    const btnHtml = `<button type="button" class="context-word-btn ${tok.active ? 'is-active' : ''}" data-action="context-word-help" data-word-index="${tok.wordIndex}" aria-expanded="${tok.active}" aria-controls="context-word-help-tray" title="Tap or click for reading and meaning">${esc(tok.text)}</button>`;
-    return tok.trailingPunct
-      ? `<span class="context-word-cluster">${btnHtml}<span class="context-word-punct">${esc(tok.trailingPunct)}</span></span>`
-      : btnHtml;
-  }).join('');
-
-  const promptBodyHtml = cv.dialogue
-    ? `<div class="context-dialogue" lang="ja" role="group" aria-label="${esc(activeQ.japanese)}">${cv.dialogue.map((turn) => {
-        const tokensHtml = turn.tokens.length ? renderTokens(turn.tokens) : esc(turn.japanese);
-        const turnReadingHtml = turn.reading
-          ? `<p class="context-reading context-dialogue-reading" lang="ja">${esc(turn.reading)}</p>`
-          : '';
-        return `<div class="context-dialogue-turn" data-speaker="${esc(turn.speaker)}"><span class="context-speaker-label" aria-label="Speaker ${esc(turn.speaker)}">${esc(turn.speaker)}:</span><div class="context-dialogue-content"><div class="context-sentence-jp context-dialogue-jp">${tokensHtml}</div>${turnReadingHtml}</div></div>`;
-      }).join('')}</div>`
-    : `<p class="context-sentence-jp" lang="ja" aria-label="${esc(activeQ.japanese)}">${cv.tokens ? renderTokens(cv.tokens) : esc(activeQ.japanese)}</p>`;
-
-  const activeWord = cv.wordHelp?.activeWord;
-  const wordHelpTrayHtml = cv.wordHelp?.available
-    ? `<div class="context-word-help-tray ${activeWord ? 'has-word' : 'is-idle'}" id="context-word-help-tray" role="region" aria-live="polite">` +
-      (activeWord
-        ? `<div class="context-word-help-card">` +
-            `<div class="context-word-help-main">` +
-              `<strong class="context-word-help-text" lang="ja">${esc(activeWord.text)}</strong>` +
-              `<span class="context-word-help-kana" lang="ja">${esc(activeWord.kana)}</span>` +
-              `<span class="context-word-help-romaji">${esc(activeWord.romaji)}</span>` +
-              `<span class="context-word-help-sep" aria-hidden="true">·</span>` +
-              `<span class="context-word-help-meaning">${esc(activeWord.meaning)}</span>` +
-            `</div>` +
-            `<button type="button" class="context-word-help-close" data-action="close-context-word-help" aria-label="Close word help">✕</button>` +
-          `</div>`
-        : `<div class="context-word-help-idle">` +
-            `<span class="context-word-help-hint">💡 Tap or click a word for reading &amp; meaning</span>` +
-          `</div>`) +
-      `</div>`
-    : '';
-
-  return `<section class="session-header"><div class="session-header-left"><button class="text-button" type="button" data-action="exit-session">${icon('back')} Dashboard</button></div><span>Practice in context <b>·</b> ${esc(cv.pack.label)} <b>·</b> Question ${cv.position + 1} of ${cv.totalQuestions}${cv.inFollowUp ? ' (Follow-up)' : ''}</span></section><div class="session-progress" role="progressbar" aria-label="Practice progress" aria-valuenow="${cv.resolvedCount}" aria-valuemin="0" aria-valuemax="${cv.totalQuestions}"><span style="width:${cv.progressPct}%"></span></div><div class="context-card"><section class="context-pattern-box" aria-labelledby="context-pattern-heading"><div class="context-pattern-head"><span class="eyebrow">PATTERN ${pattern.index + 1} OF ${pattern.total} · ${esc(cv.pack.title.toUpperCase())}</span><span class="context-pack-badge">${esc(cv.pack.label)}</span></div><h2 id="context-pattern-heading" class="context-pattern-title"><span lang="ja">${esc(pattern.pattern)}</span> <small>— ${esc(pattern.gloss)}</small></h2><p class="context-pattern-summary">${esc(pattern.summary)}${pattern.readingNote ? ` <span class="context-reading-note">${esc(pattern.readingNote)}</span>` : ''}</p><div class="context-examples" aria-label="Pattern examples">${pattern.examples.map((ex, idx) => `<div class="context-example-item"><span class="context-example-num">Ex ${idx + 1}</span><div class="context-example-body"><p class="context-example-jp" lang="ja">${esc(ex.japanese)}</p>${ex.reading ? `<p class="context-reading" lang="ja">${esc(ex.reading)}</p>` : ''}<p class="context-example-en">${esc(ex.english)}</p>${ex.gloss ? `<small class="context-gloss">Glosses: ${esc(ex.gloss)}</small>` : ''}</div></div>`).join('')}</div>${pattern.linkedSubjects.length ? `<div class="context-subjects-row"><span class="info-eyebrow">FAMILIAR LEVEL 1 SUBJECTS</span><div class="component-list">${pattern.linkedSubjects.map((subj) => `<button type="button" class="component-chip ${subj.type}" data-action="view-subject" data-item="${esc(subj.id)}" title="${esc(subj.meaning)} (${subj.type})"><b>${glyph(subj, '')}</b><span class="component-name"><strong>${esc(subj.meaning)}</strong><small>${subj.type}</small></span></button>`).join('')}</div></div>` : ''}</section><section class="context-question-box ${cv.inFollowUp ? 'is-followup' : ''}" aria-labelledby="context-question-heading"><div class="context-question-top"><span class="eyebrow">${cv.eyebrow}</span><button type="button" class="button secondary context-reading-btn" data-action="toggle-context-reading" aria-pressed="${Boolean(cv.showReading)}">${icon(cv.showReading ? 'eyeOff' : 'eye')} <span>${cv.showReading ? 'Hide reading' : 'Show reading'}</span></button></div><h1 id="context-question-heading">${esc(activeQ.prompt)}</h1><div class="context-prompt-sentence">${promptBodyHtml}${wordHelpTrayHtml}${cv.targetMeaningText ? `<p class="context-target-meaning">${esc(cv.targetMeaningText)}</p>` : ''}${cv.reading ? `<p class="context-reading" lang="ja">${esc(cv.reading)}</p>` : ''}${activeQ.gloss ? `<p class="context-gloss">Glosses: ${esc(activeQ.gloss)}</p>` : ''}</div><div class="context-choices" role="group" aria-labelledby="context-question-heading">${cv.choices.map((c) => `<button type="button" class="context-choice ${c.stateClass}" data-context-choice="${esc(c.id)}" ${c.disabled ? 'disabled' : ''} aria-pressed="${c.isSelected}"><span class="context-choice-letter">${esc(c.id)}</span><span class="context-choice-text" ${c.lang === 'ja' ? 'lang="ja"' : ''}>${esc(c.text)}</span></button>`).join('')}</div>${cv.feedback ? `<div class="answer-feedback context-feedback ${cv.feedback.correct ? 'correct' : 'incorrect'}" role="status"><strong>${cv.feedback.correct ? `Choice ${esc(cv.feedback.choiceId)} is correct` : `Why Choice ${esc(cv.feedback.choiceId)} doesn’t work`}</strong><span>${esc(cv.feedback.explanation)}</span></div>` : ''}${workedExampleHtml}${cv.canStartFollowUp ? `<button type="button" class="button primary full-width context-next-btn" data-action="start-context-followup">Try follow-up question ${icon('arrow')}</button>` : ''}${cv.canAdvance ? `<button type="button" class="button primary full-width context-next-btn" data-action="next-context-question">${esc(cv.nextActionLabel)} ${icon('arrow')}</button>` : ''}${sourcesHtml}</section></div><p class="session-footnote">First-attempt answers and follow-up questions are recorded separately so you can see both what you missed and what you understood afterward. Completing, missing, or leaving a question never changes your kanji stages or review dates.</p>`;
-}
-
-function leaveSession(){
- const sv = activeStudyView();
- if (sv) {
-  if (sv.phase === 'done') return true;
-  if (sv.mode === 'review') {
-   studySession.checkpoint();
-   const ok = window.confirm(`Leave this review session? Your progress is saved and you can resume anytime from the dashboard.`);
-   if (ok) {
-    toast('Review session saved. Tap Resume on your dashboard whenever you’re ready.');
-   }
-   return ok;
-  }
-  return window.confirm(LEAVE_MESSAGE);
- }
- const cv = activeContextView();
- if (!cv || cv.phase === 'done') return true;
- return window.confirm(LEAVE_MESSAGE);
-}
-// Browser history: each view has an entry (#library, #guide, #settings; the dashboard has no hash).
-// A lesson/review/practice session gets its own entry, so Back asks before leaving it.
-const urlForView=v=>`${location.pathname}${location.search}${v==='dashboard'?'':'#'+v}`;
-function historyCall(method,data,url){try{history[method](data,'',url);}catch{}}
-function setView(next){if(view==='library'&&next!=='library'){search='';libraryPage=0;}view=next;if(view==='dashboard'&&filter==='all')filter='radical';}
-function go(next){
- if(!leaveSession())return false;
- const fromSession=Boolean(history.state?.session);teardownAllSessions();
- if(fromSession)historyCall('replaceState',{view:next},urlForView(next));
- else if(next!==view)historyCall('pushState',{view:next},urlForView(next));
- setView(next);render();window.scrollTo(0,0);return true;
-}
-window.addEventListener('popstate',e=>{
- if(!ready)return;
- const target=e.state?.view||viewFromHash(location.hash)||'dashboard';
- const sv=activeStudyView();
- const cv=activeContextView();
- const hasActive=Boolean((sv&&sv.phase!=='done')||(cv&&cv.phase!=='done'));
- // Stay put while a save is running, or when the learner cancels leaving an active session.
- if(busy||sv?.busy||cv?.busy||(hasActive&&!window.confirm(LEAVE_MESSAGE))){historyCall('pushState',(sv||cv)?{view,session:true}:{view},urlForView(view));return;}
- teardownAllSessions();if($('#modal').open)$('#modal').close();setView(target);render();window.scrollTo(0,0);
-});
-function startStudySession(startOptions) {
- if (!canStartSession()) return;
- clearMilestoneTimer();
- contextPractice.leave({ force: true });
- const outcome = studySession.start(startOptions);
- if (outcome.notice) toast(outcome.notice);
- if (!outcome.ok) return;
- if (history.state?.session) historyCall('replaceState', { view, session: true }, urlForView(view));
- else historyCall('pushState', { view, session: true }, urlForView(view));
- render();
- window.scrollTo(0, 0);
-}
 function beginFreePractice() {
- startStudySession({
+ const { filter, search } = shell.state();
+ shell.startStudySession({
   mode: 'practice',
   items: libraryItems(),
   filter,
@@ -737,119 +400,61 @@ function dismissRetryTooltip() {
     inputEl.classList.remove('shake', 'is-retry');
   }
 }
-function renderLevelUpTooltip(ev) {
-  if (!ev) return '';
-  const isUp = ev.direction === 'up';
-  return `<div class="levelup-tooltip ${isUp ? 'is-up' : 'is-down'}" role="status" aria-live="polite">
-    <div class="levelup-tooltip-content">
-      <span class="levelup-tooltip-badge">${isUp ? 'Level Up' : 'Level Down'}</span>
-      <strong class="levelup-tooltip-stage">${esc(ev.stageName)}</strong>
-      <span class="levelup-tooltip-item">${glyph(ev.item, '')} ${esc(ev.item.meaning)}</span>
-      <span class="levelup-tooltip-desc">${isUp ? `Advanced from ${esc(ev.stageBeforeName)}` : `Demoted from ${esc(ev.stageBeforeName)}`}</span>
-    </div>
-    <button type="button" class="levelup-tooltip-close" data-action="dismiss-levelup" aria-label="Dismiss">×</button>
-  </div>`;
-}
-
-function renderStudySession(sv) {
- if (sv.phase === 'done') {
-  const c = sv.completion;
-  const nextGrammarPack = sv.mode === 'review' && typeof contextPractice !== 'undefined' && typeof profile === 'function'
-    ? contextPractice.catalog(profile()).nextPack
-    : null;
-  return `<section class="session-done"><div class="done-icon">${icon('check')}</div><span class="eyebrow">A LITTLE MORE THAN YESTERDAY</span><h1>${sv.mode==='lesson'?'A new beginning.':sv.mode==='practice'?'Practice makes progress.':sv.mode==='placement'?(c.placementScore?.passed?'Placement cleared.':'Keep studying—almost there.'):'Nicely remembered.'}</h1><p>${sv.mode==='lesson'?`${sv.selected.length} subjects planted in your memory. Your first reviews arrive in ${hoursText(Math.min(...sv.selected.map(i=>intervalFor(1,i.level))))}.`:sv.mode==='practice'?'A little extra practice, with your review schedule unchanged.':sv.mode==='placement'?`${c.placementScore?Math.round(c.placementScore.ratio*100):0}% correct${c.placementScore?.passed?` · ${c.placementGranted?.length||0} subject${(c.placementGranted?.length||0)===1?'':'s'} marked Guru I.`:'. Score ≥90% or an 8-answer streak to place.'}${c.placementScore?.passed&&c.graduateCandidates?.length?` <button class="button secondary" data-action="graduate-level" type="button">Also mark ${c.graduateCandidates.length} unlocked on Level ${esc(c.graduateLevel)}</button>`:''}${c.extraGraduated?` (+${c.extraGraduated} more)`:''}`:`${c.finishedCount} subjects reviewed. Your next review times are saved.`}</p><div class="result-cards"><div><strong>${sv.mode==='lesson'?sv.selected.length:c.finishedCount}</strong><span>subjects ${sv.mode==='lesson'?'learned':'completed'}</span></div><div><strong>${c.accuracy}%</strong><span>answer accuracy</span></div></div><div class="session-done-actions"><button class="button primary" data-action="finish">Back to your dashboard ${icon('arrow')}</button>${sv.mode==='review'?`<button class="button secondary" type="button" data-action="context-practice"${nextGrammarPack?` data-pack="${esc(nextGrammarPack.id)}"`:''}>${nextGrammarPack?`Practice in context · ${esc(nextGrammarPack.title)} · ${esc(nextGrammarPack.label)}`:'Practice in context · 3 patterns · 6 questions'}</button>`:''}</div></section>`;
- }
- if (sv.phase === 'saving') {
-  return `<section class="session-done session-saving" aria-busy="true"><div class="done-icon">${icon('clock')}</div><span class="eyebrow">${sv.savingReason==='lesson'?'NEW LESSONS':'PLACEMENT CHECK'}</span><h1>Saving your results…</h1><p role="status">Please keep this page open. Your results appear as soon as they are saved.</p></section>`;
- }
- const learning = sv.phase === 'learn';
- const item = sv.item;
- if (learning) {
-  const pct = sv.progress.selectedCount ? (sv.position / sv.progress.selectedCount) * 100 : 0;
-  return `<section class="session-header"><div class="session-header-left"><button class="text-button" data-action="exit-session">${icon('back')} Dashboard</button></div><span>New lessons <b>·</b> ${sv.position + 1} of ${sv.progress.selectedCount}</span></section><div class="session-progress"><span style="width:${pct}%"></span></div><section class="lesson-card">${subjectDetails(item, 'lesson')}<div class="lesson-controls"><button class="button secondary" data-action="previous-lesson" ${sv.position === 0 ? 'disabled' : ''}>${icon('back')} Previous</button><span>${sv.position + 1} / ${sv.progress.selectedCount}</span><button class="button primary" data-action="next-lesson">${sv.position === sv.progress.selectedCount - 1 ? 'Start the quiz' : 'Next subject'} ${icon('arrow')}</button></div></section><footer class="lesson-tray-footer" aria-label="Lesson batch queue"><div class="lesson-tray-scroll">${sv.tray.map((traySubject, idx) => { const lenClass = charLenClass(traySubject); return `<button type="button" class="lesson-tray-item ${traySubject.type} ${lenClass} ${traySubject.active ? 'active' : ''} ${traySubject.completed ? 'completed' : ''}" data-lesson-jump="${idx}" aria-label="${esc(traySubject.meaning)} (${traySubject.type})"><span class="lesson-tray-glyph ${lenClass}">${glyph(traySubject, '')}</span><span class="lesson-tray-name">${esc(traySubject.meaning)}</span></button>`; }).join('')}</div></footer>`;
- }
- const kind = sv.kind;
- let preservedInputVal = '';
- const prevAnswer = typeof document !== 'undefined' ? document.getElementById('answer') : null;
- if (prevAnswer && (!sv.feedback || sv.feedback.retry) && prevAnswer.dataset.qid === item?.id && prevAnswer.dataset.qkind === kind) {
-  preservedInputVal = prevAnswer.value || '';
- }
- const showFeedback = Boolean(sv.feedback && !sv.feedback.retry);
- const hints = sv.hints || [];
- const hintHtml = hints.length ? `<div class="hint-banners-list">${hints.map(h => `<button type="button" class="hint-banner" data-action="toggle-info" role="button" aria-expanded="${Boolean(sv.infoOpen)}" title="Click to view subject details">${esc(h)}</button>`).join('')}</div>` : '';
- const infoDrawerHtml = renderSubjectInfoDrawer(sv, {
-  resolveSubject: getItem,
-  glyph,
-  esc,
-  safeHref,
-  icon,
- });
- const wrapUpBtn = sv.wrapUp?.available
-  ? `<button class="text-button wrapup-btn ${sv.wrapUp.active ? 'active' : ''}" data-action="toggle-wrapup" type="button" title="${sv.wrapUp.active ? 'Cancel wrap up' : 'Finish current active items without adding more'}">${icon('clock')} ${sv.wrapUp.active ? 'Wrapping up…' : 'Wrap up'}</button>`
-  : '';
- const pct = sv.progress.selectedCount ? (learning ? (sv.position / sv.progress.selectedCount) * 100 : (sv.progress.finishedCount / sv.progress.selectedCount) * 100) : 0;
- return `<section class="session-header"><div class="session-header-left"><button class="text-button" data-action="exit-session">${icon('back')} Dashboard</button>${wrapUpBtn}</div><span>${sv.mode==='lesson'?'New lessons':sv.mode==='review'?'Spaced reviews':sv.mode==='placement'?'Placement check':'Free practice'} <b>·</b> ${learning?`${sv.position+1} of ${sv.progress.selectedCount}`:`${sv.progress.finishedCount} of ${sv.progress.selectedCount} subjects`}</span></section><div class="session-progress"><span style="width:${pct}%"></span></div><section class="quiz-card"><div class="quiz-prompt ${item.type} ${charLenClass(item)}"><span class="subject-kind">${esc(sv.subjectKindLabel)}</span><div class="quiz-character ${charLenClass(item)}">${glyph(item,'radical image')}</div></div><div class="quiz-body"><h1>${esc(sv.prompt)}</h1><p>${esc(sv.subtext)}</p><form id="answer-form"><label class="sr-only" for="answer">${esc(sv.inputLabel)}</label><input id="answer" data-qid="${esc(item.id)}" data-qkind="${esc(kind)}" class="answer-input ${showFeedback?(sv.feedback.correct?'correct':'incorrect'):''}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" lang="${esc(sv.inputLang)}" enterkeyhint="done" placeholder="${esc(sv.placeholder)}" ${showFeedback?'disabled':''} value="${esc(showFeedback?sv.feedback.answer:preservedInputVal)}">${kind==='reading'?'':`<div id="kana-preview" class="kana-preview">Press Enter to check your answer.</div>`}${sv.milestone?renderLevelUpTooltip(sv.milestone):''}${showFeedback?`<div class="answer-feedback ${sv.feedback.correct?'correct':'incorrect'}" role="status"><strong>${sv.feedback.correct?(sv.feedback.typo?'Your answer had a slight typo':'That’s right!'):'Not quite. Let’s try it again.'}</strong><span>${esc(sv.feedback.summary)}</span></div>${hintHtml}${infoDrawerHtml}<button type="button" class="button primary full-width" data-action="continue-answer">Continue ${icon('arrow')}</button>${sv.canShowInfo&&!sv.feedback.correct&&((kind==='meaning'&&sv.revealable.meaning)||(kind==='reading'&&sv.revealable.reading))?`<details class="answer-explanation"><summary>Revisit the memory story</summary><p>${esc(kind==='meaning'?item.meaningMnemonic:item.readingMnemonic)}</p></details>`:''}`:`<button class="button primary full-width" type="submit">Check answer ${icon('arrow')}</button><button class="text-button dont-know" type="button" data-action="dont-know">I don’t remember yet</button>`}</form></div></section>${sv.mode==='practice'?'<p class="session-footnote">Just practice. Your spaced review progress will stay the same.</p>':sv.mode==='placement'?'<p class="session-footnote">Placement only marks Guru when you pass (≥90% or an 8-answer streak). Nothing is demoted.</p>':''}`;
-}
 
 function exportProgress(){const blob=new Blob([serializeBackup(profile())],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`komorebi-${profile().name.replace(/[^a-z0-9_-]/gi,'-')}-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Your progress backup is ready.');}
-async function importProgress(file){if(!file)return;try{const p=await readBackupFile(file);if(cloud.getSession()){if(Object.keys(profile().progress).length)throw Error('Import is only available for an empty cloud account. Export the existing progress first.');p.id=cloud.getSession().user.id;if(await updateProfile(p)){render();toast('Backup saved to your cloud account.');}return;}if(guestStore.importProfile(p)){render();toast('Backup imported as a new learner profile.');}}catch(error){toast(error.message||'That backup could not be imported. Your progress is unchanged.');}}
+async function importProgress(file) {
+  if (!file) return;
+  const out = await profileStore.importBackup(file);
+  if (out.notice && (!out.ok || profileStore.view().mode === 'cloud')) {
+    toast(out.notice);
+  }
+}
 function dismissLevelUp(){
  clearMilestoneTimer();
  if(activeStudyView()){studySession.dismissMilestone();}
  $('.levelup-tooltip')?.remove();
 }
-function renderPreservingAnswer(){
- const input=$('#answer');
- const draft=input&&!input.disabled?{value:input.value,start:input.selectionStart,end:input.selectionEnd}:null;
- render();
- const next=$('#answer');
- if(draft&&next&&!next.disabled){
-  next.value=draft.value;
-  next.focus({preventScroll:true});
-  try{next.setSelectionRange(draft.start,draft.end);}catch{}
- }
-}
 function bind(){
- document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>go(b.dataset.nav));
- $('.brand').onclick=e=>{e.preventDefault();go('dashboard');};
+ document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>shell.go(b.dataset.nav));
+ $('.brand').onclick=e=>{e.preventDefault();shell.go('dashboard');};
  $('.skip-link').onclick=e=>{e.preventDefault();const main=$('#main');main.focus();main.scrollIntoView({block:'start'});};
- document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;libraryPage=0;render();});
- document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{libraryPage+=b.dataset.page==='next'?1:-1;if(libraryPage<0)libraryPage=0;render();$('.library-count')?.scrollIntoView({block:'nearest'});$(`[data-page="${b.dataset.page}"]`)?.focus();});
- if($('#library-level'))$('#library-level').onchange=e=>{libraryLevel=e.target.value==='all'?'all':Number(e.target.value);libraryPage=0;render();$('#library-level').focus();};
+ document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{shell.setFilter(b.dataset.filter);render();});
+ document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{shell.stepLibraryPage(b.dataset.page==='next'?1:-1);render();$('.library-count')?.scrollIntoView({block:'nearest'});$(`[data-page="${b.dataset.page}"]`)?.focus();});
+ if($('#library-level'))$('#library-level').onchange=e=>{shell.setLibraryLevel(e.target.value==='all'?'all':Number(e.target.value));render();$('#library-level').focus();};
  document.querySelectorAll('[data-item]').forEach(b=>b.onclick=()=>openSubject(b.dataset.item));
- document.querySelectorAll('[data-batch]').forEach(b=>b.onclick=async()=>{if(await updateProfile({...profile(),settings:{...profile().settings,batchSize:Number(b.dataset.batch)}}))render();});
- document.querySelectorAll('[data-daily-target]').forEach(b=>b.onclick=async()=>{if(await updateProfile({...profile(),settings:{...profile().settings,dailyLessonTarget:Number(b.dataset.dailyTarget)}}))render();});
- document.querySelectorAll('[data-review-batch]').forEach(b=>b.onclick=async()=>{if(await updateProfile({...profile(),settings:{...profile().settings,reviewBatchSize:Number(b.dataset.reviewBatch)}}))render();});
+ document.querySelectorAll('[data-batch]').forEach(b=>b.onclick=()=>saveSettingsUpdate(p=>({...p,settings:{...p.settings,batchSize:Number(b.dataset.batch)}})));
+ document.querySelectorAll('[data-daily-target]').forEach(b=>b.onclick=()=>saveSettingsUpdate(p=>({...p,settings:{...p.settings,dailyLessonTarget:Number(b.dataset.dailyTarget)}})));
+ document.querySelectorAll('[data-review-batch]').forEach(b=>b.onclick=()=>saveSettingsUpdate(p=>({...p,settings:{...p.settings,reviewBatchSize:Number(b.dataset.reviewBatch)}})));
  document.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{
   const action=b.dataset.action;
   const sv=activeStudyView();
-  if(busy||sv?.busy||activeContextView()?.busy)return;
+  if(isBusy())return;
   if(action==='toggle-wrapup'){
    if(sv?.mode==='review'){
     const out=studySession.toggleWrapUp();
     if(out.ok){
      if(out.notice)toast(out.notice);
-     renderPreservingAnswer();
+     renderPreservingAnswer(()=>$('#answer'),render);
     }
     return;
    }
   }
   if(action==='account')openAccount();
   if(action==='change-password')openAccount('new-password');
-  if(action==='retry-cloud')retryCloud();
-  if(action==='reload-cloud')reloadCloud();
-  if(action==='upload-guest')uploadGuest();
+  if(action==='retry-cloud'){const out=await profileStore.retry();if(out.needsAuth)openAccount();else if(out.notice)toast(out.notice);}
+  if(action==='reload-cloud')await confirmAndReloadCloud();
+  if(action==='upload-guest'){const out=await profileStore.transferGuestToCloud();if(out.notice)toast(out.notice);}
   if(action==='profiles')openProfiles();
-  if(action==='lessons'){startStudySession({mode:'lesson'});return;}
-  if(action==='resume-reviews'||action==='reviews'){startStudySession({mode:'review'});return;}
+  if(action==='lessons'){shell.startStudySession({mode:'lesson'});return;}
+  if(action==='resume-reviews'||action==='reviews'){shell.startStudySession({mode:'review'});return;}
   if(action==='view-subject'){
    const id=b.dataset.item;
    if(id)openSubject(id);
    return;
   }
   if(action==='practice'){beginFreePractice();return;}
-  if(action==='placement')beginPlacement();
-  if(action==='context-practice'){await beginContextPractice(b.dataset.pack);return;}
+  if(action==='placement'){shell.startStudySession({mode:'placement'});return;}
+  if(action==='context-practice'){await shell.startContextPractice(b.dataset.pack);return;}
   if(action==='start-context-followup'){if(contextPractice.startFollowUp().ok)window.scrollTo(0,0);return;}
   if(action==='toggle-context-reading'){contextPractice.toggleReading();return;}
   if(action==='context-word-help'){
@@ -871,7 +476,7 @@ function bind(){
   if(action==='mark-known'){const id=b.dataset.item;if(id)await markKnown(id);}
   if(action==='graduate-level')await graduatePlacementLevel();
   if(action==='export')exportProgress();
-  if(action==='reload-page'&&leaveSession())location.reload();
+  if(action==='reload-page'&&shell.leaveSession())location.reload();
   if(action==='next-lesson'){if(sv&&studySession.stepLesson('next').ok){render();window.scrollTo(0,0);}return;}
   if(action==='previous-lesson'){if(sv&&studySession.stepLesson('prev').ok){render();window.scrollTo(0,0);}return;}
   if(action==='toggle-info'){if(sv&&studySession.toggleInfo().ok)render();return;}
@@ -882,21 +487,21 @@ function bind(){
    const userLvl=currentLevel(profile());
    const avail=(curriculum?.availableLevels||[userLvl]).filter(l=>l<=userLvl);
    const minLvl=avail[0]||1;
-   const cur=dashboardLevel||userLvl;
-   if(cur>minLvl){dashboardLevel=cur-1;render();}
+   const cur=shell.state().dashboardLevel||userLvl;
+   if(cur>minLvl){shell.setDashboardLevel(cur-1);render();}
    return;
   }
   if(action==='next-dashboard-level'){
    const userLvl=currentLevel(profile());
-   const cur=dashboardLevel||userLvl;
-   if(cur<userLvl){dashboardLevel=cur+1;render();}
+   const cur=shell.state().dashboardLevel||userLvl;
+   if(cur<userLvl){shell.setDashboardLevel(cur+1);render();}
    return;
   }
-  if(action==='finish'||action==='exit-session'){if(action==='exit-session'&&!leaveSession())return;teardownAllSessions();go('dashboard');}
+  if(action==='finish'||action==='exit-session'){shell.go('dashboard');}
  });
  if($('#dashboard-level-select'))$('#dashboard-level-select').onchange=e=>{
   const val=Number(e.target.value);
-  if(!Number.isNaN(val)){dashboardLevel=val;render();}
+  if(!Number.isNaN(val)){shell.setDashboardLevel(val);render();}
  };
  document.querySelectorAll('[data-lesson-jump]').forEach(b=>{
   b.onclick=()=>{
@@ -942,17 +547,11 @@ function bind(){
   inputEl.addEventListener('compositionend',()=>convertAndApply(false));
   inputEl.addEventListener('blur',()=>convertAndApply(true));
  }
- if($('#search'))$('#search').oninput=e=>{const pos=e.target.selectionStart;search=e.target.value;libraryPage=0;render();$('#search').focus();try{$('#search').setSelectionRange(pos,pos);}catch{}};
- if($('#rename-form'))$('#rename-form').onsubmit=async e=>{e.preventDefault();const name=$('#profile-name').value.trim();if(name&&await updateProfile({...profile(),name})){render();toast('Your name has been updated.');}};
- if($('#days-studied-form'))$('#days-studied-form').onsubmit=async e=>{e.preventDefault();const days=parseInt($('#days-studied-input').value,10);if(!isNaN(days)&&days>=0&&await updateProfile({...profile(),daysStudied:days})){render();toast('Total days studied has been updated.');}};
+ if($('#search'))$('#search').oninput=e=>{const pos=e.target.selectionStart;shell.setSearch(e.target.value);render();$('#search').focus();try{$('#search').setSelectionRange(pos,pos);}catch{}};
+ if($('#rename-form'))$('#rename-form').onsubmit=async e=>{e.preventDefault();const name=$('#profile-name').value.trim();if(name)await saveSettingsUpdate(p=>({...p,name}),'Your name has been updated.');};
+ if($('#days-studied-form'))$('#days-studied-form').onsubmit=async e=>{e.preventDefault();const days=parseInt($('#days-studied-input').value,10);if(!isNaN(days)&&days>=0)await saveSettingsUpdate(p=>({...p,daysStudied:days}),'Total days studied has been updated.');};
  if($('#import-file'))$('#import-file').onchange=e=>importProgress(e.target.files[0]);
 }
-window.addEventListener('beforeunload', () => {
-  const sv = activeStudyView();
-  if (sv?.mode === 'review' && sv.phase === 'quiz') {
-    studySession.checkpoint();
-  }
-});
 async function mountNotificationSettings(){
  const epoch=++notificationPanelEpoch, panel=$('#notification-settings');
  if(!panel)return;
@@ -964,79 +563,63 @@ async function mountNotificationSettings(){
   if(button)button.onclick=async()=>{button.disabled=true;try{await reviewNotifications[result.enabled?'disable':'enable']();await mountNotificationSettings();}catch(error){if(panel.isConnected)panel.innerHTML=`<p role="alert">${esc(error.message)}</p><button class="text-button" id="retry-notifications">Back to reminder settings</button>`;$('#retry-notifications')?.addEventListener('click',mountNotificationSettings);}};
  }catch{if(epoch===notificationPanelEpoch&&panel.isConnected)panel.textContent='Reminders could not connect. Your study progress is unchanged. Try opening Settings again.';}
 }
-function accountBanner(){
- if(sync.state.profile&&sync.state.error)return `<div class="cloud-banner error" role="alert"><span>${esc(sync.state.error)} ${sync.state.pending?'Your unsynced progress is kept on this device.':''}</span><div class="auth-links"><button class="text-button" data-action="retry-cloud">${sync.state.errorCode==='AUTH_REQUIRED'?'Sign in again':'Retry'}</button>${sync.state.pending?'<button class="text-button" data-action="export">Export backup</button><button class="text-button" data-action="reload-cloud">Load cloud copy</button>':''}</div></div>`;
- if(sync.state.profile){const guest=guestStore.activeProfile();return !Object.keys(sync.state.profile.progress).length&&Object.keys(guest.progress).length?`<div class="cloud-banner"><span>You have ${Object.keys(guest.progress).length} subjects in your guest profile. Bring them into this empty account.</span><button class="text-button" data-action="upload-guest">Transfer guest progress ${icon('arrow')}</button></div>`:'';}
- return `<div class="cloud-banner"><span>${cloud.isConfigured?'Guest mode · Sign in to keep your progress in sync across devices.':'Guest preview · Cloud accounts haven’t been connected yet.'}</span><button class="text-button" data-action="account">${cloud.isConfigured?'Sign in':'About accounts'} ${icon('arrow')}</button></div>`;
+async function confirmAndReloadCloud(){
+ const c=profileStore.view().cloud;
+ if(c.hasPending&&!window.confirm('Load the latest cloud copy and discard this device’s unsynced changes? Export a backup first if you want to keep both.'))return;
+ const out=await profileStore.reload();
+ if(out.notice)toast(out.notice);
 }
-function dataBanner(){
- if(!curriculum?.failedLevels.length)return '';
- const f=curriculum.failedLevels;
- return `<div class="storage-warning" role="status">Study data for Level${f.length===1?'':'s'} ${esc(f.join(', '))} could not be loaded. Your saved progress for ${f.length===1?'it':'them'} is kept and nothing has been removed. <button class="text-button" data-action="reload-page">Reload</button></div>`;
-}
-function setBusy(value,message='Saving your progress…'){
- busy=value;document.querySelector('.busy-cover')?.remove();
- if(value){const el=document.createElement('div');el.className='busy-cover';el.setAttribute('role','status');el.innerHTML=`<span>${esc(message)}</span>`;document.body.appendChild(el);}
-}
-async function retryCloud(){if(sync.state.errorCode==='AUTH_REQUIRED'||!cloud.getSession()){openAccount();return;}await sync.retry();render();}
-async function reloadCloud(){if(sync.state.pending&&!window.confirm('Load the latest cloud copy and discard this device’s unsynced changes? Export a backup first if you want to keep both.'))return;resetAllSessions();await sync.reload();}
-const connectCloud=()=>sync.connect();
-async function uploadGuest(){if(busy||!sync.state.profile||Object.keys(sync.state.profile.progress).length)return;const p={...structuredClone(guestStore.activeProfile()),id:cloud.getSession().user.id};if(await updateProfile(p)){render();toast('Your guest progress is now saved to your account.');}}
 function openAccount(mode='signin'){
  const modal=$('#modal');if(modal.open)modal.close();modal.className='auth-dialog';
- const auth=cloud.getSession();
- if(!cloud.isConfigured){
-  modal.innerHTML=`<button class="modal-close" data-close aria-label="Close accounts">${icon('close')}</button><span class="eyebrow">YOUR PROGRESS, WHEREVER YOU ARE</span><h2 id="modal-title">One account. Your own journey.</h2><p>Email/password accounts will keep each learner’s progress separate and let you continue on another device.</p><div class="auth-note">Cloud accounts are waiting for the app owner to connect the backend. You can try the full learning flow with a guest profile today.</div><button class="button primary full-width" id="continue-guest">Continue as a guest ${icon('arrow')}</button>`;
+ const pv=profileStore.view();
+ if(!pv.cloud.configured){
+  modal.innerHTML=renderCloudAccountModal({configured:false});
   modal.showModal();$('[data-close]',modal).onclick=()=>modal.close();$('#continue-guest').onclick=()=>modal.close();return;
  }
- if((mode==='new-password'||mode==='recovery')&&!auth){toast('Sign in to change your password.');mode='signin';}
- if(auth&&mode!=='new-password'&&mode!=='recovery'){
-  modal.innerHTML=`<button class="modal-close" data-close aria-label="Close account">${icon('close')}</button><span class="eyebrow">YOUR OWN STUDY SPACE</span><h2 id="modal-title">${esc(profile().name)}</h2><p>${esc(auth.user.email)}</p><div class="auth-note">${sync.state.error?esc(sync.state.error):'Your completed lessons and reviews are saved to this account. Sign in with the same email on another device to continue.'}</div><button class="button secondary full-width" id="refresh-cloud">Refresh from cloud</button><button class="button secondary full-width" id="cloud-export">Export progress backup</button><button class="button secondary full-width" id="change-password">${icon('lock')} Change password</button><button class="button primary full-width" id="signout">Sign out on this device</button><p id="auth-error" class="auth-error" role="alert"></p>`;
-  modal.showModal();$('[data-close]',modal).onclick=()=>modal.close();$('#cloud-export').onclick=exportProgress;$('#change-password').onclick=()=>openAccount('new-password');$('#refresh-cloud').onclick=async()=>{if(!leaveSession())return;modal.close();await reloadCloud();};
-  $('#signout').onclick=async()=>{if(!leaveSession())return;if(sync.state.pending){$('#auth-error').textContent='Sync or export your pending progress before signing out.';return;}$('#signout').disabled=true;try{const cleanup=PUSH_PUBLIC_KEY?await reviewNotifications.cleanupForSignOut():{ok:true};await cloud.signOut();sync.reset(null);resetAllSessions();modal.close();render();toast('Signed out. Your cloud progress is safe.'+(cleanup.ok?'':' '+cleanup.message));}catch(error){$('#auth-error').textContent=error.message;$('#signout').disabled=false;}};return;
+ if((mode==='new-password'||mode==='recovery')&&!pv.cloud.signedIn){toast('Sign in to change your password.');mode='signin';}
+ if(pv.cloud.signedIn&&mode!=='new-password'&&mode!=='recovery'){
+  modal.innerHTML=renderCloudAccountModal({mode,configured:true,signedIn:true,profileName:pv.profile.name,email:pv.cloud.email||'',error:pv.cloud.error||''});
+  modal.showModal();$('[data-close]',modal).onclick=()=>modal.close();$('#cloud-export').onclick=exportProgress;$('#change-password').onclick=()=>openAccount('new-password');$('#refresh-cloud').onclick=async()=>{if(!shell.leaveSession())return;modal.close();await confirmAndReloadCloud();};
+  $('#signout').onclick=async()=>{if(!shell.leaveSession())return;$('#signout').disabled=true;const out=await profileStore.signOut();if(!out.ok){$('#auth-error').textContent=out.notice||out.error||'Sign-out failed.';$('#signout').disabled=false;return;}modal.close();};return;
  }
  // 'new-password' = signed-in change (current password required, no email). 'recovery' = arriving from a
  // Supabase recovery link (no current password known). 'reset' sends a reset email; its UI is hidden while
  // the project has no SMTP, but the code path is kept.
  const signup=mode==='signup',reset=mode==='reset',recovery=mode==='recovery',change=mode==='new-password'||recovery;
- modal.innerHTML=`<button class="modal-close" data-close aria-label="Close sign in">${icon('close')}</button><span class="eyebrow">A LITTLE GROWTH, EVERYWHERE</span><h2 id="modal-title">${recovery?'Set a new password':change?'Change your password':reset?'Reset your password':signup?'Start your own journey':'Welcome back.'}</h2><p>${recovery?`Choose a new password of at least ${MIN_PASSWORD_LENGTH} characters for ${esc(auth?.user.email||'your account')}.`:change?`Enter your current password, then choose a new one of at least ${MIN_PASSWORD_LENGTH} characters for ${esc(auth?.user.email||'your account')}.`:reset?'We’ll send a password reset link to your email.':'Keep your lessons and reviews in sync on every device.'}</p><form class="auth-form" id="auth-form">${change?'':`<label class="field-label" for="auth-email">Email address</label><input id="auth-email" type="email" autocomplete="email" required placeholder="you@example.com">`}${change&&!recovery?`<label class="field-label" for="auth-current-password">Current password</label><input id="auth-current-password" type="password" autocomplete="current-password" required placeholder="Your current password">`:''}${reset?'':`<label class="field-label" for="auth-password">${change?'New password':'Password'}</label><input id="auth-password" type="password" autocomplete="${signup||change?'new-password':'current-password'}" ${signup||change?'minlength="8"':''} required placeholder="${signup||change?'At least 8 characters':'Your password'}">${change?`<label class="field-label" for="auth-password-confirm">Confirm new password</label><input id="auth-password-confirm" type="password" autocomplete="new-password" minlength="${MIN_PASSWORD_LENGTH}" required placeholder="Type it again">`:''}`}<p id="auth-error" class="auth-error" role="alert"></p><button class="button primary full-width" id="auth-submit">${change?'Save new password':reset?'Send reset link':signup?'Create account':'Sign in'} ${icon('arrow')}</button></form><div class="auth-links">${change?'':`<button class="text-button" id="toggle-auth">${signup||reset?'Back to sign in':'Create an account'}</button>`}</div>${!change&&!signup&&!reset?'<p class="small-note forgot-note">Forgot your password? Ask the family admin to reset it.</p>':''}`;
+ modal.innerHTML=renderCloudAccountModal({mode,configured:true,signedIn:pv.cloud.signedIn,email:pv.cloud.email||'',minPasswordLength:MIN_PASSWORD_LENGTH});
  modal.showModal();$('[data-close]',modal).onclick=()=>modal.close();$('#toggle-auth')?.addEventListener('click',()=>openAccount(signup||reset?'signin':'signup'));$('#reset-auth')?.addEventListener('click',()=>openAccount('reset'));
  $('#auth-form').onsubmit=async e=>{
-  e.preventDefault();if(!leaveSession())return;const submit=$('#auth-submit');submit.disabled=true;$('#auth-error').textContent='';
-  try{
-   const email=$('#auth-email')?.value.trim(),password=$('#auth-password')?.value,redirect=location.origin+location.pathname;
-   if(reset){await cloud.requestPasswordReset(email,redirect);$('#auth-error').textContent='If this account exists, a reset link will be sent. Check your inbox and spam folder.';submit.disabled=false;return;}
-   if(change){
-    const current=$('#auth-current-password')?.value,confirmation=$('#auth-password-confirm')?.value;
-    const invalid=recovery?validateNewPassword(password,confirmation):validatePasswordChange(current,password,confirmation);
-    if(invalid){$('#auth-error').textContent=invalid;submit.disabled=false;return;}
-    try{if(recovery)await cloud.updatePassword(password);else await cloud.changePassword(current,password);}
-    catch(error){
-     if(error.code==='CURRENT_PASSWORD_INVALID'){$('#auth-error').textContent='Current password is incorrect.';submit.disabled=false;$('#auth-current-password').value='';$('#auth-current-password').focus();return;}
-     if(error.code!=='AUTH_REQUIRED')throw error;
-     if(sync.state.profile){sync.state.error='Your session has expired. Please sign in again.';sync.state.errorCode='AUTH_REQUIRED';}
-     render();toast('Your session has expired. Sign in again, then change your password.');openAccount('signin');
-     if(!cloud.getSession())$('#auth-error').textContent='Your session has expired. Sign in again to change your password.';
-     return;
-    }
-    modal.close();toast('Your password has been updated.');return;
+  e.preventDefault();if(!shell.leaveSession())return;const submit=$('#auth-submit');submit.disabled=true;$('#auth-error').textContent='';
+  const email=$('#auth-email')?.value.trim(),password=$('#auth-password')?.value;
+  if(reset){
+   const out=await profileStore.requestPasswordReset(email);
+   $('#auth-error').textContent=out.notice||out.error||'';submit.disabled=false;return;
+  }
+  if(change){
+   const current=$('#auth-current-password')?.value,confirmation=$('#auth-password-confirm')?.value;
+   const out=await profileStore.setPassword({password,confirmation,...(recovery?{}:{currentPassword:current})});
+   if(!out.ok){
+    if(out.invalidField==='current'){$('#auth-error').textContent=out.error||'Current password is incorrect.';submit.disabled=false;$('#auth-current-password').value='';$('#auth-current-password').focus();return;}
+    if(out.authRequired){render();toast('Your session has expired. Sign in again, then change your password.');openAccount('signin');if(!profileStore.view().cloud.signedIn)$('#auth-error').textContent='Your session has expired. Sign in again to change your password.';return;}
+    $('#auth-error').textContent=out.error||out.notice||'Could not update password.';submit.disabled=false;if(out.code!=='INVALID_PASSWORD')toast(out.error||out.notice);return;
    }
-   if(signup){const result=await cloud.signUp(email,password,redirect);if(result.requiresEmailConfirmation){$('#auth-error').textContent='Check your email for a confirmation link, then return to sign in. If email delivery is not configured, ask the app owner to create your family account.';$('#auth-password').value='';submit.disabled=false;return;}}
-   else await cloud.signIn(email,password);
-   resetAllSessions();modal.close();await connectCloud();if(!sync.state.error)toast('You’re signed in. Your progress is connected.');
-  }catch(error){$('#auth-error').textContent=error.message;submit.disabled=false;if(change)toast(error.message);}
+   modal.close();toast(out.notice||'Your password has been updated.');return;
+  }
+  if(signup){
+   const out=await profileStore.signUp(email,password);
+   if(!out.ok){$('#auth-error').textContent=out.error||out.notice||'Could not create account.';submit.disabled=false;return;}
+   if(out.requiresEmailConfirmation){$('#auth-error').textContent=out.notice;$('#auth-password').value='';submit.disabled=false;return;}
+   modal.close();return;
+  }
+  const out=await profileStore.signIn(email,password);
+  if(!out.ok){$('#auth-error').textContent=out.error||out.notice||'Sign-in failed.';submit.disabled=false;return;}
+  modal.close();
  };
 }
 async function loadImages(paths){
  await Promise.all(paths.map(async path=>{try{const r=await fetch(path);const svg=r.ok?sanitizeSvg(await r.text()):null;images.set(path,svg?svgDataUrl(svg):null);}catch{images.set(path,null);}}));
 }
 $('#modal').addEventListener('click',e=>{if(e.target===$('#modal')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();}});
-window.addEventListener('storage',async e=>{
- if(e.key===AUTH_STORAGE_KEY){const userId=cloud.getSession()?.user.id;if(userId!==sync.state.profile?.id){resetAllSessions();sync.reset(userId||null);$('#modal').close();if(userId)await connectCloud();else render();}}
- if(e.key===GUEST_STORAGE_KEY && !cloud.getSession()){guestStore.reload();resetAllSessions();$('#modal').close();render();toast('Latest guest progress loaded from another tab.');}
-});
-window.addEventListener('focus',()=>{if(ready&&cloud.getSession()&&!activeStudyView()&&!activeContextView()&&!busy&&!sync.state.error)connectCloud();});
-window.addEventListener('beforeunload',e=>{const sv=activeStudyView();const cv=activeContextView();if((sv&&sv.phase!=='done')||(cv&&cv.phase!=='done')){e.preventDefault();e.returnValue='';}});
 window.addEventListener('keydown',e=>{
  if(e.defaultPrevented||e.isComposing)return;
  const tag = e.target?.tagName?.toLowerCase();
@@ -1053,19 +636,19 @@ window.addEventListener('keydown',e=>{
   if (studySession.toggleInfo().ok) render();
  }
 });
-setInterval(()=>{if(ready && !activeStudyView() && !activeContextView() && view==='dashboard'&&!$('#modal').open)render();},60000);
+setInterval(()=>{if(ready && !activeStudyView() && !activeContextView() && shell.state().view==='dashboard'&&!$('#modal').open)render();},60000);
 try {
+ installQuizViewport();
+ shell.install();
  curriculum=await loadCurriculum();
  items=curriculum.items;itemsById=new Map(items.map(i=>[i.id,i]));
  await loadImages(curriculum.imagePaths);
- guestStore.load();
+ const startPromise = profileStore.start();
  ready=true;
  // Restore the view from #library/#guide/#settings. Supabase auth fragments are left for initializeFromUrl().
- const startView=viewFromHash(location.hash);if(startView)view=startView;
- historyCall('replaceState',{view},startView||!location.hash?urlForView(view):location.href);
+ shell.init();
  render();
- if(cloud.isConfigured){
-  try{const incoming=await cloud.initializeFromUrl();if(cloud.getSession())await connectCloud();if(incoming?.recovery)openAccount('recovery');}
-  catch(error){sync.state.error=error.message;sync.state.errorCode=error.code;render();toast(error.message);}
- }
+ const startOutcome = await startPromise;
+ if(!startOutcome.ok){if(startOutcome.notice)toast(startOutcome.notice);}
+ else if(startOutcome.recovery){openAccount('recovery');}
 } catch(error) {$('#app').innerHTML=`<div class="loading"><span class="brand-mark">木</span><h1>Let’s get your study space ready.</h1><p>${esc(error.message)}</p><p>Run this app through its local server or a web host, then reload.</p><button class="button primary" id="reload">Try again</button></div>`;$('#reload').onclick=()=>location.reload();}

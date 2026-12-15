@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {checkAnswer,subjectKindLabel,meaningPrompt,meaningSubtext,answerInputLabel,readingPrompt,readingSubtext,readingTypeLabel,readingsOf,classifyKanjiReadings,subjectInfo,newProfile} from '../engine.mjs';
 import {KANJI_READINGS} from '../kanji-readings.mjs';
 import {createStudySession} from '../study-session.mjs';
-import {renderStudySessionMarkup} from './render-study-session-helper.mjs';
+import {renderStudySession} from '../app-view.mjs';
 const subjects=Array.from({length:60},(_,n)=>JSON.parse(fs.readFileSync(new URL(`../data/level-${n+1}.json`,import.meta.url)))).flat();
 const kanji=c=>subjects.find(i=>i.type==='kanji'&&i.character===c);
 const radical=id=>subjects.find(i=>i.id===id);
@@ -56,7 +56,7 @@ test('Meaning prompts, visible labels, and accessible input labels distinguish r
    feedback:null,infoOpen:false,canShowInfo:false,hints:[],
    revealable:{meaning:false,reading:false},wrapUp:{available:false,active:false},milestone:null,
   };
-  const html=renderStudySessionMarkup(studyView);
+  const html=renderStudySession(studyView);
   assert.match(html, new RegExp(`<span class="subject-kind">${expectedKind}</span>`));
   assert.match(html, new RegExp(`<h1>${expectedPrompt.replace('?','\\?')}</h1>`));
   const textOnly = html.replace(/<[^>]+>/g, ' ');
@@ -274,7 +274,7 @@ test('subjectInfo gates meaning/reading/sentences, handles unmapped kanji, non-k
  const meaningOnly = subjectInfo(vocabSubject, { revealMeaning: true, revealReading: false });
  assert.deepEqual(meaningOnly.meaningSection, { meanings: ['Mountain'], mnemonic: 'It is a mountain.' });
  assert.equal(meaningOnly.readingSection, null);
- assert.deepEqual(meaningOnly.sentences, []);
+ assert.deepEqual(meaningOnly.sentences, [{ japanese: '山に登る。', english: 'Climb a mountain.' }]);
  assert.equal(meaningOnly.sourceUrl, null);
  assert.deepEqual(meaningOnly.components, [
   { id: 'kanji:山', name: 'Mountain', character: '山', fallbackType: 'kanji' },
@@ -306,4 +306,68 @@ test('subjectInfo gates meaning/reading/sentences, handles unmapped kanji, non-k
  const radicalInfo = subjectInfo(radical('radical:cross'));
  assert.equal(radicalInfo.readingSection, null);
  assert.ok(radicalInfo.meaningSection);
+});
+
+test('checkAnswer returns nearMiss in original display casing for 1-2 edit misses on 3+ char inputs', () => {
+ const threeCharSubject = { id: 'kanji:犬', type: 'kanji', meaning: 'Dog', meanings: ['Dog', 'Hound'] };
+ const dogMiss = checkAnswer(threeCharSubject, 'meaning', 'dug');
+ assert.equal(dogMiss.correct, false);
+ assert.equal(dogMiss.nearMiss, 'Dog');
+
+ const dogTransp = checkAnswer(threeCharSubject, 'meaning', 'dgo');
+ assert.equal(dogTransp.correct, false);
+ assert.equal(dogTransp.nearMiss, 'Dog');
+
+ const transpositionSubject = { id: 'kanji:山', type: 'kanji', meaning: 'Mountain', meanings: ['Mountain', 'Peak'] };
+ const transpAccepted = checkAnswer(transpositionSubject, 'meaning', 'Mountian');
+ assert.equal(transpAccepted.correct, true);
+ assert.equal('nearMiss' in transpAccepted, false);
+
+ const twoEditTransp = checkAnswer(transpositionSubject, 'meaning', 'Pake');
+ assert.equal(twoEditTransp.correct, false);
+ assert.equal(twoEditTransp.nearMiss, 'Peak');
+
+ const multiMeaning = { id: 'kanji:大', type: 'kanji', meaning: 'Large', meanings: ['Large', 'Big', 'Great'] };
+ const greatMiss = checkAnswer(multiMeaning, 'meaning', 'grate');
+ assert.equal(greatMiss.correct, false);
+ assert.equal(greatMiss.nearMiss, 'Great');
+});
+
+test('checkAnswer omits nearMiss on short inputs, distant misses, accepted answers, and retries', () => {
+ const subject = { id: 'kanji:犬', type: 'kanji', meaning: 'Dog', meanings: ['Dog', 'Canine'] };
+
+ // Short normalized input (< 3 chars), even within distance 1 of 'Dog'
+ const shortMiss = checkAnswer(subject, 'meaning', 'do');
+ assert.equal(shortMiss.correct, false);
+ assert.equal('nearMiss' in shortMiss, false);
+
+ // Punctuation-padded short normalized input (' d o ' -> 'do', 2 chars? No, 'd o' is 3; use 'd!' -> 'd', or 'do!' -> 'do')
+ const punctuatedShort = checkAnswer(subject, 'meaning', 'do!');
+ assert.equal(punctuatedShort.correct, false);
+ assert.equal('nearMiss' in punctuatedShort, false);
+
+ // Distant input (> 2 edits from all accepted meanings)
+ const distantMiss = checkAnswer(subject, 'meaning', 'elephant');
+ assert.equal(distantMiss.correct, false);
+ assert.equal('nearMiss' in distantMiss, false);
+
+ // Exact accepted match
+ const exactMatch = checkAnswer(subject, 'meaning', 'dog');
+ assert.equal(exactMatch.correct, true);
+ assert.equal('nearMiss' in exactMatch, false);
+
+ // Allowed typo match
+ const typoMatch = checkAnswer(subject, 'meaning', 'canin');
+ assert.equal(typoMatch.correct, true);
+ assert.equal(typoMatch.typo, true);
+ assert.equal('nearMiss' in typoMatch, false);
+
+ // Retry results (empty and non-English script)
+ const emptyRetry = checkAnswer(subject, 'meaning', '   ');
+ assert.equal(emptyRetry.retry, true);
+ assert.equal('nearMiss' in emptyRetry, false);
+
+ const scriptRetry = checkAnswer(subject, 'meaning', 'いぬ');
+ assert.equal(scriptRetry.retry, true);
+ assert.equal('nearMiss' in scriptRetry, false);
 });

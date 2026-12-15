@@ -9,10 +9,12 @@ import {
   answerInputLabel,
   availableLessons,
   checkAnswer,
+  classifyKanjiReadings,
   completeReview,
   dueReviews,
   graduateLevelCandidates,
   hasPassed,
+  intervalFor,
   learnerLevel,
   markAsGuru,
   markAsGuruMany,
@@ -22,6 +24,7 @@ import {
   practicePool,
   readingPrompt,
   readingSubtext,
+  readingsOf,
   recordLevelUnlock,
   scorePlacement,
   selectPlacementSample,
@@ -29,17 +32,107 @@ import {
   subjectInfo,
   subjectKindLabel,
   toHiragana,
-} from './engine.mjs?v=20261205-subject-view';
-import { batchSizeOf, reviewBatchSizeOf } from './profile.mjs?v=20261205-profile-store';
-import {
-  ACTIVE_REVIEW_POOL_SIZE,
-  feedbackSummary,
-  hintBanners,
-  questionsForItem,
-  revealableParts,
-} from './quiz.mjs?v=20261205-subject-view';
+} from './engine.mjs';
+import { batchSizeOf, reviewBatchSizeOf } from './profile.mjs';
+
+const ACTIVE_REVIEW_POOL_SIZE = 10;
+const READING_CATEGORY_NAMES = {
+  onyomi: 'on’yomi',
+  kunyomi: 'kun’yomi',
+  nanori: 'nanori',
+};
+
+const hasReadingQuestion = (subject) => subject.type !== 'radical' && readingsOf(subject).length > 0;
+
+function questionsForSubject(subject) {
+  return [
+    { id: subject.id, kind: 'meaning' },
+    ...(hasReadingQuestion(subject) ? [{ id: subject.id, kind: 'reading' }] : []),
+  ];
+}
+
+/** queue[0] is the question being answered. Returns which parts may be shown now. */
+function revealableParts(subject, kind, queue) {
+  const waiting = (other) => queue.slice(1).some((q) => q.id === subject.id && q.kind === other);
+  return {
+    meaning: kind === 'meaning' || !waiting('meaning'),
+    reading: hasReadingQuestion(subject) && (kind === 'reading' || !waiting('reading')),
+  };
+}
+
+/** Text for the feedback line. feedback: { correct, retry, message }. */
+function feedbackSummary(subject, kind, feedback, queue) {
+  if (feedback.retry) return feedback.message || 'Use the reading taught in the lesson.';
+  if (!feedback.correct) {
+    return `Answer: ${kind === 'meaning' ? (subject.meanings || [subject.meaning]).join(' / ') : readingsOf(subject).join(' / ')}`;
+  }
+  const show = revealableParts(subject, kind, queue);
+  const parts = [show.meaning ? subject.meaning : '', show.reading ? readingsOf(subject).join(' / ') : '']
+    .filter(Boolean)
+    .join(' · ');
+  if (feedback.typo && feedback.matchedMeaning) {
+    return `Accepted as “${feedback.matchedMeaning}” · ${parts}`;
+  }
+  return parts;
+}
+
+/** Generate smart hint banners for post-answer feedback. */
+function hintBanners(subject, kind, feedback) {
+  if (!feedback || feedback.retry) return [];
+  const banners = [];
+  const meaningsCount = [...new Set([...(subject.meanings || []), subject.meaning].filter(Boolean))].length;
+
+  if (feedback.correct) {
+    if (feedback.typo && feedback.matchedMeaning) {
+      banners.push(`Check your spelling: Correct spelling is “${feedback.matchedMeaning}”.`);
+    } else if (kind === 'meaning' && meaningsCount > 1) {
+      banners.push('Did you know this item has multiple possible meanings?');
+    }
+    if (kind === 'reading') {
+      if (subject.type === 'kanji') {
+        const classification = classifyKanjiReadings(subject);
+        const categoryName = READING_CATEGORY_NAMES[classification?.taughtCategory];
+        if (classification?.hasOtherInTaughtCategory && categoryName) {
+          banners.push(`This kanji has other ${categoryName} readings you may encounter.`);
+        }
+      } else if (subject.type === 'vocabulary' && readingsOf(subject).length > 1) {
+        banners.push('This vocabulary has other readings you may encounter.');
+      }
+    }
+  } else {
+    if (kind === 'meaning' && feedback.nearMiss) {
+      banners.push(`Almost! Did you mean “${feedback.nearMiss}”?`);
+    }
+    banners.push(kind === 'meaning' ? 'Need help? View the correct meaning and mnemonic.' : 'Need help? View the correct reading and mnemonic.');
+  }
+
+  return banners;
+}
 
 const REVIEW_SESSION_KEY = (profileId) => `komorebi.review-session.${profileId}`;
+const BLOCKED_SAVE_NOTICE = 'Resolve the cloud connection before making more changes.';
+
+function normalizeSaveResult(result, failNotice) {
+  if (result === true) {
+    return { ok: true, blocked: false, notice: null };
+  }
+  if (result === 'blocked') {
+    return { ok: false, blocked: true, notice: BLOCKED_SAVE_NOTICE };
+  }
+  if (result && typeof result === 'object') {
+    const ok = Boolean(result.ok);
+    const blocked = !ok && Boolean(result.blocked);
+    const rawNotice = typeof result.notice === 'string' && result.notice.trim()
+      ? result.notice
+      : null;
+    return {
+      ok,
+      blocked,
+      notice: rawNotice || (ok ? null : (blocked ? BLOCKED_SAVE_NOTICE : failNotice)),
+    };
+  }
+  return { ok: false, blocked: false, notice: failNotice };
+}
 
 const defaultReviewStore = () => {
   try {
@@ -224,6 +317,13 @@ export function createStudySession(adapters = {}) {
 
     if (feedback && item) {
       feedback.summary = feedbackSummary(item, kind, feedback, session.queue);
+      const partRevealable =
+        (kind === 'meaning' && revealable.meaning) ||
+        (kind === 'reading' && revealable.reading);
+      feedback.explanationMnemonic =
+        canShowInfo && !feedback.correct && !feedback.retry && partRevealable
+          ? (kind === 'meaning' ? item.meaningMnemonic : item.readingMnemonic) || null
+          : null;
     }
 
     const selectedCount = session.selected.length;
@@ -294,6 +394,10 @@ export function createStudySession(adapters = {}) {
             answers: session.answers,
             correct: session.correct,
             accuracy,
+            firstReviewIntervalMs:
+              session.mode === 'lesson' && session.selected.length
+                ? Math.min(...session.selected.map((s) => intervalFor(1, s.level)))
+                : null,
             placementScore: session.placementScore || null,
             placementGranted: session.placementGranted ? [...session.placementGranted] : null,
             extraGraduated: session.extraGraduated || 0,
@@ -383,24 +487,26 @@ export function createStudySession(adapters = {}) {
       busy = false;
     }
 
-    if (result !== true) {
+    const normalized = normalizeSaveResult(result, failNotice);
+    if (!normalized.ok) {
       session = snapshot;
       onChange?.(view());
       return makeOutcome({
         ok: false,
+        blocked: normalized.blocked,
         saveFailed: true,
-        notice: result === 'blocked'
-          ? 'Resolve the cloud connection before making more changes.'
-          : failNotice,
+        notice: normalized.notice,
       });
     }
 
     const successMeta = onSuccess ? onSuccess(nextProfile) : null;
+    const outcomeNotice = successMeta?.notice || normalized.notice || null;
     onChange?.(view());
     return makeOutcome({
       ok: true,
       levelUnlocked: unlocked,
       ...(successMeta || {}),
+      notice: outcomeNotice,
     });
   }
 
@@ -525,7 +631,7 @@ export function createStudySession(adapters = {}) {
         unstarted = selected.slice(ACTIVE_REVIEW_POOL_SIZE);
         activeIds = queueSubjects.map((subject) => subject.id);
       }
-      queue = shuffleWithRandom(queueSubjects.flatMap((subject) => questionsForItem(subject)), random);
+      queue = shuffleWithRandom(queueSubjects.flatMap((subject) => questionsForSubject(subject)), random);
     }
     session = createSessionState({ mode, phase, selected, unstarted, activeIds, queue });
     if (mode === 'placement') {
@@ -552,7 +658,7 @@ export function createStudySession(adapters = {}) {
         return makeOutcome({ ok: true });
       }
       const queue = shuffleWithRandom(
-        session.selected.flatMap((item) => questionsForItem(item)),
+        session.selected.flatMap((subject) => questionsForSubject(subject)),
         random,
       );
       session.phase = 'quiz';
@@ -690,7 +796,7 @@ export function createStudySession(adapters = {}) {
       if (!session.wrappingUp && session.unstarted?.length) {
         const nextSubject = session.unstarted.shift();
         session.activeIds.push(nextSubject.id);
-        const newQuestions = shuffleWithRandom(questionsForItem(nextSubject), random);
+        const newQuestions = shuffleWithRandom(questionsForSubject(nextSubject), random);
         for (const nq of newQuestions) {
           const insertIdx = session.queue.length > 1 ? 1 + Math.floor(random() * session.queue.length) : session.queue.length;
           session.queue.splice(insertIdx, 0, nq);

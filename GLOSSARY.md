@@ -76,6 +76,14 @@ _Avoid_: User data, save slot
 A **Learner Profile** stored locally on one browser so multiple learners can study on the same device without signing in.
 _Avoid_: Local account, browser user
 
+**Cloud Account**:
+An authenticated remote account that syncs one **Learner Profile** across devices, distinct from a browser-local **Guest Profile**.
+_Avoid_: Cloud profile, remote user, sync account
+
+**Review Reminder**:
+An opt-in device push alert notifying a signed-in **Cloud Account** when due **Reviews** are waiting.
+_Avoid_: Push notification, alert subscription
+
 **Progress Backup**:
 A portable snapshot of a **Learner Profile** exported by the learner for safekeeping or import into another browser or empty account.
 _Avoid_: Save file, JSON dump
