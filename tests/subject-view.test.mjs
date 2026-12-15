@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  esc,
+  safeHref,
+  charLenClass,
   renderKanjiReadings,
   renderBuildingBlocks,
   renderSubjectSections,
@@ -8,6 +11,24 @@ import {
   renderSubjectInfoDrawer,
 } from '../subject-view.mjs';
 import { subjectInfo } from '../engine.mjs';
+
+test('esc escapes HTML special characters and coerces nullish values safely', () => {
+  assert.equal(esc('<script>"a" & \'b\'</script>'), '&lt;script&gt;&quot;a&quot; &amp; &#39;b&#39;&lt;/script&gt;');
+  assert.equal(esc(null), '');
+  assert.equal(esc(undefined), '');
+  assert.equal(esc(42), '42');
+});
+
+test('charLenClass computes clamped 1..4 character length class for Subjects', () => {
+  assert.equal(charLenClass({ character: '山' }), 'char-len-1');
+  assert.equal(charLenClass({ character: '大人' }), 'char-len-2');
+  assert.equal(charLenClass({ character: '大丈夫' }), 'char-len-3');
+  assert.equal(charLenClass({ character: '一日中だ' }), 'char-len-4');
+  assert.equal(charLenClass({ character: 'あいうえお' }), 'char-len-4');
+  assert.equal(charLenClass({ character: '𠀋' }), 'char-len-1');
+  assert.equal(charLenClass({ character: '' }), 'char-len-1');
+  assert.equal(charLenClass(null), 'char-len-1');
+});
 
 test('renderKanjiReadings renders 3-column grid with primaryType highlight and None for empty columns', () => {
   const onHtml = renderKanjiReadings({
@@ -66,15 +87,18 @@ test('renderBuildingBlocks renders resolved and unresolved component chips', () 
   assert.equal(renderBuildingBlocks(null, { resolveSubject, glyph }), '');
 });
 
-const safeHref = (url) => {
-  if (!url || typeof url !== 'string') return '';
-  try {
-    const p = new URL(url, 'https://komorebi.example');
-    return (p.protocol === 'http:' || p.protocol === 'https:') ? p.href : '';
-  } catch {
-    return '';
-  }
-};
+test('safeHref validates http/https URLs without window and rejects unsafe or malformed URLs', () => {
+  assert.equal(safeHref('https://www.wanikani.com/kanji/%E5%8E%BB'), 'https://www.wanikani.com/kanji/%E5%8E%BB');
+  assert.equal(safeHref('http://example.com/test'), 'http://example.com/test');
+  assert.equal(safeHref('javascript:alert(document.cookie)'), '');
+  assert.equal(safeHref('data:text/html,<script>alert(1)</script>'), '');
+  assert.equal(safeHref('vbscript:msgbox(1)'), '');
+  assert.equal(safeHref('not a url'), '');
+  assert.equal(safeHref('/relative/path'), '');
+  assert.equal(safeHref(''), '');
+  assert.equal(safeHref(null), '');
+  assert.equal(safeHref(undefined), '');
+});
 
 test('renderSubjectSections supports detail and drawer modes, unmapped kanji fallback, non-kanji otherReadings, and safeHref filtering', () => {
   const unmappedKanji = {
@@ -139,6 +163,12 @@ test('renderSubjectSections supports detail and drawer modes, unmapped kanji fal
   const vocabDrawer = renderSubjectSections(vocabInfo, { mode: 'drawer', safeHref });
   assert.match(vocabDrawer, /<p class="info-small">Other readings: <span lang="ja">たいじん<\/span><\/p>/);
   assert.doesNotMatch(vocabDrawer, /source-link/);
+
+  // Default safeHref works without passing an explicit adapter, and explicit overrides are respected
+  const defaultSectionsHtml = renderSubjectSections(info, { mode: 'detail' });
+  assert.match(defaultSectionsHtml, /<a class="source-link" href="https:\/\/www\.wanikani\.com\/kanji\/%E9%BE%8D"/);
+  const overriddenSectionsHtml = renderSubjectSections(info, { mode: 'detail', safeHref: () => '' });
+  assert.doesNotMatch(overriddenSectionsHtml, /source-link/);
 });
 
 const MOUNTAIN_SUBJECT = {
@@ -225,8 +255,17 @@ test('renderSubjectInfoDrawer gates on canShowInfo, toggles infoOpen, respects p
   assert.match(partialOpenHtml, /<div class="collapsed-item-info">/);
   assert.match(partialOpenHtml, /MEANINGS/);
   assert.match(partialOpenHtml, /BUILDING BLOCKS/);
+  assert.match(partialOpenHtml, /CONTEXT/);
   assert.doesNotMatch(partialOpenHtml, /READINGS/);
-  assert.doesNotMatch(partialOpenHtml, /CONTEXT/);
+
+  const readingOnlyOpenHtml = renderSubjectInfoDrawer({
+    canShowInfo: true,
+    infoOpen: true,
+    subjectInfo: subjectInfo(MOUNTAIN_SUBJECT, { revealMeaning: false, revealReading: true }),
+  }, adapters);
+  assert.match(readingOnlyOpenHtml, /READINGS/);
+  assert.doesNotMatch(readingOnlyOpenHtml, /MEANINGS/);
+  assert.doesNotMatch(readingOnlyOpenHtml, /CONTEXT/);
 
   const fullOpenUnsafeHtml = renderSubjectInfoDrawer({
     canShowInfo: true,

@@ -163,11 +163,14 @@ test('createStudySession idle view, uniform outcomes, and Free Practice flow wit
   assert.equal(typoOut.retry, false);
   assert.equal(typoOut.view.feedback.correct, true);
   assert.equal(typoOut.view.feedback.typo, true);
+  assert.equal(typoOut.view.feedback.summary, 'Accepted as “Single” · One');
   assert.equal(typoOut.view.canShowInfo, true);
   // Reading is still waiting in queue, so reading must NOT be revealable yet
   assert.equal(typoOut.view.revealable.meaning, true);
   assert.equal(typoOut.view.revealable.reading, false);
-  assert.ok(typoOut.view.hints.length > 0);
+  assert.deepEqual(typoOut.view.hints, [
+    'Check your spelling: Correct spelling is “Single”.',
+  ]);
 
   // Toggle info open and closed
   const openInfo = controller.toggleInfo();
@@ -1738,10 +1741,14 @@ test('Study Session shows near-miss hint banner with original display casing and
     meanings: ['Sun'],
   };
 
+  const submitAnswer = async (answer) => {
+    const harness = makeHarness({ items: [sunRadical] });
+    harness.controller.start({ mode: 'practice', items: [sunRadical] });
+    return harness.controller.submitAnswer({ answer });
+  };
+
   // Adjacent transposition on a 3-char meaning ("Snu" -> "Sun") triggers nearMiss with original casing
-  const nearHarness = makeHarness({ items: [sunRadical] });
-  nearHarness.controller.start({ mode: 'practice', items: [sunRadical] });
-  const nearOut = await nearHarness.controller.submitAnswer({ answer: 'Snu' });
+  const nearOut = await submitAnswer('Snu');
   assert.equal(nearOut.view.feedback.correct, false);
   assert.equal(nearOut.view.feedback.nearMiss, 'Sun');
   assert.deepEqual(nearOut.view.hints, [
@@ -1750,31 +1757,17 @@ test('Study Session shows near-miss hint banner with original display casing and
   ]);
 
   // Short (< 3 char) or distant (> 2 edits) misses do not trigger near-miss hints
-  const shortHarness = makeHarness({ items: [sunRadical] });
-  shortHarness.controller.start({ mode: 'practice', items: [sunRadical] });
-  const shortOut = await shortHarness.controller.submitAnswer({ answer: 'Su' });
+  const shortOut = await submitAnswer('Su');
   assert.equal(shortOut.view.feedback.correct, false);
   assert.equal(shortOut.view.feedback.nearMiss, undefined);
   assert.deepEqual(shortOut.view.hints, [
     'Need help? View the correct meaning and mnemonic.',
   ]);
 
-  const distantHarness = makeHarness({ items: [sunRadical] });
-  distantHarness.controller.start({ mode: 'practice', items: [sunRadical] });
-  const distantOut = await distantHarness.controller.submitAnswer({ answer: 'Moonlight' });
+  const distantOut = await submitAnswer('Moonlight');
   assert.equal(distantOut.view.feedback.correct, false);
   assert.equal(distantOut.view.feedback.nearMiss, undefined);
   assert.deepEqual(distantOut.view.hints, [
     'Need help? View the correct meaning and mnemonic.',
   ]);
 });
-
-
-
-
-
-
-
-
-
-
