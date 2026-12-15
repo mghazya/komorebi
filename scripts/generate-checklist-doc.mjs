@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const CHECKLIST_JSON_PATH = path.resolve('data/context-coverage-checklist.json');
+const CHECKLIST_JSON_PATH = path.resolve('authoring/context-coverage-checklist.json');
 const CHECKLIST_MD_PATH = path.resolve('docs/CONTEXT_COVERAGE_CHECKLIST.md');
 
 const data = JSON.parse(fs.readFileSync(CHECKLIST_JSON_PATH, 'utf8'));

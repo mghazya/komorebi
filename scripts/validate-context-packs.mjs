@@ -34,7 +34,7 @@ const SKIP_REGEN_STATUSES = new Set(['validated', 'reviewed', 'live']);
 const SRS_PREFIX = /^(?:radical|kanji|vocabulary):/;
 
 export function runMechanicalChecks({ rootDir = ROOT } = {}) {
-  const checklistPath = path.join(rootDir, 'data', 'context-coverage-checklist.json');
+  const checklistPath = path.join(rootDir, 'authoring', 'context-coverage-checklist.json');
   const checklist = JSON.parse(fs.readFileSync(checklistPath, 'utf8'));
 
   // Load all known curriculum IDs across data/level-*.json
@@ -63,7 +63,7 @@ export function runMechanicalChecks({ rootDir = ROOT } = {}) {
   for (const meta of CONTEXT_PACKS) {
     const checklistPack = checklist.packs.find((p) => p.packId === meta.id);
     if (!checklistPack) {
-      throw new Error(`Pack ${meta.id} is missing from data/context-coverage-checklist.json`);
+      throw new Error(`Pack ${meta.id} is missing from authoring/context-coverage-checklist.json`);
     }
     if (!VALID_STATUSES.has(checklistPack.status)) {
       throw new Error(`Pack ${meta.id} has invalid checklist status: ${checklistPack.status}`);
