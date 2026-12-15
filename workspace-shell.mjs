@@ -1,0 +1,350 @@
+/**
+ * DOM-free Workspace Shell coordinator.
+ * Owns URL hash routing, workspace view/filter/pagination state,
+ * session mutual exclusion, unified leave-guard and beforeunload policy,
+ * mobile quiz viewport sizing, and selection-preserving redraws.
+ */
+
+export const VIEWS = Object.freeze(['dashboard', 'library', 'guide', 'settings']);
+
+export const LEAVE_MESSAGE = 'Leave this session? Completed review items are saved. An unfinished lesson batch or review item will need to be repeated.';
+export const REVIEW_LEAVE_CONFIRM = 'Leave this review session? Your progress is saved and you can resume anytime from the dashboard.';
+export const REVIEW_LEAVE_TOAST = 'Review session saved. Tap Resume on your dashboard whenever you’re ready.';
+
+export function viewFromHash(hash = '') {
+  const name = String(hash || '').replace(/^#\/?/, '');
+  return VIEWS.includes(name) ? name : null;
+}
+
+/**
+ * Keep the quiz inside the visible area when a phone keyboard opens.
+ * Clamps height to >= 160px and top offset to >= 0px.
+ */
+export function quizViewport(viewport, windowHeight) {
+  return {
+    height: Math.max(160, viewport?.height || windowHeight || 0),
+    top: Math.max(0, viewport?.offsetTop || 0),
+  };
+}
+
+export function installQuizViewport(win = globalThis.window, doc = globalThis.document) {
+  let frame;
+  const apply = () => {
+    const box = quizViewport(win?.visualViewport, win?.innerHeight);
+    const root = doc?.documentElement?.style;
+    root?.setProperty('--quiz-viewport-height', `${box.height}px`);
+    root?.setProperty('--quiz-viewport-top', `${box.top}px`);
+  };
+  const update = () => {
+    apply();
+    win?.cancelAnimationFrame?.(frame);
+    frame = win?.requestAnimationFrame?.(apply);
+  };
+  win?.visualViewport?.addEventListener?.('resize', update);
+  win?.visualViewport?.addEventListener?.('scroll', update);
+  win?.addEventListener?.('resize', update);
+  doc?.addEventListener?.('focusin', update);
+  doc?.addEventListener?.('focusout', update);
+  update();
+
+  const dispose = () => {
+    win?.cancelAnimationFrame?.(frame);
+    win?.visualViewport?.removeEventListener?.('resize', update);
+    win?.visualViewport?.removeEventListener?.('scroll', update);
+    win?.removeEventListener?.('resize', update);
+    doc?.removeEventListener?.('focusin', update);
+    doc?.removeEventListener?.('focusout', update);
+  };
+
+  return { update, dispose };
+}
+
+/**
+ * Redraws while preserving an active answer input's value, selection range, and focus.
+ */
+export function renderPreservingAnswer(getInput, render) {
+  const input = getInput?.();
+  const draft = input && !input.disabled
+    ? { value: input.value, start: input.selectionStart, end: input.selectionEnd }
+    : null;
+  render?.();
+  const next = getInput?.();
+  if (draft && next && !next.disabled) {
+    next.value = draft.value;
+    next.focus?.({ preventScroll: true });
+    try {
+      next.setSelectionRange?.(draft.start, draft.end);
+    } catch {}
+  }
+}
+
+export function createWorkspaceShell({
+  win = null,
+  history = win?.history || null,
+  location = win?.location || { pathname: '/', search: '', hash: '', href: '/' },
+  confirm = win?.confirm ? (msg) => win.confirm(msg) : () => true,
+  scrollTo = win?.scrollTo ? (x, y) => win.scrollTo(x, y) : () => {},
+  studySession = null,
+  contextPractice = null,
+  isBusy = () => false,
+  canStartSession = null,
+  isReady = () => true,
+  onRender = () => {},
+  onToast = () => {},
+  onCloseModal = () => {},
+  onTeardownStudy = () => {},
+  libraryPageSize = 48,
+} = {}) {
+  let view = 'dashboard';
+  let filter = 'radical';
+  let search = '';
+  let dashboardLevel = null;
+  let libraryLevel = null;
+  let libraryPage = 0;
+
+  const urlForView = (v) => `${location?.pathname || '/'}${location?.search || ''}${v === 'dashboard' ? '' : `#${v}`}`;
+
+  function historyCall(method, data, url) {
+    try {
+      history?.[method]?.(data, '', url);
+    } catch {}
+  }
+
+  function activeStudyView() {
+    const v = studySession?.view?.();
+    return v?.active ? v : null;
+  }
+
+  function activeContextView() {
+    const v = contextPractice?.view?.();
+    return v?.active ? v : null;
+  }
+
+  function teardownStudySession() {
+    onTeardownStudy?.();
+    studySession?.leave?.({ force: true });
+  }
+
+  function teardownAllSessions() {
+    teardownStudySession();
+    contextPractice?.leave?.({ force: true });
+  }
+
+  function resetAllSessions() {
+    teardownStudySession();
+    if (contextPractice?.reset) contextPractice.reset();
+    else contextPractice?.leave?.({ force: true });
+    dashboardLevel = null;
+  }
+
+  function hasUnfinishedSession() {
+    const sv = activeStudyView();
+    const cv = activeContextView();
+    return Boolean((sv && sv.phase !== 'done') || (cv && cv.phase !== 'done'));
+  }
+
+  function leaveSession() {
+    if (isBusy()) return false;
+    const sv = activeStudyView();
+    if (sv) {
+      if (sv.phase === 'done') return true;
+      if (sv.mode === 'review') {
+        studySession?.checkpoint?.();
+        const ok = Boolean(confirm(REVIEW_LEAVE_CONFIRM));
+        if (ok) onToast(REVIEW_LEAVE_TOAST);
+        return ok;
+      }
+      return Boolean(confirm(LEAVE_MESSAGE));
+    }
+    const cv = activeContextView();
+    if (!cv || cv.phase === 'done') return true;
+    return Boolean(confirm(LEAVE_MESSAGE));
+  }
+
+  function pushSessionHistory() {
+    if (history?.state?.session) historyCall('replaceState', { view, session: true }, urlForView(view));
+    else historyCall('pushState', { view, session: true }, urlForView(view));
+  }
+
+  function state() {
+    return { view, filter, search, dashboardLevel, libraryLevel, libraryPage };
+  }
+
+  function init() {
+    const startView = viewFromHash(location?.hash);
+    view = startView || 'dashboard';
+    const url = startView || !location?.hash ? urlForView(view) : (location?.href || urlForView(view));
+    historyCall('replaceState', { view }, url);
+    return state();
+  }
+
+  function setView(next) {
+    const target = VIEWS.includes(next) ? next : 'dashboard';
+    if (view === 'library' && target !== 'library') {
+      search = '';
+      libraryPage = 0;
+    }
+    view = target;
+    if (view === 'dashboard' && filter === 'all') {
+      filter = 'radical';
+    }
+    return state();
+  }
+
+  function setFilter(nextFilter) {
+    filter = nextFilter;
+    libraryPage = 0;
+    return state();
+  }
+
+  function setSearch(nextSearch) {
+    search = String(nextSearch ?? '');
+    libraryPage = 0;
+    return state();
+  }
+
+  function setDashboardLevel(level) {
+    dashboardLevel = level;
+    return state();
+  }
+
+  function setLibraryLevel(level) {
+    libraryLevel = level;
+    libraryPage = 0;
+    return state();
+  }
+
+  function clampLibraryPage(totalItems) {
+    const pages = Math.max(1, Math.ceil((Number(totalItems) || 0) / libraryPageSize));
+    if (libraryPage >= pages) libraryPage = pages - 1;
+    if (libraryPage < 0) libraryPage = 0;
+    return { page: libraryPage, pages };
+  }
+
+  function setLibraryPage(page, totalItems) {
+    libraryPage = Math.max(0, Number(page) || 0);
+    if (totalItems !== undefined) clampLibraryPage(totalItems);
+    return libraryPage;
+  }
+
+  function stepLibraryPage(delta, totalItems) {
+    return setLibraryPage(libraryPage + (Number(delta) || 0), totalItems);
+  }
+
+  function go(next) {
+    const target = VIEWS.includes(next) ? next : 'dashboard';
+    if (!leaveSession()) return false;
+    const fromSession = Boolean(history?.state?.session);
+    teardownAllSessions();
+    if (fromSession) historyCall('replaceState', { view: target }, urlForView(target));
+    else if (target !== view) historyCall('pushState', { view: target }, urlForView(target));
+    setView(target);
+    onRender();
+    scrollTo(0, 0);
+    return true;
+  }
+
+  function startStudySession(startOptions) {
+    if (isBusy()) return { ok: false, blocked: true };
+    if (canStartSession && !canStartSession()) return { ok: false, blocked: true };
+    if (startOptions?.mode === 'placement' && !leaveSession()) {
+      return { ok: false, cancelled: true };
+    }
+    onTeardownStudy?.();
+    contextPractice?.leave?.({ force: true });
+    const outcome = studySession?.start?.(startOptions);
+    if (outcome?.notice) onToast(outcome.notice);
+    if (!outcome?.ok) return outcome || { ok: false };
+    pushSessionHistory();
+    onRender();
+    scrollTo(0, 0);
+    return outcome;
+  }
+
+  async function startContextPractice(packId) {
+    if (isBusy()) return { ok: false, blocked: true };
+    if (canStartSession && !canStartSession()) return { ok: false, blocked: true };
+    if (hasUnfinishedSession() && !leaveSession()) {
+      return { ok: false, cancelled: true };
+    }
+    teardownStudySession();
+    const outcome = await contextPractice?.open?.(packId);
+    if (outcome?.stale) return outcome;
+    if (!outcome?.ok) {
+      if (outcome?.notice) onToast(outcome.notice);
+      return outcome || { ok: false };
+    }
+    pushSessionHistory();
+    onRender();
+    scrollTo(0, 0);
+    return outcome;
+  }
+
+  function handlePopState(event) {
+    if (!isReady()) return false;
+    const stateView = VIEWS.includes(event?.state?.view) ? event.state.view : null;
+    const target = stateView || viewFromHash(location?.hash) || 'dashboard';
+    const sv = activeStudyView();
+    const cv = activeContextView();
+    if (isBusy() || !leaveSession()) {
+      historyCall('pushState', (sv || cv) ? { view, session: true } : { view }, urlForView(view));
+      return false;
+    }
+    teardownAllSessions();
+    onCloseModal?.();
+    setView(target);
+    onRender();
+    scrollTo(0, 0);
+    return true;
+  }
+
+  function handleBeforeUnload(event) {
+    const sv = activeStudyView();
+    const cv = activeContextView();
+    if (sv?.mode === 'review' && sv.phase !== 'done') {
+      studySession?.checkpoint?.();
+    }
+    if ((sv && sv.phase !== 'done') || (cv && cv.phase !== 'done')) {
+      event?.preventDefault?.();
+      if (event && typeof event === 'object') event.returnValue = '';
+      return true;
+    }
+    return false;
+  }
+
+  function install() {
+    win?.addEventListener?.('popstate', handlePopState);
+    win?.addEventListener?.('beforeunload', handleBeforeUnload);
+    return function dispose() {
+      win?.removeEventListener?.('popstate', handlePopState);
+      win?.removeEventListener?.('beforeunload', handleBeforeUnload);
+    };
+  }
+
+  return {
+    state,
+    urlForView,
+    init,
+    setView,
+    setFilter,
+    setSearch,
+    setDashboardLevel,
+    setLibraryLevel,
+    clampLibraryPage,
+    setLibraryPage,
+    stepLibraryPage,
+    activeStudyView,
+    activeContextView,
+    hasUnfinishedSession,
+    teardownStudySession,
+    teardownAllSessions,
+    resetAllSessions,
+    leaveSession,
+    go,
+    startStudySession,
+    startContextPractice,
+    handlePopState,
+    handleBeforeUnload,
+    install,
+  };
+}
