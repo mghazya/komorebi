@@ -630,3 +630,76 @@ export function renderWorkspaceShell({
   <footer><span>木漏れ日 <span class="footer-dot">·</span> Sunlight through the leaves.</span><span>Inspired by WaniKani <span class="footer-dot">·</span> Made for a little daily growth</span></footer>
  </div>`;
 }
+
+/** Render the Guest Profile switcher modal dialog content. */
+export function renderGuestProfilesModal({ profiles = [], activeId = null } = {}) {
+  const profileButtons = profiles.map((p) => {
+    const initial = Array.from(String(p?.name || ''))[0]?.toUpperCase() || '';
+    const learnedCount = Object.keys(p?.progress || {}).length;
+    return `<button data-profile="${esc(p?.id)}"><span class="avatar">${esc(initial)}</span><span><strong>${esc(p?.name)}</strong><small>${learnedCount} subjects learned</small></span>${p?.id === activeId ? icon('check') : icon('chevron')}</button>`;
+  }).join('');
+  return `<button class="modal-close" data-close aria-label="Close profiles">${icon('close')}</button><span class="eyebrow">YOUR FAMILY’S STUDY SPACE</span><h2 id="modal-title">Who’s learning today?</h2><p>Separate progress for every learner on this browser.</p><div class="profile-list">${profileButtons}</div><form id="add-profile"><label class="field-label" for="new-name">Add a learner</label><div class="inline-form"><input id="new-name" placeholder="Your brother’s name" required maxlength="40"><button class="button primary">${icon('plus')} Add</button></div></form><p class="small-note">These are guest profiles on this browser. For accounts that sync across devices, sign in.</p><button class="button secondary full-width" id="guest-signin">Sign in to your account</button>`;
+}
+
+/** Render the Cloud Account modal dialog content across all account/auth modes. */
+export function renderCloudAccountModal({
+  mode = 'signin',
+  configured = true,
+  signedIn = false,
+  profileName = '',
+  email = '',
+  error = '',
+  minPasswordLength = 8,
+} = {}) {
+  if (!configured) {
+    return `<button class="modal-close" data-close aria-label="Close accounts">${icon('close')}</button><span class="eyebrow">YOUR PROGRESS, WHEREVER YOU ARE</span><h2 id="modal-title">One account. Your own journey.</h2><p>Email/password accounts will keep each learner’s progress separate and let you continue on another device.</p><div class="auth-note">Cloud accounts are waiting for the app owner to connect the backend. You can try the full learning flow with a guest profile today.</div><button class="button primary full-width" id="continue-guest">Continue as a guest ${icon('arrow')}</button>`;
+  }
+  if (signedIn && mode !== 'new-password' && mode !== 'recovery') {
+    return `<button class="modal-close" data-close aria-label="Close account">${icon('close')}</button><span class="eyebrow">YOUR OWN STUDY SPACE</span><h2 id="modal-title">${esc(profileName)}</h2><p>${esc(email || '')}</p><div class="auth-note">${error ? esc(error) : 'Your completed lessons and reviews are saved to this account. Sign in with the same email on another device to continue.'}</div><button class="button secondary full-width" id="refresh-cloud">Refresh from cloud</button><button class="button secondary full-width" id="cloud-export">Export progress backup</button><button class="button secondary full-width" id="change-password">${icon('lock')} Change password</button><button class="button primary full-width" id="signout">Sign out on this device</button><p id="auth-error" class="auth-error" role="alert"></p>`;
+  }
+  const signup = mode === 'signup';
+  const reset = mode === 'reset';
+  const recovery = mode === 'recovery';
+  const change = mode === 'new-password' || recovery;
+  const safeMinLen = esc(minPasswordLength);
+  const targetEmail = esc(email || 'your account');
+  const title = recovery
+    ? 'Set a new password'
+    : change
+      ? 'Change your password'
+      : reset
+        ? 'Reset your password'
+        : signup
+          ? 'Start your own journey'
+          : 'Welcome back.';
+  const intro = recovery
+    ? `Choose a new password of at least ${safeMinLen} characters for ${targetEmail}.`
+    : change
+      ? `Enter your current password, then choose a new one of at least ${safeMinLen} characters for ${targetEmail}.`
+      : reset
+        ? 'We’ll send a password reset link to your email.'
+        : 'Keep your lessons and reviews in sync on every device.';
+  const emailField = change
+    ? ''
+    : '<label class="field-label" for="auth-email">Email address</label><input id="auth-email" type="email" autocomplete="email" required placeholder="you@example.com">';
+  const currentPasswordField = change && !recovery
+    ? '<label class="field-label" for="auth-current-password">Current password</label><input id="auth-current-password" type="password" autocomplete="current-password" required placeholder="Your current password">'
+    : '';
+  const passwordField = reset
+    ? ''
+    : `<label class="field-label" for="auth-password">${change ? 'New password' : 'Password'}</label><input id="auth-password" type="password" autocomplete="${signup || change ? 'new-password' : 'current-password'}" ${signup || change ? `minlength="${safeMinLen}"` : ''} required placeholder="${signup || change ? `At least ${safeMinLen} characters` : 'Your password'}">${change ? `<label class="field-label" for="auth-password-confirm">Confirm new password</label><input id="auth-password-confirm" type="password" autocomplete="new-password" minlength="${safeMinLen}" required placeholder="Type it again">` : ''}`;
+  const submitLabel = change
+    ? 'Save new password'
+    : reset
+      ? 'Send reset link'
+      : signup
+        ? 'Create account'
+        : 'Sign in';
+  const authLinks = change
+    ? ''
+    : `<button class="text-button" id="toggle-auth">${signup || reset ? 'Back to sign in' : 'Create an account'}</button>`;
+  const forgotNote = !change && !signup && !reset
+    ? '<p class="small-note forgot-note">Forgot your password? Ask the family admin to reset it.</p>'
+    : '';
+  return `<button class="modal-close" data-close aria-label="Close sign in">${icon('close')}</button><span class="eyebrow">A LITTLE GROWTH, EVERYWHERE</span><h2 id="modal-title">${title}</h2><p>${intro}</p><form class="auth-form" id="auth-form">${emailField}${currentPasswordField}${passwordField}<p id="auth-error" class="auth-error" role="alert">${error ? esc(error) : ''}</p><button class="button primary full-width" id="auth-submit">${submitLabel} ${icon('arrow')}</button></form><div class="auth-links">${authLinks}</div>${forgotNote}`;
+}

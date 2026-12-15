@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { icon, glyph, renderContextSession, renderLevelUpTooltip, renderStudySession, renderDashboard, renderStudyLibrary, renderGuide, renderSettings, renderAccountBanner, renderDataBanner, renderWorkspaceShell } from '../app-view.mjs';
+import { icon, glyph, renderContextSession, renderLevelUpTooltip, renderStudySession, renderDashboard, renderStudyLibrary, renderGuide, renderSettings, renderAccountBanner, renderDataBanner, renderWorkspaceShell, renderGuestProfilesModal, renderCloudAccountModal } from '../app-view.mjs';
 
 test('icon renders known SVG icons with extra classes and falls back to leaf', () => {
   const checkHtml = icon('check', 'status-icon');
@@ -868,4 +868,122 @@ test('renderWorkspaceShell renders active navigation, Review badge, breadcrumb a
   assert.match(renderWorkspaceShell({ studyMode: 'placement' }), /<strong>Placement<\/strong>/);
   assert.match(renderWorkspaceShell({ studyMode: 'practice' }), /<strong>Practice<\/strong>/);
   assert.match(renderWorkspaceShell({ view: 'guide' }), /<strong>How it works<\/strong>/);
+});
+
+test('renderGuestProfilesModal lists profiles, marks active profile, renders add form, and escapes untrusted values', () => {
+  const html = renderGuestProfilesModal({
+    activeId: 'guest-1',
+    profiles: [
+      { id: 'guest-1', name: 'Aoi', progress: { 'radical:sun': {}, 'kanji:山': {} } },
+      { id: 'guest-"2"', name: '<Ken & Co>', progress: {} },
+    ],
+  });
+
+  assert.match(html, /aria-label="Close profiles"/);
+  assert.match(html, /<h2 id="modal-title">Who’s learning today\?<\/h2>/);
+  assert.match(html, /data-profile="guest-1"/);
+  assert.match(html, /<span class="avatar">A<\/span><span><strong>Aoi<\/strong><small>2 subjects learned<\/small><\/span>/);
+  assert.ok(html.includes(icon('check')), 'active profile should show check icon');
+  assert.match(html, /data-profile="guest-&quot;2&quot;"/);
+  assert.match(html, /<span class="avatar">&lt;<\/span><span><strong>&lt;Ken &amp; Co&gt;<\/strong><small>0 subjects learned<\/small><\/span>/);
+  assert.ok(html.includes(icon('chevron')), 'inactive profile should show chevron icon');
+  assert.doesNotMatch(html, /<Ken & Co>/);
+  assert.match(html, /<form id="add-profile">/);
+  assert.match(html, /<input id="new-name"[^>]*required maxlength="40">/);
+  assert.match(html, /<button class="button secondary full-width" id="guest-signin">Sign in to your account<\/button>/);
+});
+
+test('renderCloudAccountModal renders unconfigured and signed-in overview modes with escaped values', () => {
+  const unconfiguredHtml = renderCloudAccountModal({ configured: false });
+  assert.match(unconfiguredHtml, /aria-label="Close accounts"/);
+  assert.match(unconfiguredHtml, /One account\. Your own journey\./);
+  assert.match(unconfiguredHtml, /id="continue-guest"/);
+
+  const signedInHtml = renderCloudAccountModal({
+    configured: true,
+    signedIn: true,
+    mode: 'signin',
+    profileName: 'Yuki <admin>',
+    email: 'yuki+test@example.com',
+    error: 'Sync failed: <500> & retry',
+  });
+  assert.match(signedInHtml, /aria-label="Close account"/);
+  assert.match(signedInHtml, /<h2 id="modal-title">Yuki &lt;admin&gt;<\/h2>/);
+  assert.match(signedInHtml, /<p>yuki\+test@example\.com<\/p>/);
+  assert.match(signedInHtml, /<div class="auth-note">Sync failed: &lt;500&gt; &amp; retry<\/div>/);
+  assert.doesNotMatch(signedInHtml, /<admin>|<500>/);
+  assert.match(signedInHtml, /id="refresh-cloud"/);
+  assert.match(signedInHtml, /id="cloud-export"/);
+  assert.match(signedInHtml, /id="change-password"/);
+  assert.match(signedInHtml, /id="signout"/);
+
+  const signedInCleanHtml = renderCloudAccountModal({
+    configured: true,
+    signedIn: true,
+    profileName: 'Yuki',
+    email: 'yuki@example.com',
+  });
+  assert.match(signedInCleanHtml, /Your completed lessons and reviews are saved to this account\./);
+});
+
+test('renderCloudAccountModal renders signin, signup, reset, new-password, and recovery modes with escaped values', () => {
+  const signinHtml = renderCloudAccountModal({ mode: 'signin', configured: true, signedIn: false });
+  assert.match(signinHtml, /<h2 id="modal-title">Welcome back\.<\/h2>/);
+  assert.match(signinHtml, /id="auth-email"/);
+  assert.match(signinHtml, /id="auth-password"[^>]*autocomplete="current-password"/);
+  assert.doesNotMatch(signinHtml, /id="auth-current-password"/);
+  assert.doesNotMatch(signinHtml, /id="auth-password-confirm"/);
+  assert.match(signinHtml, /id="auth-submit">Sign in /);
+  assert.match(signinHtml, /id="toggle-auth">Create an account<\/button>/);
+  assert.match(signinHtml, /Forgot your password\?/);
+
+  const signupHtml = renderCloudAccountModal({
+    mode: 'signup',
+    configured: true,
+    signedIn: false,
+    minPasswordLength: 10,
+    error: 'Invalid <email>',
+  });
+  assert.match(signupHtml, /<h2 id="modal-title">Start your own journey<\/h2>/);
+  assert.match(signupHtml, /id="auth-password"[^>]*autocomplete="new-password" minlength="10"[^>]*placeholder="At least 10 characters"/);
+  assert.match(signupHtml, /id="auth-submit">Create account /);
+  assert.match(signupHtml, /id="toggle-auth">Back to sign in<\/button>/);
+  assert.match(signupHtml, /<p id="auth-error" class="auth-error" role="alert">Invalid &lt;email&gt;<\/p>/);
+  assert.doesNotMatch(signupHtml, /Forgot your password\?/);
+
+  const resetHtml = renderCloudAccountModal({ mode: 'reset', configured: true, signedIn: false });
+  assert.match(resetHtml, /<h2 id="modal-title">Reset your password<\/h2>/);
+  assert.match(resetHtml, /id="auth-email"/);
+  assert.doesNotMatch(resetHtml, /id="auth-password"/);
+  assert.match(resetHtml, /id="auth-submit">Send reset link /);
+  assert.match(resetHtml, /id="toggle-auth">Back to sign in<\/button>/);
+
+  const changeHtml = renderCloudAccountModal({
+    mode: 'new-password',
+    configured: true,
+    signedIn: true,
+    email: 'a"b<c>@example.com',
+    minPasswordLength: '8"<>',
+  });
+  assert.match(changeHtml, /<h2 id="modal-title">Change your password<\/h2>/);
+  assert.match(changeHtml, /Enter your current password, then choose a new one of at least 8&quot;&lt;&gt; characters for a&quot;b&lt;c&gt;@example\.com\./);
+  assert.doesNotMatch(changeHtml, /id="auth-email"/);
+  assert.match(changeHtml, /id="auth-current-password"/);
+  assert.match(changeHtml, /id="auth-password"[^>]*minlength="8&quot;&lt;&gt;"/);
+  assert.match(changeHtml, /id="auth-password-confirm"[^>]*minlength="8&quot;&lt;&gt;"/);
+  assert.match(changeHtml, /id="auth-submit">Save new password /);
+  assert.doesNotMatch(changeHtml, /id="toggle-auth"/);
+
+  const recoveryHtml = renderCloudAccountModal({
+    mode: 'recovery',
+    configured: true,
+    signedIn: true,
+    email: 'rec<user>@example.com',
+    minPasswordLength: 12,
+  });
+  assert.match(recoveryHtml, /<h2 id="modal-title">Set a new password<\/h2>/);
+  assert.match(recoveryHtml, /Choose a new password of at least 12 characters for rec&lt;user&gt;@example\.com\./);
+  assert.doesNotMatch(recoveryHtml, /id="auth-current-password"/);
+  assert.match(recoveryHtml, /id="auth-password-confirm"[^>]*minlength="12"/);
+  assert.match(recoveryHtml, /id="auth-submit">Save new password /);
 });
