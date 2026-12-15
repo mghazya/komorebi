@@ -792,16 +792,16 @@ function maxAllowedDistance(targetLength) {
   return 2;
 }
 
-function findMeaningTypoMatch(normalizedInput, rawAccepted) {
+function findClosestMeaning(normalizedInput, rawAccepted, maxDistanceForTarget) {
   let closest = null;
   let minDistance = Infinity;
   for (const raw of rawAccepted) {
     const target = normalizeMeaning(meaningText(raw));
     if (!target) continue;
-    const maxDist = maxAllowedDistance(target.length);
-    if (maxDist === 0) continue;
+    const maxDist = maxDistanceForTarget(target.length);
+    if (maxDist <= 0) continue;
     const dist = damerauLevenshtein(normalizedInput, target);
-    if (dist <= maxDist && dist < minDistance) {
+    if (dist > 0 && dist <= maxDist && dist < minDistance) {
       minDistance = dist;
       closest = meaningText(raw);
     }
@@ -950,7 +950,7 @@ export function checkAnswer(item, kind, answer) {
     if (accepted.includes(normalized)) {
       return { correct: true };
     }
-    const typoMatch = findMeaningTypoMatch(normalized, rawAccepted);
+    const typoMatch = findClosestMeaning(normalized, rawAccepted, maxAllowedDistance);
     if (typoMatch) {
       return {
         correct: true,
@@ -959,7 +959,12 @@ export function checkAnswer(item, kind, answer) {
         distance: typoMatch.distance
       };
     }
-    return { correct: false, message: `Meaning: ${item.meaning || meaningText(item.meanings?.[0])}` };
+    const nearMissMatch = normalized.length >= 3
+      ? findClosestMeaning(normalized, rawAccepted, () => 2)
+      : null;
+    const result = { correct: false, message: `Meaning: ${item.meaning || meaningText(item.meanings?.[0])}` };
+    if (nearMissMatch) result.nearMiss = nearMissMatch.matchedMeaning;
+    return result;
   }
   if (kind !== 'reading') throw new TypeError(`Unknown question kind: ${kind}`);
   const normalized = normalizeReading(answer);
