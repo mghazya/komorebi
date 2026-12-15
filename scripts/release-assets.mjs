@@ -540,7 +540,7 @@ function parseCliArgs(argv) {
   const [command, ...rest] = argv;
   let rootDir = ROOT;
   let tag = null;
-  let outDir = null;
+  const positionals = [];
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i];
     if (arg === '--root') {
@@ -557,25 +557,25 @@ function parseCliArgs(argv) {
       tag = value;
     } else if (arg.startsWith('-')) {
       throw new Error(`Unknown CLI flag: ${arg}`);
-    } else if (command === 'publish' && outDir === null) {
-      outDir = path.resolve(arg);
-    } else if (tag === null) {
-      tag = arg;
+    } else {
+      positionals.push(arg);
     }
   }
-  return { command, rootDir, tag, outDir };
+  return { command, rootDir, tag, positionals };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const { command, rootDir, tag, outDir } = parseCliArgs(process.argv.slice(2));
+    const { command, rootDir, tag, positionals } = parseCliArgs(process.argv.slice(2));
     if (command === 'stamp') {
-      const verified = stampReleaseAssets({ rootDir, tag });
+      const resolvedTag = tag ?? positionals[0] ?? null;
+      const verified = stampReleaseAssets({ rootDir, tag: resolvedTag });
       console.log(JSON.stringify(verified, null, 2));
     } else if (command === 'verify') {
       const result = verifyReleaseAssets({ rootDir });
       console.log(JSON.stringify(result, null, 2));
     } else if (command === 'publish') {
+      const outDir = positionals[0] ? path.resolve(positionals[0]) : null;
       if (!outDir) {
         throw new Error('Missing output directory for publish: usage publish <outDir> [--root <dir>]');
       }
