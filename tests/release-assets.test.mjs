@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  isPublished,
+  publish,
   readReleaseTag,
   stampReleaseAssets,
   verifyReleaseAssets,
@@ -509,4 +511,269 @@ test('assertLiveAssetTags verifies live script and style tags match expected rel
       /\?v=v1/,
     );
   }
+});
+
+function listRelativeFiles(rootDir) {
+  const results = [];
+  function walk(currentDir) {
+    for (const entry of fs.readdirSync(currentDir, { withFileTypes: true })) {
+      const fullPath = path.join(currentDir, entry.name);
+      if (entry.isDirectory()) {
+        walk(fullPath);
+      } else if (entry.isFile()) {
+        results.push(path.relative(rootDir, fullPath).split(path.sep).join('/'));
+      }
+    }
+  }
+  if (fs.existsSync(rootDir)) {
+    walk(rootDir);
+  }
+  return results.sort();
+}
+
+test('publish copies reachable browser modules and fixed deploy assets while excluding repo-only files', () => {
+  const rootDir = createTempWorkspace({
+    'index.html': BASE_HTML,
+    'style.css': 'body { color: black; }',
+    'sw.js': "self.addEventListener('push', () => {});\n",
+    'manifest.webmanifest': '{"name":"Komorebi"}\n',
+    'favicon.svg': '<svg></svg>\n',
+    'icons/icon-192.png': 'PNGDATA',
+    'data/level-1.json': '{"level":1}\n',
+    'data/radicals/rad-1.svg': '<svg id="rad-1"></svg>\n',
+    'app.mjs': `import { run } from './engine.mjs';\nimport { CFG } from './config.js';\nrun(CFG);\n`,
+    'engine.mjs': `import { helper } from './lib/helper.mjs';\nexport const run = (c) => helper(c);\n`,
+    'lib/helper.mjs': `export const helper = (c) => c;\n`,
+    'config.js': `export const CFG = {};\n`,
+    // Repo-only files sitting beside published files
+    'server.mjs': `import http from 'node:http';\n`,
+    'unused.mjs': `export const unused = true;\n`,
+    'README.md': '# Repo readme\n',
+    'GLOSSARY.md': '# Glossary\n',
+    'package.json': '{"name":"fixture","private":true}\n',
+    'tests/sample.test.mjs': `import '../app.mjs';\n`,
+    'scripts/tool.mjs': `console.log('tool');\n`,
+    '.scratch/spec.md': '# Spec\n',
+    'docs/guide.md': '# Guide\n',
+    'authoring/context-coverage-checklist.json': '[]\n',
+  });
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'release-assets-out-'));
+  try {
+    publish(rootDir, outDir);
+
+    assert.deepEqual(listRelativeFiles(outDir), [
+      'app.mjs',
+      'config.js',
+      'data/level-1.json',
+      'data/radicals/rad-1.svg',
+      'engine.mjs',
+      'favicon.svg',
+      'icons/icon-192.png',
+      'index.html',
+      'lib/helper.mjs',
+      'manifest.webmanifest',
+      'style.css',
+      'sw.js',
+    ]);
+
+    assert.equal(
+      fs.readFileSync(path.join(outDir, 'sw.js'), 'utf8'),
+      "self.addEventListener('push', () => {});\n",
+    );
+    assert.equal(
+      fs.readFileSync(path.join(outDir, 'data/radicals/rad-1.svg'), 'utf8'),
+      '<svg id="rad-1"></svg>\n',
+    );
+  } finally {
+    fs.rmSync(rootDir, { recursive: true, force: true });
+    fs.rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test('publish automatically includes a newly imported module and fails when a reachable module is missing', () => {
+  const rootDir = createTempWorkspace({
+    'index.html': BASE_HTML,
+    'style.css': 'body {}',
+    'app.mjs': `import { x } from './engine.mjs';\nconsole.log(x);\n`,
+    'engine.mjs': `export const x = 1;\n`,
+  });
+  const outDir1 = fs.mkdtempSync(path.join(os.tmpdir(), 'release-assets-out1-'));
+  const outDir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'release-assets-out2-'));
+  const outDir3 = fs.mkdtempSync(path.join(os.tmpdir(), 'release-assets-out3-'));
+  try {
+    publish(rootDir, outDir1);
+    assert.ok(!fs.existsSync(path.join(outDir1, 'feature/new-mod.mjs')));
+
+    // Add a new module and import it from engine.mjs — no list to edit
+    fs.mkdirSync(path.join(rootDir, 'feature'), { recursive: true });
+    fs.writeFileSync(path.join(rootDir, 'feature/new-mod.mjs'), 'export const y = 2;\n', 'utf8');
+    fs.writeFileSync(
+      path.join(rootDir, 'engine.mjs'),
+      `import { y } from './feature/new-mod.mjs';\nexport const x = y;\n`,
+      'utf8',
+    );
+
+    publish(rootDir, outDir2);
+    assert.ok(fs.existsSync(path.join(outDir2, 'feature/new-mod.mjs')));
+
+    // Importing a missing module must fail with an error naming the module
+    fs.writeFileSync(
+      path.join(rootDir, 'engine.mjs'),
+      `import { ghost } from './feature/missing-mod.mjs';\nexport const x = ghost;\n`,
+      'utf8',
+    );
+    assert.throws(
+      () => publish(rootDir, outDir3),
+      /missing-mod\.mjs/,
+    );
+  } finally {
+    fs.rmSync(rootDir, { recursive: true, force: true });
+    fs.rmSync(outDir1, { recursive: true, force: true });
+    fs.rmSync(outDir2, { recursive: true, force: true });
+    fs.rmSync(outDir3, { recursive: true, force: true });
+  }
+});
+
+test('verifyReleaseAssets passes on a fresh publish output of a stamped fixture and fails if an importmap target is missing', () => {
+  const baseFiles = {
+    'index.html': BASE_HTML,
+    'style.css': 'body {}',
+    'sw.js': "self.addEventListener('push', () => {});\n",
+    'manifest.webmanifest': '{"name":"Komorebi"}\n',
+    'favicon.svg': '<svg></svg>\n',
+    'app.mjs': `import { x } from './engine.mjs';\nimport { CFG } from './config.js';\nconsole.log(x, CFG);\n`,
+    'engine.mjs': `export const x = 1;\n`,
+    'config.js': `export const CFG = {};\n`,
+    'server.mjs': `import http from 'node:http';\n`,
+  };
+  withStampedWorkspace(baseFiles, '20261215-pub', (rootDir) => {
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'release-assets-verify-out-'));
+    try {
+      publish(rootDir, outDir);
+
+      const report = verifyReleaseAssets({ rootDir: outDir });
+      assert.equal(report.ok, true);
+      assert.equal(report.tag, '20261215-pub');
+      assert.deepEqual(report.modules, ['./app.mjs', './config.js', './engine.mjs']);
+
+      // Removing a module targeted by the importmap from the output must fail verify
+      fs.rmSync(path.join(outDir, 'engine.mjs'));
+      assert.throws(() => verifyReleaseAssets({ rootDir: outDir }), /engine\.mjs/);
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
+  });
+});
+
+test('isPublished agrees with publish for published, excluded, and non-existent paths, normalizes separators, and rejects traversal', () => {
+  const rootDir = createTempWorkspace({
+    'index.html': BASE_HTML,
+    'style.css': 'body {}',
+    'sw.js': "self.addEventListener('push', () => {});\n",
+    'manifest.webmanifest': '{"name":"Komorebi"}\n',
+    'favicon.svg': '<svg></svg>\n',
+    'icons/icon-192.png': 'PNGDATA',
+    'data/radicals/rad-1.svg': '<svg></svg>\n',
+    'app.mjs': `import { helper } from './lib/helper.mjs';\nconsole.log(helper);\n`,
+    'lib/helper.mjs': `export const helper = 1;\n`,
+    'server.mjs': `import http from 'node:http';\n`,
+    'unused.mjs': `export const unused = true;\n`,
+    'README.md': '# Repo\n',
+    'tests/sample.test.mjs': `import '../app.mjs';\n`,
+    'authoring/context-coverage-checklist.json': '[]\n',
+  });
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'release-assets-ispub-out-'));
+  try {
+    publish(rootDir, outDir);
+    const publishedFiles = listRelativeFiles(outDir);
+
+    for (const relPath of publishedFiles) {
+      assert.equal(isPublished(rootDir, relPath), true, `Expected ${relPath} to be published`);
+    }
+
+    // Leading /, ./, and Windows separators
+    assert.equal(isPublished(rootDir, '/app.mjs'), true);
+    assert.equal(isPublished(rootDir, './app.mjs'), true);
+    assert.equal(isPublished(rootDir, './lib/helper.mjs'), true);
+    assert.equal(isPublished(rootDir, '/sw.js'), true);
+    assert.equal(isPublished(rootDir, 'data\\radicals\\rad-1.svg'), true);
+    assert.equal(isPublished(rootDir, '\\data\\radicals\\rad-1.svg'), true);
+
+    // Excluded files
+    const excluded = [
+      'server.mjs',
+      '/server.mjs',
+      './unused.mjs',
+      'README.md',
+      'tests/sample.test.mjs',
+      'authoring/context-coverage-checklist.json',
+    ];
+    for (const relPath of excluded) {
+      assert.equal(isPublished(rootDir, relPath), false, `Expected ${relPath} to be excluded`);
+    }
+
+    // Non-existent files & directories
+    for (const missing of ['data/does-not-exist.json', 'missing.mjs', 'icons', '', '/', '.']) {
+      assert.equal(isPublished(rootDir, missing), false, `Expected ${JSON.stringify(missing)} to be false`);
+    }
+
+    // Path traversal attempts must be rejected
+    for (const traversal of ['../app.mjs', 'data/../app.mjs', '/../app.mjs', './../app.mjs', 'data\\..\\index.html']) {
+      assert.equal(isPublished(rootDir, traversal), false, `Expected traversal ${JSON.stringify(traversal)} to be rejected`);
+    }
+  } finally {
+    fs.rmSync(rootDir, { recursive: true, force: true });
+    fs.rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test('CLI supports publish <outDir> [--root <dir>] and rejects missing outDir', () => {
+  const baseFiles = {
+    'index.html': BASE_HTML,
+    'style.css': 'body {}',
+    'sw.js': "self.addEventListener('push', () => {});\n",
+    'app.mjs': `import { x } from './engine.mjs';\nconsole.log(x);\n`,
+    'engine.mjs': `export const x = 1;\n`,
+    'server.mjs': `import http from 'node:http';\n`,
+  };
+  withStampedWorkspace(baseFiles, '20261215-cli', (rootDir) => {
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'release-assets-cli-pub-'));
+    try {
+      const pubOut = execFileSync(
+        process.execPath,
+        ['scripts/release-assets.mjs', 'publish', outDir, '--root', rootDir],
+        { encoding: 'utf8' },
+      );
+      const pubJson = JSON.parse(pubOut);
+      assert.equal(pubJson.ok, true);
+      assert.deepEqual(listRelativeFiles(outDir), [
+        'app.mjs',
+        'engine.mjs',
+        'index.html',
+        'style.css',
+        'sw.js',
+      ]);
+
+      const verifyOut = execFileSync(
+        process.execPath,
+        ['scripts/release-assets.mjs', 'verify', '--root', outDir],
+        { encoding: 'utf8' },
+      );
+      const verifyJson = JSON.parse(verifyOut);
+      assert.equal(verifyJson.ok, true);
+      assert.equal(verifyJson.tag, '20261215-cli');
+
+      assert.throws(
+        () =>
+          execFileSync(
+            process.execPath,
+            ['scripts/release-assets.mjs', 'publish', '--root', rootDir],
+            { stdio: 'pipe' },
+          ),
+        /Command failed/,
+      );
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
+  });
 });

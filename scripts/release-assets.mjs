@@ -9,6 +9,14 @@ const ROOT = path.resolve(__dirname, '..');
 const VALID_TAG_RE = /^[A-Za-z0-9._-]+$/;
 const EXCLUDED_ROOT_FILES = new Set(['server.mjs', 'sw.js']);
 const EXCLUDED_DIRS = new Set(['tests', 'scripts', 'node_modules', '.git']);
+const FIXED_PUBLISH_FILES = [
+  'index.html',
+  'style.css',
+  'sw.js',
+  'manifest.webmanifest',
+  'favicon.svg',
+];
+const FIXED_PUBLISH_DIRS = ['icons', 'data'];
 const BROWSER_EXT_RE = /\.(?:mjs|js)$/i;
 const SHA256_TOKEN_RE = /^'sha256-[^']+'$/i;
 const IMPORTMAP_SCRIPT_RE = /<script\b[^>]*\btype=["']importmap["'][^>]*>([\s\S]*?)<\/script>/gi;
@@ -122,6 +130,120 @@ function discoverBrowserModuleGraph(rootDir) {
     modules: Array.from(visited).sort(),
     importsByModule,
   };
+}
+
+/**
+ * Recursively collect all files under a directory as root-relative POSIX paths.
+ * @param {string} rootDir
+ * @param {string} currentDir
+ * @param {Set<string>} outSet
+ */
+function collectFilesInDir(rootDir, currentDir, outSet) {
+  for (const entry of fs.readdirSync(currentDir, { withFileTypes: true })) {
+    const fullPath = path.join(currentDir, entry.name);
+    if (entry.isDirectory()) {
+      collectFilesInDir(rootDir, fullPath, outSet);
+    } else if (entry.isFile()) {
+      outSet.add(path.relative(rootDir, fullPath).split(path.sep).join('/'));
+    }
+  }
+}
+
+/**
+ * Derive the publish set (root-relative POSIX file paths) from the browser module graph
+ * reachable from ./app.mjs plus the fixed list of deploy files and folders.
+ * @param {string} rootDir
+ * @returns {Set<string>}
+ */
+function derivePublishSet(rootDir) {
+  const { modules } = discoverBrowserModuleGraph(rootDir);
+  const publishSet = new Set();
+
+  for (const mod of modules) {
+    publishSet.add(mod.slice(2));
+  }
+
+  for (const relFile of FIXED_PUBLISH_FILES) {
+    const absPath = path.join(rootDir, relFile);
+    if (fs.existsSync(absPath) && fs.statSync(absPath).isFile()) {
+      publishSet.add(relFile);
+    }
+  }
+
+  for (const relDir of FIXED_PUBLISH_DIRS) {
+    const absDir = path.join(rootDir, relDir);
+    if (fs.existsSync(absDir) && fs.statSync(absDir).isDirectory()) {
+      collectFilesInDir(rootDir, absDir, publishSet);
+    }
+  }
+
+  return publishSet;
+}
+
+/**
+ * Copy the derived publish set from rootDir into outDir, preserving relative paths.
+ * @param {string} rootDir
+ * @param {string} outDir
+ * @returns {{ ok: true, rootDir: string, outDir: string, files: string[] }}
+ */
+export function publish(rootDir, outDir) {
+  if (typeof outDir !== 'string' || outDir.trim() === '') {
+    throw new Error('Invalid output directory for publish: expected a non-empty path');
+  }
+  const resolvedRoot = path.resolve(rootDir);
+  const resolvedOut = path.resolve(outDir);
+  const files = Array.from(derivePublishSet(resolvedRoot)).sort();
+
+  fs.mkdirSync(resolvedOut, { recursive: true });
+  for (const relPosix of files) {
+    const srcPath = path.join(resolvedRoot, relPosix);
+    const destPath = path.join(resolvedOut, relPosix);
+    fs.mkdirSync(path.dirname(destPath), { recursive: true });
+    fs.copyFileSync(srcPath, destPath);
+  }
+
+  return { ok: true, rootDir: resolvedRoot, outDir: resolvedOut, files };
+}
+
+/**
+ * Normalize a repo-relative path to POSIX form without leading `/` or `./`,
+ * returning null for empty paths or any path traversal (`..`).
+ * @param {unknown} relativePath
+ * @returns {string | null}
+ */
+function normalizePublishedRelativePath(relativePath) {
+  if (typeof relativePath !== 'string' || relativePath.trim() === '') {
+    return null;
+  }
+  const slashPath = relativePath.replace(/\\/g, '/');
+  if (slashPath.split('/').includes('..')) {
+    return null;
+  }
+  const stripped = slashPath.replace(/^(?:\/+|\.\/)+/, '');
+  if (!stripped) {
+    return null;
+  }
+  const normalized = path.posix.normalize(stripped);
+  if (!normalized || normalized === '.' || normalized === '..' || normalized.startsWith('../') || normalized.startsWith('/')) {
+    return null;
+  }
+  return normalized;
+}
+
+/**
+ * Answer whether a repo-relative path belongs to the derived publish set.
+ * Uses the exact same derivation as publish(rootDir, outDir).
+ * @param {string} rootDir
+ * @param {string} relativePath
+ * @returns {boolean}
+ */
+export function isPublished(rootDir, relativePath) {
+  const normalized = normalizePublishedRelativePath(relativePath);
+  if (normalized === null) {
+    return false;
+  }
+  const publishSet = derivePublishSet(path.resolve(rootDir));
+  return publishSet.has(normalized);
 }
 
 /**
@@ -418,6 +540,7 @@ function parseCliArgs(argv) {
   const [command, ...rest] = argv;
   let rootDir = ROOT;
   let tag = null;
+  const positionals = [];
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i];
     if (arg === '--root') {
@@ -434,24 +557,32 @@ function parseCliArgs(argv) {
       tag = value;
     } else if (arg.startsWith('-')) {
       throw new Error(`Unknown CLI flag: ${arg}`);
-    } else if (tag === null) {
-      tag = arg;
+    } else {
+      positionals.push(arg);
     }
   }
-  return { command, rootDir, tag };
+  return { command, rootDir, tag, positionals };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const { command, rootDir, tag } = parseCliArgs(process.argv.slice(2));
+    const { command, rootDir, tag, positionals } = parseCliArgs(process.argv.slice(2));
     if (command === 'stamp') {
-      const verified = stampReleaseAssets({ rootDir, tag });
+      const resolvedTag = tag ?? positionals[0] ?? null;
+      const verified = stampReleaseAssets({ rootDir, tag: resolvedTag });
       console.log(JSON.stringify(verified, null, 2));
     } else if (command === 'verify') {
       const result = verifyReleaseAssets({ rootDir });
       console.log(JSON.stringify(result, null, 2));
+    } else if (command === 'publish') {
+      const outDir = positionals[0] ? path.resolve(positionals[0]) : null;
+      if (!outDir) {
+        throw new Error('Missing output directory for publish: usage publish <outDir> [--root <dir>]');
+      }
+      const result = publish(rootDir, outDir);
+      console.log(JSON.stringify(result, null, 2));
     } else {
-      console.error('Usage: node scripts/release-assets.mjs <stamp <tag>|verify> [--root <dir>]');
+      console.error('Usage: node scripts/release-assets.mjs <stamp <tag>|verify|publish <outDir>> [--root <dir>]');
       process.exitCode = 1;
     }
   } catch (err) {
