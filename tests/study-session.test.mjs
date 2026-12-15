@@ -1729,6 +1729,47 @@ test('Study Session Lesson completion projects firstReviewIntervalMs as shortest
   assert.equal(donePractice.view.completion.firstReviewIntervalMs, null);
 });
 
+test('Study Session shows near-miss hint banner with original display casing and suppresses short or distant misses', async () => {
+  const sunRadical = {
+    ...SAMPLE_ITEMS[0],
+    id: 'radical:sun',
+    character: '日',
+    meaning: 'Sun',
+    meanings: ['Sun'],
+  };
+
+  // Adjacent transposition on a 3-char meaning ("Snu" -> "Sun") triggers nearMiss with original casing
+  const nearHarness = makeHarness({ items: [sunRadical] });
+  nearHarness.controller.start({ mode: 'practice', items: [sunRadical] });
+  const nearOut = await nearHarness.controller.submitAnswer({ answer: 'Snu' });
+  assert.equal(nearOut.view.feedback.correct, false);
+  assert.equal(nearOut.view.feedback.nearMiss, 'Sun');
+  assert.deepEqual(nearOut.view.hints, [
+    'Almost! Did you mean “Sun”?',
+    'Need help? View the correct meaning and mnemonic.',
+  ]);
+
+  // Short (< 3 char) or distant (> 2 edits) misses do not trigger near-miss hints
+  const shortHarness = makeHarness({ items: [sunRadical] });
+  shortHarness.controller.start({ mode: 'practice', items: [sunRadical] });
+  const shortOut = await shortHarness.controller.submitAnswer({ answer: 'Su' });
+  assert.equal(shortOut.view.feedback.correct, false);
+  assert.equal(shortOut.view.feedback.nearMiss, undefined);
+  assert.deepEqual(shortOut.view.hints, [
+    'Need help? View the correct meaning and mnemonic.',
+  ]);
+
+  const distantHarness = makeHarness({ items: [sunRadical] });
+  distantHarness.controller.start({ mode: 'practice', items: [sunRadical] });
+  const distantOut = await distantHarness.controller.submitAnswer({ answer: 'Moonlight' });
+  assert.equal(distantOut.view.feedback.correct, false);
+  assert.equal(distantOut.view.feedback.nearMiss, undefined);
+  assert.deepEqual(distantOut.view.hints, [
+    'Need help? View the correct meaning and mnemonic.',
+  ]);
+});
+
+
 
 
 
