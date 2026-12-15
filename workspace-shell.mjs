@@ -80,10 +80,6 @@ export function renderPreservingAnswer(getInput, render) {
 
 export function createWorkspaceShell({
   win = null,
-  history = win?.history || null,
-  location = win?.location || { pathname: '/', search: '', hash: '', href: '/' },
-  confirm = win?.confirm ? (msg) => win.confirm(msg) : () => true,
-  scrollTo = win?.scrollTo ? (x, y) => win.scrollTo(x, y) : () => {},
   studySession = null,
   contextPractice = null,
   isBusy = () => false,
@@ -95,6 +91,10 @@ export function createWorkspaceShell({
   onTeardownStudy = () => {},
   libraryPageSize = 48,
 } = {}) {
+  const history = win?.history || null;
+  const location = win?.location || { pathname: '/', search: '', hash: '', href: '/' };
+  const confirm = win?.confirm ? (msg) => win.confirm(msg) : () => true;
+  const scrollTo = win?.scrollTo ? (x, y) => win.scrollTo(x, y) : () => {};
   let view = 'dashboard';
   let filter = 'radical';
   let search = '';
@@ -214,21 +214,21 @@ export function createWorkspaceShell({
     return state();
   }
 
-  function clampLibraryPage(totalItems) {
-    const pages = Math.max(1, Math.ceil((Number(totalItems) || 0) / libraryPageSize));
+  function clampLibraryPage(totalSubjects) {
+    const pages = Math.max(1, Math.ceil((Number(totalSubjects) || 0) / libraryPageSize));
     if (libraryPage >= pages) libraryPage = pages - 1;
     if (libraryPage < 0) libraryPage = 0;
     return { page: libraryPage, pages };
   }
 
-  function setLibraryPage(page, totalItems) {
+  function setLibraryPage(page, totalSubjects) {
     libraryPage = Math.max(0, Number(page) || 0);
-    if (totalItems !== undefined) clampLibraryPage(totalItems);
+    if (totalSubjects !== undefined) clampLibraryPage(totalSubjects);
     return libraryPage;
   }
 
-  function stepLibraryPage(delta, totalItems) {
-    return setLibraryPage(libraryPage + (Number(delta) || 0), totalItems);
+  function stepLibraryPage(delta, totalSubjects) {
+    return setLibraryPage(libraryPage + (Number(delta) || 0), totalSubjects);
   }
 
   function go(next) {
@@ -244,40 +244,55 @@ export function createWorkspaceShell({
     return true;
   }
 
-  function startStudySession(startOptions) {
-    if (isBusy()) return { ok: false, blocked: true };
-    if (canStartSession && !canStartSession()) return { ok: false, blocked: true };
-    if (startOptions?.mode === 'placement' && !leaveSession()) {
-      return { ok: false, cancelled: true };
-    }
-    onTeardownStudy?.();
-    contextPractice?.leave?.({ force: true });
-    const outcome = studySession?.start?.(startOptions);
-    if (outcome?.notice) onToast(outcome.notice);
-    if (!outcome?.ok) return outcome || { ok: false };
+  function canBeginSession() {
+    if (isBusy()) return false;
+    return !canStartSession || Boolean(canStartSession());
+  }
+
+  function finishSessionStart(outcome) {
     pushSessionHistory();
     onRender();
     scrollTo(0, 0);
     return outcome;
   }
 
+  function restoreViewAfterFailedStart(hadActiveSession) {
+    if (!hadActiveSession) return;
+    if (history?.state?.session) historyCall('replaceState', { view }, urlForView(view));
+    onRender();
+  }
+
+  function startStudySession(startOptions) {
+    if (!canBeginSession()) return { ok: false, blocked: true };
+    if (startOptions?.mode === 'placement' && !leaveSession()) {
+      return { ok: false, cancelled: true };
+    }
+    const hadActiveSession = Boolean(activeStudyView() || activeContextView());
+    teardownAllSessions();
+    const outcome = studySession?.start?.(startOptions);
+    if (outcome?.notice) onToast(outcome.notice);
+    if (!outcome?.ok) {
+      restoreViewAfterFailedStart(hadActiveSession);
+      return outcome || { ok: false };
+    }
+    return finishSessionStart(outcome);
+  }
+
   async function startContextPractice(packId) {
-    if (isBusy()) return { ok: false, blocked: true };
-    if (canStartSession && !canStartSession()) return { ok: false, blocked: true };
+    if (!canBeginSession()) return { ok: false, blocked: true };
     if (hasUnfinishedSession() && !leaveSession()) {
       return { ok: false, cancelled: true };
     }
+    const hadActiveSession = Boolean(activeStudyView() || activeContextView());
     teardownStudySession();
     const outcome = await contextPractice?.open?.(packId);
     if (outcome?.stale) return outcome;
     if (!outcome?.ok) {
       if (outcome?.notice) onToast(outcome.notice);
+      restoreViewAfterFailedStart(hadActiveSession);
       return outcome || { ok: false };
     }
-    pushSessionHistory();
-    onRender();
-    scrollTo(0, 0);
-    return outcome;
+    return finishSessionStart(outcome);
   }
 
   function handlePopState(event) {
@@ -300,11 +315,10 @@ export function createWorkspaceShell({
 
   function handleBeforeUnload(event) {
     const sv = activeStudyView();
-    const cv = activeContextView();
     if (sv?.mode === 'review' && sv.phase !== 'done') {
       studySession?.checkpoint?.();
     }
-    if ((sv && sv.phase !== 'done') || (cv && cv.phase !== 'done')) {
+    if (hasUnfinishedSession()) {
       event?.preventDefault?.();
       if (event && typeof event === 'object') event.returnValue = '';
       return true;
@@ -323,9 +337,7 @@ export function createWorkspaceShell({
 
   return {
     state,
-    urlForView,
     init,
-    setView,
     setFilter,
     setSearch,
     setDashboardLevel,
@@ -335,16 +347,12 @@ export function createWorkspaceShell({
     stepLibraryPage,
     activeStudyView,
     activeContextView,
-    hasUnfinishedSession,
-    teardownStudySession,
-    teardownAllSessions,
     resetAllSessions,
     leaveSession,
     go,
     startStudySession,
     startContextPractice,
     handlePopState,
-    handleBeforeUnload,
     install,
   };
 }

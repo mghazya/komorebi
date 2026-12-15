@@ -205,9 +205,66 @@ test('Session mutual exclusion tears down the other session, manages session his
   assert.equal(blockedContext.ok, false);
   assert.equal(blockedContext.blocked, true);
 
-  // Leaving while busy is also blocked
+  // Leaving while busy is also blocked (go and popstate)
   assert.equal(shell.go('library'), false);
   assert.equal(shell.state().view, 'dashboard');
+
+  const historyBeforePop = browser.historyCalls.length;
+  assert.equal(shell.handlePopState({ state: { view: 'library' } }), false);
+  assert.equal(shell.state().view, 'dashboard');
+  assert.equal(browser.historyCalls.length, historyBeforePop + 1);
+  assert.deepEqual(browser.historyCalls.at(-1), {
+    method: 'pushState',
+    data: { view: 'dashboard', session: true },
+    url: '/',
+  });
+});
+
+test('Failed session start after tearing down a prior session clears session state, resets history, and re-renders', async () => {
+  const browser = createFakeBrowser();
+  const studySession = createFakeSession();
+  const contextPractice = createFakeSession();
+  const toasts = [];
+  let renders = 0;
+
+  const shell = createWorkspaceShell({
+    win: browser.win,
+    studySession,
+    contextPractice,
+    onToast: (msg) => toasts.push(msg),
+    onRender: () => { renders++; },
+  });
+
+  // Active Review -> confirmed Placement start fails -> Review is torn down and UI re-renders
+  assert.equal(shell.startStudySession({ mode: 'review' }).ok, true);
+  studySession.start = () => ({ ok: false, notice: 'No eligible placement subjects.' });
+  const rendersBeforePlacement = renders;
+  const placementOutcome = shell.startStudySession({ mode: 'placement' });
+  assert.equal(placementOutcome.ok, false);
+  assert.equal(studySession.view().active, false);
+  assert.equal(renders, rendersBeforePlacement + 1);
+  assert.deepEqual(browser.historyCalls.at(-1), {
+    method: 'replaceState',
+    data: { view: 'dashboard' },
+    url: '/',
+  });
+  assert.match(toasts.at(-1), /No eligible placement subjects/);
+
+  // Active Study Session -> Practice in Context open fails -> Study Session is torn down and UI re-renders
+  studySession.setView({ active: true, mode: 'lesson', phase: 'quiz' });
+  browser.history.state = { view: 'dashboard', session: true };
+  contextPractice.open = () => Promise.resolve({ ok: false, notice: 'Pack unavailable.' });
+  const rendersBeforeContext = renders;
+  const ctxOutcome = await shell.startContextPractice('pack-missing');
+  assert.equal(ctxOutcome.ok, false);
+  assert.equal(studySession.view().active, false);
+  assert.equal(renders, rendersBeforeContext + 1);
+  assert.deepEqual(browser.historyCalls.at(-1), {
+    method: 'replaceState',
+    data: { view: 'dashboard' },
+    url: '/',
+  });
+  assert.match(toasts.at(-1), /Pack unavailable/);
 });
 
 test('Unified leave-guard checkpoints active Review and applies Review confirm/toast across Leave, popstate, and Placement', () => {

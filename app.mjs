@@ -309,10 +309,6 @@ async function markKnown(itemId) {
   if (outcome.notice) toast(outcome.notice);
 }
 
-function beginPlacement() {
-  shell.startStudySession({ mode: 'placement' });
-}
-
 async function graduatePlacementLevel() {
   const sv = activeStudyView();
   const candidates = sv?.completion?.graduateCandidates;
@@ -333,10 +329,6 @@ function canStartSession() {
     return false;
   }
   return true;
-}
-
-async function beginContextPractice(packId) {
-  await shell.startContextPractice(packId);
 }
 
 function beginFreePractice() {
@@ -461,8 +453,8 @@ function bind(){
    return;
   }
   if(action==='practice'){beginFreePractice();return;}
-  if(action==='placement')beginPlacement();
-  if(action==='context-practice'){await beginContextPractice(b.dataset.pack);return;}
+  if(action==='placement'){shell.startStudySession({mode:'placement'});return;}
+  if(action==='context-practice'){await shell.startContextPractice(b.dataset.pack);return;}
   if(action==='start-context-followup'){if(contextPractice.startFollowUp().ok)window.scrollTo(0,0);return;}
   if(action==='toggle-context-reading'){contextPractice.toggleReading();return;}
   if(action==='context-word-help'){

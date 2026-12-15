@@ -657,49 +657,85 @@ export function renderCloudAccountModal({
   if (signedIn && mode !== 'new-password' && mode !== 'recovery') {
     return `<button class="modal-close" data-close aria-label="Close account">${icon('close')}</button><span class="eyebrow">YOUR OWN STUDY SPACE</span><h2 id="modal-title">${esc(profileName)}</h2><p>${esc(email || '')}</p><div class="auth-note">${error ? esc(error) : 'Your completed lessons and reviews are saved to this account. Sign in with the same email on another device to continue.'}</div><button class="button secondary full-width" id="refresh-cloud">Refresh from cloud</button><button class="button secondary full-width" id="cloud-export">Export progress backup</button><button class="button secondary full-width" id="change-password">${icon('lock')} Change password</button><button class="button primary full-width" id="signout">Sign out on this device</button><p id="auth-error" class="auth-error" role="alert"></p>`;
   }
-  const signup = mode === 'signup';
-  const reset = mode === 'reset';
-  const recovery = mode === 'recovery';
-  const change = mode === 'new-password' || recovery;
   const safeMinLen = esc(minPasswordLength);
   const targetEmail = esc(email || 'your account');
-  const title = recovery
-    ? 'Set a new password'
-    : change
-      ? 'Change your password'
-      : reset
-        ? 'Reset your password'
-        : signup
-          ? 'Start your own journey'
-          : 'Welcome back.';
-  const intro = recovery
-    ? `Choose a new password of at least ${safeMinLen} characters for ${targetEmail}.`
-    : change
-      ? `Enter your current password, then choose a new one of at least ${safeMinLen} characters for ${targetEmail}.`
-      : reset
-        ? 'We’ll send a password reset link to your email.'
-        : 'Keep your lessons and reviews in sync on every device.';
-  const emailField = change
-    ? ''
-    : '<label class="field-label" for="auth-email">Email address</label><input id="auth-email" type="email" autocomplete="email" required placeholder="you@example.com">';
-  const currentPasswordField = change && !recovery
+  const modes = {
+    recovery: {
+      title: 'Set a new password',
+      intro: `Choose a new password of at least ${safeMinLen} characters for ${targetEmail}.`,
+      submitLabel: 'Save new password',
+      showEmail: false,
+      showCurrentPassword: false,
+      showPassword: true,
+      isNewPassword: true,
+      showConfirm: true,
+      authLinkLabel: null,
+      showForgotNote: false,
+    },
+    'new-password': {
+      title: 'Change your password',
+      intro: `Enter your current password, then choose a new one of at least ${safeMinLen} characters for ${targetEmail}.`,
+      submitLabel: 'Save new password',
+      showEmail: false,
+      showCurrentPassword: true,
+      showPassword: true,
+      isNewPassword: true,
+      showConfirm: true,
+      authLinkLabel: null,
+      showForgotNote: false,
+    },
+    reset: {
+      title: 'Reset your password',
+      intro: 'We’ll send a password reset link to your email.',
+      submitLabel: 'Send reset link',
+      showEmail: true,
+      showCurrentPassword: false,
+      showPassword: false,
+      isNewPassword: false,
+      showConfirm: false,
+      authLinkLabel: 'Back to sign in',
+      showForgotNote: false,
+    },
+    signup: {
+      title: 'Start your own journey',
+      intro: 'Keep your lessons and reviews in sync on every device.',
+      submitLabel: 'Create account',
+      showEmail: true,
+      showCurrentPassword: false,
+      showPassword: true,
+      isNewPassword: true,
+      showConfirm: false,
+      authLinkLabel: 'Back to sign in',
+      showForgotNote: false,
+    },
+    signin: {
+      title: 'Welcome back.',
+      intro: 'Keep your lessons and reviews in sync on every device.',
+      submitLabel: 'Sign in',
+      showEmail: true,
+      showCurrentPassword: false,
+      showPassword: true,
+      isNewPassword: false,
+      showConfirm: false,
+      authLinkLabel: 'Create an account',
+      showForgotNote: true,
+    },
+  };
+  const cfg = modes[mode] || modes.signin;
+  const emailField = cfg.showEmail
+    ? '<label class="field-label" for="auth-email">Email address</label><input id="auth-email" type="email" autocomplete="email" required placeholder="you@example.com">'
+    : '';
+  const currentPasswordField = cfg.showCurrentPassword
     ? '<label class="field-label" for="auth-current-password">Current password</label><input id="auth-current-password" type="password" autocomplete="current-password" required placeholder="Your current password">'
     : '';
-  const passwordField = reset
-    ? ''
-    : `<label class="field-label" for="auth-password">${change ? 'New password' : 'Password'}</label><input id="auth-password" type="password" autocomplete="${signup || change ? 'new-password' : 'current-password'}" ${signup || change ? `minlength="${safeMinLen}"` : ''} required placeholder="${signup || change ? `At least ${safeMinLen} characters` : 'Your password'}">${change ? `<label class="field-label" for="auth-password-confirm">Confirm new password</label><input id="auth-password-confirm" type="password" autocomplete="new-password" minlength="${safeMinLen}" required placeholder="Type it again">` : ''}`;
-  const submitLabel = change
-    ? 'Save new password'
-    : reset
-      ? 'Send reset link'
-      : signup
-        ? 'Create account'
-        : 'Sign in';
-  const authLinks = change
-    ? ''
-    : `<button class="text-button" id="toggle-auth">${signup || reset ? 'Back to sign in' : 'Create an account'}</button>`;
-  const forgotNote = !change && !signup && !reset
+  const passwordField = cfg.showPassword
+    ? `<label class="field-label" for="auth-password">${cfg.showConfirm ? 'New password' : 'Password'}</label><input id="auth-password" type="password" autocomplete="${cfg.isNewPassword ? 'new-password' : 'current-password'}" ${cfg.isNewPassword ? `minlength="${safeMinLen}"` : ''} required placeholder="${cfg.isNewPassword ? `At least ${safeMinLen} characters` : 'Your password'}">${cfg.showConfirm ? `<label class="field-label" for="auth-password-confirm">Confirm new password</label><input id="auth-password-confirm" type="password" autocomplete="new-password" minlength="${safeMinLen}" required placeholder="Type it again">` : ''}`
+    : '';
+  const authLinks = cfg.authLinkLabel
+    ? `<button class="text-button" id="toggle-auth">${cfg.authLinkLabel}</button>`
+    : '';
+  const forgotNote = cfg.showForgotNote
     ? '<p class="small-note forgot-note">Forgot your password? Ask the family admin to reset it.</p>'
     : '';
-  return `<button class="modal-close" data-close aria-label="Close sign in">${icon('close')}</button><span class="eyebrow">A LITTLE GROWTH, EVERYWHERE</span><h2 id="modal-title">${title}</h2><p>${intro}</p><form class="auth-form" id="auth-form">${emailField}${currentPasswordField}${passwordField}<p id="auth-error" class="auth-error" role="alert">${error ? esc(error) : ''}</p><button class="button primary full-width" id="auth-submit">${submitLabel} ${icon('arrow')}</button></form><div class="auth-links">${authLinks}</div>${forgotNote}`;
+  return `<button class="modal-close" data-close aria-label="Close sign in">${icon('close')}</button><span class="eyebrow">A LITTLE GROWTH, EVERYWHERE</span><h2 id="modal-title">${cfg.title}</h2><p>${cfg.intro}</p><form class="auth-form" id="auth-form">${emailField}${currentPasswordField}${passwordField}<p id="auth-error" class="auth-error" role="alert">${error ? esc(error) : ''}</p><button class="button primary full-width" id="auth-submit">${cfg.submitLabel} ${icon('arrow')}</button></form><div class="auth-links">${authLinks}</div>${forgotNote}`;
 }
