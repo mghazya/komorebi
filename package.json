@@ -4,6 +4,7 @@
   "scripts": {
     "test": "node --test \"tests/*.test.mjs\"",
     "verify": "node scripts/release-assets.mjs verify",
+    "publish": "node scripts/release-assets.mjs publish",
     "serve": "node server.mjs"
   }
 }
