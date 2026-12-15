@@ -963,6 +963,12 @@ test('Release readiness: centralized asset versioning, 360px / 200% zoom styling
   assert.equal(sScoringController.view().selectedChoice, choiceBefore, 'Word help lookup must never alter selectedChoice');
 });
 
+function copyValidatorFixture(tmpDir) {
+  fs.cpSync('data', path.join(tmpDir, 'data'), { recursive: true });
+  fs.cpSync('authoring', path.join(tmpDir, 'authoring'), { recursive: true });
+  fs.copyFileSync('app.mjs', path.join(tmpDir, 'app.mjs'));
+}
+
 test('Validator enforces all structural and mechanical checks on live/approved packs (approval status never skips structural validation)', () => {
   // 1. All 10 packs are unconditionally reported as structurally validated
   const result = runMechanicalChecks();
@@ -996,9 +1002,7 @@ test('Validator enforces all structural and mechanical checks on live/approved p
   const runWithModifiedPack = (packFileName, modifierFn) => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'validator-regression-'));
     try {
-      fs.cpSync('data', path.join(tmpDir, 'data'), { recursive: true });
-      fs.cpSync('authoring', path.join(tmpDir, 'authoring'), { recursive: true });
-      fs.copyFileSync('app.mjs', path.join(tmpDir, 'app.mjs'));
+      copyValidatorFixture(tmpDir);
 
       const packFilePath = path.join(tmpDir, 'data', packFileName);
       const raw = JSON.parse(fs.readFileSync(packFilePath, 'utf8'));
@@ -1064,9 +1068,7 @@ test('Grammar Pack validator reads coverage checklist from authoring/ and names 
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'validator-checklist-path-'));
   try {
-    fs.cpSync('data', path.join(tmpDir, 'data'), { recursive: true });
-    fs.cpSync('authoring', path.join(tmpDir, 'authoring'), { recursive: true });
-    fs.copyFileSync('app.mjs', path.join(tmpDir, 'app.mjs'));
+    copyValidatorFixture(tmpDir);
 
     const checklistPath = path.join(tmpDir, 'authoring', 'context-coverage-checklist.json');
     const checklist = JSON.parse(fs.readFileSync(checklistPath, 'utf8'));

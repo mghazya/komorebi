@@ -30,8 +30,8 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  const relPath = path.relative(__dirname, filePath).split(path.sep).join('/');
-  if (!isPublished(__dirname, relPath) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+  const relPath = path.relative(__dirname, filePath);
+  if (!isPublished(__dirname, relPath)) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('404 Not Found');
     return;
