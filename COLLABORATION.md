@@ -4,9 +4,9 @@
 
 ### Release Status
 - **Overall Status**: **LIVE** (Verified on production GitHub Pages)
-- **Live Production URL**: [https://mghazya.github.io/komorebi/](https://mghazya.github.io/komorebi/)
-- **Live Asset Version Tag**: `?v=20261109-packs-8-10-dialogue`
-- **Release Date**: 2026-11-09
+- **Live Production URL**: [https://mghazya.github.io/komorebi/](https://mghazya.github.io/komorebi/) · Pilot: [https://mghazya.github.io/komorebi/grammar.html](https://mghazya.github.io/komorebi/grammar.html)
+- **Live Asset Version Tag**: `?v=20261220-grammar-pilot`
+- **Release Date**: 2026-12-20
 
 ---
 
@@ -155,5 +155,12 @@ Implemented in Codex branch `codex/grammar-review-pilot` (`e60bb50`) and integra
   - `scripts/verify-grammar-sql.mjs` (PGlite PostgreSQL): all **10/10** SQL/RLS checks pass.
   - `scripts/verify-grammar-cloud-live.mjs` (`runTag: "stg-mxvezlqh"`, saved in `docs/verification/grammar-cloud-live.json`): all **10/10** hosted Supabase checks pass using isolated disposable test accounts (anonymous RPC denial, direct table overwrite denial, `append_grammar_events` sync, duplicate replay server no-op, offline outbox reload survival, two-device concurrent/offline merge, live `PT409` CAS conflict, RLS cross-account isolation, account-switch guard, and 100% untouched core `learner_progress`).
   - Applied unified release asset tag `?v=20261220-grammar-pilot` across all changed/new browser modules (`index.html`, `app.mjs`, `grammar.html`, `grammar-app.mjs`, `grammar-store.mjs`).
-- **Remaining before production GitHub Pages release**:
-  - Explicit user approval to open & merge the PR from `feat/grammar-review-pilot` → `main` and deploy to GitHub Pages (additive `grammar_review_state` migration is already active and verified on Supabase).
+- **Production Release & Live Verification (2026-12-20)**:
+  - **PR**: [#19](https://github.com/mghazya/komorebi/pull/19) (`feat/grammar-review-pilot` → `main`)
+  - **Merge Commit**: [`7df35aab870ffb68b6034899c17a12afbae5540c`](https://github.com/mghazya/komorebi/commit/7df35aab870ffb68b6034899c17a12afbae5540c)
+  - **GitHub Pages Deployment Run**: [Run `50588542364`](https://github.com/mghazya/komorebi/actions/runs/50588542364) (`completed` / `success`)
+  - **Test Suite on `main`**: **171/171 pass** (`npm test`) and `npm run verify` passes.
+  - **Live Production Disposable-Profile Smoke Test**: Verified `https://mghazya.github.io/komorebi/` and `https://mghazya.github.io/komorebi/grammar.html` serve `?v=20261220-grammar-pilot` with `0` console errors; dashboard link navigates to `./grammar.html`; Pack 1's 3 patterns enroll cleanly; `"Show reading"` toggle, tap-to-read word help, fresh follow-up on wrong answer, and inert `<span>` cloze blanks work live; pre-seeded 9-stage core SRS `profile.progress` remained 100% byte-for-byte unchanged.
+- **Next Planned Tasks (Post-Pilot)**:
+  - Gather learner feedback from the live Pack 1 grammar-review pilot.
+  - Implement Track A (expand Packs 2–10 review banks in 3 batches) alongside Track B (Packs 11–14 in prerequisite order + dashboard readiness recommendation) per `docs/CONTINUING_GRAMMAR_PATH.md`.
