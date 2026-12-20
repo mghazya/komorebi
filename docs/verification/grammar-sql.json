@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "runtime": "PGlite local PostgreSQL",
+  "checks": [
+    "migration installs and reruns",
+    "enrollment stored and reducible",
+    "retry does not append or bump revision",
+    "stale expected revision rejects",
+    "immutable ID collision rejects",
+    "incomplete attempts reject",
+    "old clients cannot overwrite grammar document",
+    "RLS isolates accounts and RPC derives owner",
+    "anonymous RPC denied",
+    "core learner progress untouched"
+  ]
+}

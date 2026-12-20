@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "verifiedAt": "2026-12-20T05:37:00Z",
+  "supabaseUrl": "https://mijmxujlmwaymituexqu.supabase.co",
+  "accountScope": "isolated disposable test accounts only (real learner emails blocked)",
+  "runTag": "stg-mxvezlqh",
+  "checks": [
+    "anonymous RPC denied",
+    "direct table overwrite denied by grants",
+    "Device A append_grammar_events synced",
+    "duplicate replay is a server no-op",
+    "offline outbox survives reload",
+    "two-device concurrent/offline merge preserves both devices",
+    "live PT409 CAS conflict verified",
+    "RLS isolates Account 1 and Account 2",
+    "account-switch guard rejects stale writes",
+    "core learner_progress untouched across cloud grammar operations"
+  ]
+}
