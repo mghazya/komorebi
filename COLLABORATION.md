@@ -139,3 +139,21 @@ All checks executed against `https://mghazya.github.io/komorebi/` using automate
    - Overlapping direction particles (`へ` vs `に`): requires dedicated contrast notes before introducing `へ`.
    - Register-sensitive items (`わ`, abusive `が` 462#3): requires native language review or omission from beginner family content.
    - Polite past negative (`ではありませんでした` 743#2): ready to pair with negative noun/な-adjective state review in Pack 11.
+
+## 2026-11-17 — Codex Pack 1 grammar-review implementation & Antigravity integration (local only)
+
+Implemented in Codex branch `codex/grammar-review-pilot` (`e60bb50`) and integrated into `feat/grammar-review-pilot` from `1b788af` (prior uncommitted proposal saved separately on `docs/grammar-review-pilot-proposal` at `1e5be46`). See `docs/CODEX_GRAMMAR_PILOT_HANDOFF.md` for the separate append-only event-store architecture and `docs/CONTINUING_GRAMMAR_PATH.md` for the continuing Packs 11–14 + review-bank expansion plan.
+
+- **Antigravity integration refinements**:
+  - Added full-sentence `"Show reading"` / `"Hide reading"` toggle (`q.reading` and `workedExample.reading`) to `grammar-app.mjs` and `grammar.css`.
+  - Removed redundant double cloud `store.append` round-trip on final question completion in `grammar-app.mjs`.
+  - Expanded `docs/CONTINUING_GRAMMAR_PATH.md` with prerequisite-ordered Packs 11–14 (explicitly teaching `て-form` before `〜て下さい` / `〜ています` and separating ongoing action `16#2` from resulting state `16#1`) alongside batched 6-variant bank expansion for Packs 2–10.
+- **Verified locally & against hosted Supabase (2026-12-20)**:
+  - `node --test tests/*.test.mjs`: **52/52 pass**.
+  - `node scripts/validate-context-packs.mjs`: all 10 existing packs pass.
+  - `scripts/verify-grammar-pilot.mjs` against `http://127.0.0.1:8083`: all **16/16** Chromium checks pass.
+  - `scripts/verify-grammar-sql.mjs` (PGlite PostgreSQL): all **10/10** SQL/RLS checks pass.
+  - `scripts/verify-grammar-cloud-live.mjs` (`runTag: "stg-mxvezlqh"`, saved in `docs/verification/grammar-cloud-live.json`): all **10/10** hosted Supabase checks pass using isolated disposable test accounts (anonymous RPC denial, direct table overwrite denial, `append_grammar_events` sync, duplicate replay server no-op, offline outbox reload survival, two-device concurrent/offline merge, live `PT409` CAS conflict, RLS cross-account isolation, account-switch guard, and 100% untouched core `learner_progress`).
+  - Applied unified release asset tag `?v=20261220-grammar-pilot` across all changed/new browser modules (`index.html`, `app.mjs`, `grammar.html`, `grammar-app.mjs`, `grammar-store.mjs`).
+- **Remaining before production GitHub Pages release**:
+  - Explicit user approval to open & merge the PR from `feat/grammar-review-pilot` → `main` and deploy to GitHub Pages (additive `grammar_review_state` migration is already active and verified on Supabase).

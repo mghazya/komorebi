@@ -1,0 +1,21 @@
+{
+  "ok": true,
+  "checks": [
+    "word help available",
+    "primary incorrect state explicit",
+    "reload resumes locked first miss",
+    "different follow-up opens",
+    "wrong follow-up shows worked example",
+    "first miss remains in completion",
+    "populated core progress unchanged",
+    "free practice preserves all schedules",
+    "only due pattern selected",
+    "due review has two questions",
+    "360px dashboard has no horizontal overflow",
+    "360px enlarged text word help has no horizontal overflow",
+    "pause keeps resumable draft",
+    "abandon clears draft, not exposure history",
+    "desktop dashboard fits",
+    "zero runtime exceptions"
+  ]
+}
