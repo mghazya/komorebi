@@ -215,8 +215,8 @@
       "packId": "pack:beginner-11",
       "title": "Beginner Pack 11",
       "subtitle": "Past Negative States, Linked Descriptions & Degree",
-      "path": "./authoring/draft-context-pack-11.json",
-      "status": "draft",
+      "path": "./data/context-pack-11.json",
+      "status": "validated",
       "patterns": [
         "grammar:deshita-negative",
         "grammar:adjective-linking-kute-de",
@@ -235,12 +235,12 @@
   "summary": {
     "totalN5GrammarIds": 69,
     "totalN5Meanings": 147,
-    "taughtMeaningsCount": 35,
-    "distinctPatternsTaught": 30,
+    "taughtMeaningsCount": 39,
+    "distinctPatternsTaught": 33,
     "byStatus": {
       "planned": 108,
       "live": 35,
-      "draft": 4
+      "validated": 4
     },
     "flaggedMeaningsCount": 11
   },
@@ -936,12 +936,17 @@
       "prerequisites": [
         "renshuu:735#1"
       ],
-      "linkedWords": [],
+      "linkedWords": [
+        "vocabulary:人"
+      ],
       "packId": "pack:beginner-11",
       "patternId": "grammar:adjective-linking-kute-de",
-      "status": "draft",
-      "taught": false,
-      "exerciseIds": [],
+      "status": "validated",
+      "taught": true,
+      "exerciseIds": [
+        "question:adjective-linking-kute-de-2",
+        "followup:adjective-linking-kute-de-2"
+      ],
       "sourcePolicy": "original-komorebi-content (local Renshuu export used only as structural ID/meaning planning reference; raw exports never uploaded)",
       "flags": []
     },
@@ -2286,12 +2291,22 @@
       "prerequisites": [
         "renshuu:735#1"
       ],
-      "linkedWords": [],
+      "linkedWords": [
+        "vocabulary:山",
+        "vocabulary:大きい",
+        "vocabulary:本",
+        "vocabulary:入る"
+      ],
       "packId": "pack:beginner-11",
       "patternId": "grammar:amari-nai",
-      "status": "draft",
-      "taught": false,
-      "exerciseIds": [],
+      "status": "validated",
+      "taught": true,
+      "exerciseIds": [
+        "question:amari-nai-1",
+        "followup:amari-nai-1",
+        "question:amari-nai-2",
+        "followup:amari-nai-2"
+      ],
       "sourcePolicy": "original-komorebi-content (local Renshuu export used only as structural ID/meaning planning reference; raw exports never uploaded)",
       "flags": []
     },
@@ -3021,12 +3036,19 @@
       "prerequisites": [
         "renshuu:735#1"
       ],
-      "linkedWords": [],
+      "linkedWords": [
+        "vocabulary:川",
+        "vocabulary:大きい",
+        "vocabulary:小さい"
+      ],
       "packId": "pack:beginner-11",
       "patternId": "grammar:adjective-linking-kute-de",
-      "status": "draft",
-      "taught": false,
-      "exerciseIds": [],
+      "status": "validated",
+      "taught": true,
+      "exerciseIds": [
+        "question:adjective-linking-kute-de-1",
+        "followup:adjective-linking-kute-de-1"
+      ],
       "sourcePolicy": "original-komorebi-content (local Renshuu export used only as structural ID/meaning planning reference; raw exports never uploaded)",
       "flags": []
     },
@@ -3293,12 +3315,19 @@
       "prerequisites": [
         "renshuu:735#1"
       ],
-      "linkedWords": [],
+      "linkedWords": [
+        "vocabulary:人"
+      ],
       "packId": "pack:beginner-11",
       "patternId": "grammar:deshita-negative",
-      "status": "draft",
-      "taught": false,
-      "exerciseIds": [],
+      "status": "validated",
+      "taught": true,
+      "exerciseIds": [
+        "question:deshita-negative-1",
+        "followup:deshita-negative-1",
+        "question:deshita-negative-2",
+        "followup:deshita-negative-2"
+      ],
       "sourcePolicy": "original-komorebi-content (local Renshuu export used only as structural ID/meaning planning reference; raw exports never uploaded)",
       "flags": [
         "SPLIT_FROM_743_1: Polite past negative (ではありませんでした / じゃありませんでした) is deferred so Pack 3 focuses cleanly on affirmative でした (743#1)."
