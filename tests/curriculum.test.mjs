@@ -160,7 +160,7 @@ test('loadCurriculum reports integrity-failed levels while loading others, skips
   const SAFE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M0 0h10v10z"/></svg>';
   const UNSAFE_SVG = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>';
 
-  const level1Items = [
+  const level1Subjects = [
     {
       id: 'radical:safe',
       type: 'radical',
@@ -192,7 +192,7 @@ test('loadCurriculum reports integrity-failed levels while loading others, skips
       components: [{ id: 'radical:missing-img', characterImage: './data/radicals/missing.svg' }],
     },
   ];
-  const level2Items = [
+  const level2Subjects = [
     {
       id: 'kanji:二',
       type: 'kanji',
@@ -203,7 +203,7 @@ test('loadCurriculum reports integrity-failed levels while loading others, skips
       dependencies: [],
     },
   ];
-  const level3Items = [
+  const level3Subjects = [
     {
       id: 'kanji:一', // duplicate of level 1 subject
       type: 'kanji',
@@ -241,9 +241,9 @@ test('loadCurriculum reports integrity-failed levels while loading others, skips
 
   const fakeFetch = makeFakeFetch({
     './data/manifest.json': manifest,
-    './data/level-1.json': level1Items,
-    './data/level-2.json': level2Items,
-    './data/level-3.json': level3Items,
+    './data/level-1.json': level1Subjects,
+    './data/level-2.json': level2Subjects,
+    './data/level-3.json': level3Subjects,
     './data/radicals/safe.svg': SAFE_SVG,
     './data/radicals/unsafe.svg': UNSAFE_SVG,
     './data/radicals/missing.svg': { ok: false, status: 500 },

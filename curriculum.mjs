@@ -138,19 +138,17 @@ export async function loadCurriculum({ fetch = globalThis.fetch?.bind(globalThis
   });
 
   const subjects = [];
-  const knownIds = new Set();
+  const seenIds = new Set();
   const warnings = [];
   for (const level of loaded) {
     for (const subject of level.items) {
-      if (knownIds.has(subject.id)) { warnings.push(`Duplicate subject ${subject.id} in level ${level.level} was skipped.`); continue; }
-      knownIds.add(subject.id);
+      if (seenIds.has(subject.id)) { warnings.push(`Duplicate subject ${subject.id} in level ${level.level} was skipped.`); continue; }
+      seenIds.add(subject.id);
       subjects.push(subject);
     }
   }
   const loadedLevels = loaded.filter((l) => l.status === 'loaded').map((l) => l.level);
   if (!loadedLevels.length) throw new CurriculumError('Study data could not be loaded. Please try again.', 'NO_LEVELS');
-  const counts = { total: subjects.length };
-  for (const type of SUBJECT_TYPES) counts[type] = subjects.filter((s) => s.type === type).length;
   const imagePaths = new Set();
   for (const subject of subjects) {
     if (isSafeImagePath(subject.characterImage)) imagePaths.add(subject.characterImage);
@@ -169,11 +167,9 @@ export async function loadCurriculum({ fetch = globalThis.fetch?.bind(globalThis
   return createCurriculum({
     datasetVersion: manifest.datasetVersion,
     subjects,
-    knownIds,
     availableLevels: manifest.levels.map((l) => l.level),
     loadedLevels,
     failedLevels: loaded.filter((l) => l.status === 'failed').map((l) => l.level),
-    counts,
     warnings,
     images,
   });
@@ -210,23 +206,17 @@ export function createCurriculum(data = {}) {
     Array.isArray(data.loadedLevels) ? [...data.loadedLevels] : [...availableLevels]
   );
   const failedLevels = Object.freeze([...(data.failedLevels || [])]);
-  const counts = data.counts && typeof data.counts === 'object'
-    ? Object.freeze({ ...data.counts })
-    : Object.freeze(
-        SUBJECT_TYPES.reduce(
-          (acc, type) => ({ ...acc, [type]: subjects.filter((subject) => subject.type === type).length }),
-          { total: subjects.length }
-        )
-      );
-  const knownIds = data.knownIds instanceof Set ? new Set(data.knownIds) : new Set(subjects.map((subject) => subject.id));
+  const counts = Object.freeze(
+    SUBJECT_TYPES.reduce(
+      (acc, type) => ({ ...acc, [type]: subjects.filter((subject) => subject.type === type).length }),
+      { total: subjects.length }
+    )
+  );
+  const knownIds = new Set(subjects.map((subject) => subject.id));
   const warnings = Object.freeze([...(data.warnings || [])]);
   const datasetVersion = typeof data.datasetVersion === 'string' ? data.datasetVersion : '';
   const levelOptions = Object.freeze({ levels: availableLevels, loadedLevels });
-  const imageMap = data.images instanceof Map
-    ? new Map(data.images)
-    : data.images && typeof data.images === 'object'
-      ? new Map(Object.entries(data.images))
-      : new Map();
+  const imageMap = new Map(data.images || []);
 
   const learnerLevel = (profile) => engineLearnerLevel(subjects, profile, levelOptions);
   const statusOf = (subject, profile, now = Date.now()) =>
