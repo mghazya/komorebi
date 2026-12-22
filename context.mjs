@@ -692,30 +692,7 @@ function buildContextTokens(tokenList, startIdx = 0, activeWordHelp = null) {
   return tokens;
 }
 
-const BLOCKED_SAVE_NOTICE = 'Resolve the cloud connection before making more changes.';
 const DEFAULT_CONTEXT_FAIL_NOTICE = 'Your completion could not be saved right now, so your profile is unchanged.';
-
-function normalizeSaveResult(result, failNotice) {
-  if (result === true) {
-    return { ok: true, blocked: false, notice: null };
-  }
-  if (result === 'blocked') {
-    return { ok: false, blocked: true, notice: BLOCKED_SAVE_NOTICE };
-  }
-  if (result && typeof result === 'object') {
-    const ok = Boolean(result.ok);
-    const blocked = !ok && Boolean(result.blocked);
-    const rawNotice = typeof result.notice === 'string' && result.notice.trim()
-      ? result.notice
-      : null;
-    return {
-      ok,
-      blocked,
-      notice: rawNotice || (ok ? null : (blocked ? BLOCKED_SAVE_NOTICE : failNotice)),
-    };
-  }
-  return { ok: false, blocked: false, notice: failNotice };
-}
 
 /**
  * Create a Practice in Context controller behind an HTML-free seam.
@@ -724,7 +701,9 @@ function normalizeSaveResult(result, failNotice) {
 export function createContextPractice(adapters = {}) {
   const fetchAdapter = adapters.fetch ?? globalThis.fetch?.bind(globalThis);
   const getProfile = typeof adapters.getProfile === 'function' ? adapters.getProfile : () => null;
-  const saveProfile = typeof adapters.saveProfile === 'function' ? adapters.saveProfile : async () => true;
+  const saveProfile = typeof adapters.saveProfile === 'function'
+    ? adapters.saveProfile
+    : async () => ({ ok: true, blocked: false, stale: false, notice: null });
   const getItem = typeof adapters.getItem === 'function' ? adapters.getItem : () => null;
   const onChange = typeof adapters.onChange === 'function' ? adapters.onChange : null;
   const onBusy = typeof adapters.onBusy === 'function' ? adapters.onBusy : null;
@@ -964,34 +943,13 @@ export function createContextPractice(adapters = {}) {
     };
   }
 
-  function captureAsyncGuard(ownerId = getProfile()?.id ?? null) {
-    return {
-      ownerId,
-      asyncToken: ++asyncToken,
-    };
-  }
-
-  function isStaleAsync(guard, { clearSessionOnOwnerChange = false } = {}) {
-    const currentOwnerId = getProfile()?.id ?? null;
-    const isStale = guard.asyncToken !== asyncToken || currentOwnerId !== guard.ownerId;
-    if (!isStale) return false;
-    if (guard.asyncToken === asyncToken) {
-      if (busy) setBusyState(false);
-      saving = false;
-      if (clearSessionOnOwnerChange && currentOwnerId !== guard.ownerId) {
-        session = null;
-      }
-    }
-    return true;
-  }
-
   async function open(packId = CONTEXT_PACK_META.id) {
     if (busy || saving) {
       return makeOutcome({ ok: false, blocked: true });
     }
     const targetPackId = packId || CONTEXT_PACK_META.id;
     const meta = getContextPackMeta(targetPackId);
-    const guard = captureAsyncGuard();
+    const token = ++asyncToken;
 
     setBusyState(true, 'Opening practice pack…');
     let pack;
@@ -1002,7 +960,7 @@ export function createContextPractice(adapters = {}) {
         path: meta?.path,
       });
     } catch (error) {
-      if (isStaleAsync(guard)) {
+      if (token !== asyncToken) {
         return makeOutcome({ ok: false, stale: true });
       }
       setBusyState(false);
@@ -1013,7 +971,7 @@ export function createContextPractice(adapters = {}) {
       });
     }
 
-    if (isStaleAsync(guard)) {
+    if (token !== asyncToken) {
       return makeOutcome({ ok: false, stale: true });
     }
 
@@ -1157,7 +1115,7 @@ export function createContextPractice(adapters = {}) {
       return failSave();
     }
 
-    const guard = captureAsyncGuard(currentProfile.id ?? null);
+    const token = ++asyncToken;
     const nextProfile = recordContextCompletion(currentProfile, session.pack, score, now());
 
     saving = true;
@@ -1174,17 +1132,26 @@ export function createContextPractice(adapters = {}) {
     try {
       result = await saveProfile(nextProfile);
     } catch {
-      result = false;
+      result = { ok: false, blocked: false, stale: false, notice: null };
     }
 
-    if (isStaleAsync(guard, { clearSessionOnOwnerChange: true })) {
+    const ok = Boolean(result?.ok);
+    const blocked = !ok && Boolean(result?.blocked);
+    const stale = Boolean(result?.stale);
+    const notice = typeof result?.notice === 'string' && result.notice.trim()
+      ? result.notice
+      : null;
+
+    if (stale || token !== asyncToken) {
+      if (token === asyncToken) {
+        saving = false;
+      }
       return makeOutcome({ ok: false, stale: true });
     }
 
     saving = false;
-    const normalized = normalizeSaveResult(result, DEFAULT_CONTEXT_FAIL_NOTICE);
-    if (!normalized.ok) {
-      return failSave(normalized.notice, normalized.blocked);
+    if (!ok) {
+      return failSave(notice || DEFAULT_CONTEXT_FAIL_NOTICE, blocked);
     }
 
     session = {
@@ -1196,7 +1163,7 @@ export function createContextPractice(adapters = {}) {
     return makeOutcome({
       ok: true,
       completed: true,
-      ...(normalized.notice ? { notice: normalized.notice } : {}),
+      ...(notice ? { notice } : {}),
     });
   }
 
