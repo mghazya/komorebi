@@ -174,6 +174,7 @@ test('createProfileStore start() loads guest storage losslessly, handles empty/c
   });
   assert.deepEqual(view.capabilities, {
     canSave: true,
+    saveBlockedNotice: null,
     canSignOut: false,
     canTransferGuest: false,
     canImportBackup: true,
@@ -293,7 +294,7 @@ test('createProfileStore save() supports full-profile and updater forms, degrade
     ...store.view().profile,
     progress: { 'rad-1': { stage: 1, availableAt: 1000 } },
   });
-  assert.deepEqual(fullOutcome, { ok: true, blocked: false, notice: null });
+  assert.deepEqual(fullOutcome, { ok: true, blocked: false, stale: false, notice: null });
   assert.equal(store.view().guest.activeSubjectCount, 1);
   assert.equal(changes.length, 1);
   assert.equal(changes[0].guest.activeSubjectCount, 1);
@@ -303,7 +304,7 @@ test('createProfileStore save() supports full-profile and updater forms, degrade
     ...current,
     progress: { ...current.progress, 'kan-1': { stage: 2, availableAt: 2000 } },
   }));
-  assert.deepEqual(updaterOutcome, { ok: true, blocked: false, notice: null });
+  assert.deepEqual(updaterOutcome, { ok: true, blocked: false, stale: false, notice: null });
   assert.equal(store.view().guest.activeSubjectCount, 2);
   assert.equal(changes.length, 2);
   assert.deepEqual(JSON.parse(storage.raw()).profiles[0].progress, {
@@ -401,20 +402,16 @@ test('createProfileStore save() supports full-profile and updater forms, degrade
     ...current,
     progress: { ...current.progress, 'kan-1': { stage: 1, availableAt: 1000 } },
   }));
-  assert.equal(conflictOutcome.ok, false);
-  assert.equal(conflictOutcome.blocked, false);
-  assert.equal(typeof conflictOutcome.notice, 'string');
-  assert.ok(conflictOutcome.notice.length > 0);
+  assert.deepEqual(conflictOutcome, { ok: false, blocked: false, stale: true, notice: null });
   assert.equal(conflictStorage.writes.length, 0);
   assert.equal(conflictStore.view().profile.unlockedLevel, 2);
   assert.deepEqual(conflictStore.view().profile.progress['rad-1'], { stage: 5, availableAt: 9000 });
   assert.equal(conflictEvents.length, 1);
-  assert.deepEqual(conflictEvents[0], {
-    reason: 'guest-conflict',
-    mode: 'guest',
-    ownerId: 'p1',
-    notice: conflictOutcome.notice,
-  });
+  assert.equal(conflictEvents[0].reason, 'guest-conflict');
+  assert.equal(conflictEvents[0].mode, 'guest');
+  assert.equal(conflictEvents[0].ownerId, 'p1');
+  assert.equal(typeof conflictEvents[0].notice, 'string');
+  assert.ok(conflictEvents[0].notice.length > 0);
   assert.equal(conflictChanges.length, 1);
 
   // Retry succeeds against refreshed storage
@@ -422,7 +419,7 @@ test('createProfileStore save() supports full-profile and updater forms, degrade
     ...current,
     progress: { ...current.progress, 'kan-1': { stage: 1, availableAt: 1000 } },
   }));
-  assert.deepEqual(retryOutcome, { ok: true, blocked: false, notice: null });
+  assert.deepEqual(retryOutcome, { ok: true, blocked: false, stale: false, notice: null });
   assert.equal(conflictStorage.writes.length, 1);
 });
 
@@ -748,7 +745,7 @@ test('createProfileStore cloud save(), CAS CONFLICT, retry(), and reload() suppo
     ...cur,
     progress: { ...cur.progress, 'rad-1': { stage: 2, availableAt: 5000 } },
   }));
-  assert.deepEqual(saveB, { ok: true, blocked: false, notice: null });
+  assert.deepEqual(saveB, { ok: true, blocked: false, stale: false, notice: null });
   assert.equal(storeB.view().cloud.revision, 2);
 
   // Device A saves against stale revision 1 -> CONFLICT, retains draft under DRAFT_KEY:u1
@@ -848,7 +845,7 @@ test('createProfileStore enforces AUTH_REQUIRED mode stickiness, two-account dra
     revision: 2,
   });
   const inflightResult = await inflight;
-  assert.equal(inflightResult.ok, false);
+  assert.deepEqual(inflightResult, { ok: false, blocked: false, stale: true, notice: null });
   // u1's draft must NOT be deleted when stale response is discarded
   assert.ok(storage2.raw(`${DRAFT_KEY}:u1`));
   assert.equal(store2.view().busy, false);
@@ -1611,4 +1608,326 @@ test('createProfileStore defers external-auth onOwnerChange until pendingConnect
   }]);
   store.dispose();
 });
+
+test('createProfileStore view().capabilities.saveBlockedNotice reflects unresolved cloud sync only', async () => {
+  const EXPECTED_NOTICE = 'Resolve cloud sync first so your progress can be saved safely.';
+
+  // Guest mode -> null
+  const guestStore = createProfileStore({ storage: createMemoryStorage(), newProfile: makeCreateProfile() });
+  await guestStore.start();
+  assert.equal(guestStore.view().capabilities.saveBlockedNotice, null);
+  guestStore.dispose();
+
+  // Healthy cloud mode -> null (even while busy saving)
+  let resolveSave;
+  const healthyCloud = createMemoryCloud({
+    session: { user: { id: 'u1', email: 'aki@example.com' } },
+    loadProfile: async () => ({
+      profile: { id: 'u1', name: 'Aki', unlockedLevel: 1, progress: {} },
+      revision: 1,
+    }),
+    saveProfile: () => new Promise((resolve) => { resolveSave = resolve; }),
+  });
+  const healthyStore = createProfileStore({ storage: createMemoryStorage(), cloud: healthyCloud });
+  await healthyStore.start();
+  assert.equal(healthyStore.view().capabilities.saveBlockedNotice, null);
+
+  const pendingSave = healthyStore.save((p) => ({ ...p, unlockedLevel: 2 }));
+  assert.equal(healthyStore.view().busy, true);
+  assert.equal(healthyStore.view().capabilities.canSave, false);
+  assert.equal(healthyStore.view().capabilities.saveBlockedNotice, null);
+  resolveSave({ profile: { id: 'u1', name: 'Aki', unlockedLevel: 2, progress: {} }, revision: 2 });
+  await pendingSave;
+  assert.equal(healthyStore.view().capabilities.saveBlockedNotice, null);
+  healthyStore.dispose();
+
+  // Cloud error (e.g. CONFLICT) -> blocked notice
+  const errorCloud = createMemoryCloud({
+    session: { user: { id: 'u1', email: 'aki@example.com' } },
+    loadProfile: async () => ({
+      profile: { id: 'u1', name: 'Aki', unlockedLevel: 1, progress: {} },
+      revision: 1,
+    }),
+    saveProfile: async () => {
+      const err = new Error('Conflict');
+      err.code = 'CONFLICT';
+      throw err;
+    },
+  });
+  const errorStore = createProfileStore({ storage: createMemoryStorage(), cloud: errorCloud });
+  await errorStore.start();
+  await errorStore.save((p) => ({ ...p, unlockedLevel: 2 }));
+  assert.equal(errorStore.view().capabilities.canSave, false);
+  assert.equal(errorStore.view().capabilities.saveBlockedNotice, EXPECTED_NOTICE);
+  errorStore.dispose();
+
+  // Cloud placeholder (loadProfile failed) -> blocked notice
+  const placeholderCloud = createMemoryCloud({
+    session: { user: { id: 'u2', email: 'sora@example.com' } },
+    loadProfile: async () => {
+      const err = new Error('Network unreachable');
+      err.code = 'NETWORK_ERROR';
+      throw err;
+    },
+  });
+  const placeholderStore = createProfileStore({ storage: createMemoryStorage(), cloud: placeholderCloud });
+  await placeholderStore.start();
+  assert.equal(placeholderStore.view().cloud.placeholder, true);
+  assert.equal(placeholderStore.view().capabilities.canSave, false);
+  assert.equal(placeholderStore.view().capabilities.saveBlockedNotice, EXPECTED_NOTICE);
+  placeholderStore.dispose();
+});
+
+function assertSaveOutcomeShape(outcome) {
+  assert.deepEqual(Object.keys(outcome).sort(), ['blocked', 'notice', 'ok', 'stale']);
+  assert.equal(typeof outcome.ok, 'boolean');
+  assert.equal(typeof outcome.blocked, 'boolean');
+  assert.equal(typeof outcome.stale, 'boolean');
+  assert.ok(outcome.notice === null || typeof outcome.notice === 'string');
+}
+
+test('createProfileStore save() returns exact { ok, blocked, stale, notice } shape across every path', async () => {
+  // 1. Guest Profile: success, degraded success, and conflict (stale with single owner-change notice)
+  const guestInitial = {
+    version: 1,
+    activeProfileId: 'g1',
+    profiles: [{ id: 'g1', name: 'Guest 1', unlockedLevel: 1, progress: {} }],
+  };
+  const guestStorage = createMemoryStorage({ [GUEST_STORAGE_KEY]: JSON.stringify(guestInitial) });
+  const guestOwnerEvents = [];
+  const guestStore = createProfileStore({
+    storage: guestStorage,
+    newProfile: makeCreateProfile(),
+    hooks: { onOwnerChange: (evt) => guestOwnerEvents.push(evt) },
+  });
+  await guestStore.start();
+
+  const guestOk = await guestStore.save((p) => ({ ...p, unlockedLevel: 2 }));
+  assertSaveOutcomeShape(guestOk);
+  assert.deepEqual(guestOk, { ok: true, blocked: false, stale: false, notice: null });
+
+  // External tab modifies guest storage -> conflict returns stale: true, notice: null, and emits one owner-change notice
+  guestStorage.setRaw(GUEST_STORAGE_KEY, JSON.stringify({
+    version: 1,
+    activeProfileId: 'g1',
+    profiles: [{ id: 'g1', name: 'Guest 1', unlockedLevel: 3, progress: {} }],
+  }));
+  const guestConflict = await guestStore.save((p) => ({ ...p, unlockedLevel: 4 }));
+  assertSaveOutcomeShape(guestConflict);
+  assert.deepEqual(guestConflict, { ok: false, blocked: false, stale: true, notice: null });
+  assert.equal(guestOwnerEvents.length, 1);
+  assert.equal(guestOwnerEvents[0].reason, 'guest-conflict');
+  assert.equal(typeof guestOwnerEvents[0].notice, 'string');
+  assert.ok(guestOwnerEvents[0].notice.length > 0);
+  guestStore.dispose();
+
+  // Degraded guest storage -> ok: true with warning notice
+  const degradedStore = createProfileStore({
+    storage: { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } },
+    newProfile: makeCreateProfile(),
+  });
+  await degradedStore.start();
+  const guestDegraded = await degradedStore.save((p) => ({ ...p, unlockedLevel: 2 }));
+  assertSaveOutcomeShape(guestDegraded);
+  assert.equal(guestDegraded.ok, true);
+  assert.equal(guestDegraded.blocked, false);
+  assert.equal(guestDegraded.stale, false);
+  assert.equal(typeof guestDegraded.notice, 'string');
+  degradedStore.dispose();
+
+  // 2. Cloud: busy guard, push success, push failure, cloud error (blocked), placeholder (blocked), signed-in mismatch, draft-owner mismatch
+  let saveBehavior = async (profile, revision) => ({ profile, revision: revision + 1 });
+  const cloud = createMemoryCloud({
+    session: { user: { id: 'u1', email: 'aki@example.com' } },
+    loadProfile: async () => ({
+      profile: { id: 'u1', name: 'Aki', unlockedLevel: 1, progress: {} },
+      revision: 1,
+    }),
+    saveProfile: (profile, revision) => saveBehavior(profile, revision),
+  });
+  const store = createProfileStore({ storage: createMemoryStorage(), cloud });
+  await store.start();
+
+  // Busy guard
+  let releaseFirst;
+  saveBehavior = () => new Promise((resolve) => { releaseFirst = resolve; });
+  const firstSave = store.save((p) => ({ ...p, unlockedLevel: 2 }));
+  const busyOutcome = await store.save((p) => ({ ...p, unlockedLevel: 3 }));
+  assertSaveOutcomeShape(busyOutcome);
+  assert.deepEqual(busyOutcome, {
+    ok: false,
+    blocked: true,
+    stale: false,
+    notice: 'Please wait for the current sync to finish.',
+  });
+  releaseFirst({ profile: { id: 'u1', name: 'Aki', unlockedLevel: 2, progress: {} }, revision: 2 });
+  const cloudOk = await firstSave;
+  assertSaveOutcomeShape(cloudOk);
+  assert.deepEqual(cloudOk, { ok: true, blocked: false, stale: false, notice: null });
+
+  // Cloud push failure
+  saveBehavior = async () => {
+    const err = new Error('Server unavailable');
+    err.code = 'NETWORK_ERROR';
+    throw err;
+  };
+  const cloudFail = await store.save((p) => ({ ...p, unlockedLevel: 3 }));
+  assertSaveOutcomeShape(cloudFail);
+  assert.deepEqual(cloudFail, { ok: false, blocked: false, stale: false, notice: 'Server unavailable' });
+
+  // Cloud error (blocked)
+  const cloudErrorBlocked = await store.save((p) => ({ ...p, unlockedLevel: 4 }));
+  assertSaveOutcomeShape(cloudErrorBlocked);
+  assert.deepEqual(cloudErrorBlocked, {
+    ok: false,
+    blocked: true,
+    stale: false,
+    notice: 'Resolve cloud sync first so your progress can be saved safely.',
+  });
+  store.dispose();
+
+  // Cloud placeholder (blocked)
+  const placeholderCloud = createMemoryCloud({
+    session: { user: { id: 'u1', email: 'aki@example.com' } },
+    loadProfile: async () => { throw new Error('Load failed'); },
+  });
+  const placeholderStore = createProfileStore({ storage: createMemoryStorage(), cloud: placeholderCloud });
+  await placeholderStore.start();
+  const placeholderBlocked = await placeholderStore.save((p) => ({ ...p, unlockedLevel: 2 }));
+  assertSaveOutcomeShape(placeholderBlocked);
+  assert.deepEqual(placeholderBlocked, {
+    ok: false,
+    blocked: true,
+    stale: false,
+    notice: 'Resolve cloud sync first so your progress can be saved safely.',
+  });
+  placeholderStore.dispose();
+
+  // Signed-in user mismatch before save
+  const mismatchCloud = createMemoryCloud({
+    session: { user: { id: 'u1', email: 'aki@example.com' } },
+    loadProfile: async () => ({
+      profile: { id: 'u1', name: 'Aki', unlockedLevel: 1, progress: {} },
+      revision: 1,
+    }),
+  });
+  const mismatchStore = createProfileStore({ storage: createMemoryStorage(), cloud: mismatchCloud });
+  await mismatchStore.start();
+  mismatchCloud.setSession({ user: { id: 'u2', email: 'mika@example.com' } });
+  const mismatchOutcome = await mismatchStore.save((p) => ({ ...p, unlockedLevel: 2 }));
+  assertSaveOutcomeShape(mismatchOutcome);
+  assert.deepEqual(mismatchOutcome, {
+    ok: false,
+    blocked: false,
+    stale: false,
+    notice: 'Sign in again to save your cloud progress.',
+  });
+  mismatchStore.dispose();
+
+  // Draft-owner mismatch inside pushPending (session switches while persisting local draft)
+  const draftMismatchCloud = createMemoryCloud({
+    session: { user: { id: 'u1', email: 'aki@example.com' } },
+    loadProfile: async () => ({
+      profile: { id: 'u1', name: 'Aki', unlockedLevel: 1, progress: {} },
+      revision: 1,
+    }),
+  });
+  const draftSwitchStorage = {
+    getItem: () => null,
+    setItem(key) {
+      if (key === `${DRAFT_KEY}:u1`) {
+        draftMismatchCloud.setSession({ user: { id: 'u2', email: 'mika@example.com' } });
+      }
+    },
+    removeItem: () => {},
+  };
+  const draftMismatchStore = createProfileStore({ storage: draftSwitchStorage, cloud: draftMismatchCloud });
+  await draftMismatchStore.start();
+  const draftMismatchOutcome = await draftMismatchStore.save((p) => ({ ...p, unlockedLevel: 2 }));
+  assertSaveOutcomeShape(draftMismatchOutcome);
+  assert.deepEqual(draftMismatchOutcome, {
+    ok: false,
+    blocked: false,
+    stale: false,
+    notice: 'Sign in again as the account that owns this progress.',
+  });
+  draftMismatchStore.dispose();
+});
+
+test('createProfileStore cloud save() returns stale when owner changes mid-flight (epoch move or user change, resolve or reject)', async () => {
+  // 1. Signed-in user changes mid-flight and cloud.saveProfile rejects -> stale, not generic failure
+  let rejectSave1;
+  const cloud1 = createMemoryCloud({
+    session: { user: { id: 'u1', email: 'aki@example.com' } },
+    loadProfile: async () => ({
+      profile: { id: 'u1', name: 'Aki', unlockedLevel: 1, progress: {} },
+      revision: 1,
+    }),
+    saveProfile: () => new Promise((_, reject) => { rejectSave1 = reject; }),
+  });
+  const store1 = createProfileStore({ storage: createMemoryStorage(), cloud: cloud1 });
+  await store1.start();
+
+  const save1 = store1.save((p) => ({ ...p, unlockedLevel: 2 }));
+  cloud1.setSession({ user: { id: 'u2', email: 'mika@example.com' } });
+  rejectSave1(new Error('Network aborted'));
+  const outcome1 = await save1;
+  assertSaveOutcomeShape(outcome1);
+  assert.deepEqual(outcome1, { ok: false, blocked: false, stale: true, notice: null });
+  assert.equal(store1.view().cloud.error, '');
+  store1.dispose();
+
+  // 2. Store epoch moves via external auth storage event (sign-out in another tab) while save is in flight and rejects -> stale
+  let rejectSave2;
+  const events2 = createMemoryEvents();
+  const cloud2 = createMemoryCloud({
+    session: { user: { id: 'u1', email: 'aki@example.com' } },
+    loadProfile: async () => ({
+      profile: { id: 'u1', name: 'Aki', unlockedLevel: 1, progress: {} },
+      revision: 1,
+    }),
+    saveProfile: () => new Promise((_, reject) => { rejectSave2 = reject; }),
+  });
+  const store2 = createProfileStore({ storage: createMemoryStorage(), cloud: cloud2, events: events2 });
+  await store2.start();
+
+  const save2 = store2.save((p) => ({ ...p, unlockedLevel: 2 }));
+  cloud2.setSession(null);
+  await events2.dispatch('storage', { key: AUTH_STORAGE_KEY });
+  rejectSave2(new Error('Unauthorized'));
+  const outcome2 = await save2;
+  assertSaveOutcomeShape(outcome2);
+  assert.deepEqual(outcome2, { ok: false, blocked: false, stale: true, notice: null });
+  assert.equal(store2.view().mode, 'guest');
+  store2.dispose();
+
+  // 3. Store epoch moves via external auth storage event (account switch) while save is in flight and resolves -> stale
+  let resolveSave3;
+  const events3 = createMemoryEvents();
+  const cloud3 = createMemoryCloud({
+    session: { user: { id: 'u1', email: 'aki@example.com' } },
+    loadProfile: async () => {
+      const id = cloud3.getSession()?.user?.id;
+      return {
+        profile: { id, name: id === 'u2' ? 'Mika' : 'Aki', unlockedLevel: 1, progress: {} },
+        revision: 1,
+      };
+    },
+    saveProfile: () => new Promise((resolve) => { resolveSave3 = resolve; }),
+  });
+  const store3 = createProfileStore({ storage: createMemoryStorage(), cloud: cloud3, events: events3 });
+  await store3.start();
+
+  const save3 = store3.save((p) => ({ ...p, unlockedLevel: 2 }));
+  cloud3.setSession({ user: { id: 'u2', email: 'mika@example.com' } });
+  await events3.dispatch('storage', { key: AUTH_STORAGE_KEY });
+  resolveSave3({ profile: { id: 'u1', name: 'Aki', unlockedLevel: 2, progress: {} }, revision: 2 });
+  const outcome3 = await save3;
+  assertSaveOutcomeShape(outcome3);
+  assert.deepEqual(outcome3, { ok: false, blocked: false, stale: true, notice: null });
+  assert.equal(store3.view().ownerId, 'u2');
+  store3.dispose();
+});
+
+
 

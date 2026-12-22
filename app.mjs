@@ -121,6 +121,7 @@ function syncBusyCover() {
 }
 async function saveSettingsUpdate(updater, successMessage) {
   const out = await profileStore.save(updater);
+  if (out.stale) return;
   if (out.ok) {
     render();
     if (out.notice) toast(out.notice);
@@ -324,8 +325,8 @@ async function graduatePlacementLevel() {
 function canStartSession() {
   if (isBusy()) return false;
   const pv = profileStore.view();
-  if (pv.mode === 'cloud' && (pv.cloud.error || pv.cloud.placeholder)) {
-    toast('Resolve cloud sync first so your progress can be saved safely.');
+  if (pv.capabilities.saveBlockedNotice) {
+    toast(pv.capabilities.saveBlockedNotice);
     return false;
   }
   return true;
