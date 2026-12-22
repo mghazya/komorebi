@@ -1,0 +1,640 @@
+{
+  "schemaVersion": 1,
+  "id": "pack:beginner-11",
+  "title": "Beginner Pack 11",
+  "subtitle": "Past Negative States, Linked Descriptions & Degree",
+  "label": "3 patterns · 6 questions",
+  "level": 2,
+  "status": "draft",
+  "prerequisites": [
+    "pack:beginner-3",
+    "pack:beginner-7",
+    "pack:beginner-9"
+  ],
+  "rationale": "Builds on Pack 3’s でした, Pack 7’s い-adjectives and 〜くないです, and Pack 9’s な-adjectives: (1) ではありませんでした completes the polite copula table for past negative nouns and な-adjectives, (2) 〜くて / 〜で links two adjectives or noun descriptions smoothly in one clause, and (3) あまり 〜ないです / 〜ません expresses “not very / not much” with mandatory negative agreement.",
+  "description": "State what something was not with ではありませんでした, link two descriptions with 〜くて and 〜で, and soften negatives with あまり 〜ないです / 〜ません.",
+  "sources": [
+    "Original Komorebi sentences, explanations, glosses, distractors, follow-ups, and worked examples.",
+    "Planned against Renshuu N5 grammar inventory IDs 743#2, 739#1, 112#6, and 463#1."
+  ],
+  "patterns": [
+    {
+      "id": "grammar:deshita-negative",
+      "order": 1,
+      "renshuuGrammarId": "743",
+      "renshuuMeaningIndex": 2,
+      "renshuuRef": "743#2",
+      "pattern": "[Noun / な-Adjective] ではありませんでした",
+      "gloss": "was / were not (polite past negative)",
+      "readingNote": "ではありませんでした is the polite past negative of です (read は as わ: de wa arimasen deshita).",
+      "summary": "In Pack 3, you learned でした (“was / were”). To say a noun or な-adjective was NOT something in polite past tense, use ではありませんでした (“was not / were not”).",
+      "subjectIds": [
+        "kanji:人",
+        "kanji:日",
+        "vocabulary:人"
+      ],
+      "examples": [
+        {
+          "id": "example:deshita-negative-1",
+          "japanese": "昨日は休みではありませんでした。",
+          "reading": "きのうは やすみ ではありませんでした。",
+          "gloss": "昨日 yesterday · 休み day off · ではありませんでした was not",
+          "english": "Yesterday was not a day off."
+        },
+        {
+          "id": "example:deshita-negative-2",
+          "japanese": "あの部屋は静かではありませんでした。",
+          "reading": "あの へやは しずか ではありませんでした。",
+          "gloss": "あの部屋 that room · 静か quiet · ではありませんでした was not",
+          "english": "That room was not quiet."
+        }
+      ],
+      "questions": [
+        {
+          "id": "question:deshita-negative-1",
+          "patternId": "grammar:deshita-negative",
+          "kind": "cloze",
+          "isFreshSentence": false,
+          "prompt": "Choose the polite past negative ending for “Yesterday was not a day off”:",
+          "japanese": "昨日は休み（　）。",
+          "targetMeaning": "Yesterday was not a day off.",
+          "reading": "きのうは やすみ（　）。",
+          "gloss": "昨日 yesterday · 休み day off",
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "ではありませんでした",
+              "lang": "ja",
+              "explanation": "That’s right! ではありませんでした is the polite past negative copula (“Yesterday was not a day off”)."
+            },
+            {
+              "id": "B",
+              "text": "でした",
+              "lang": "ja",
+              "explanation": "Not quite. でした is polite past affirmative (“Yesterday was a day off”), not negative."
+            },
+            {
+              "id": "C",
+              "text": "ではありません",
+              "lang": "ja",
+              "explanation": "Not quite. ではありません is present/future negative (“is not”), whereas 昨日 (yesterday) needs past tense ではありませんでした."
+            }
+          ],
+          "words": [
+            { "text": "昨日", "kana": "きのう", "romaji": "kinou", "meaning": "yesterday" },
+            { "text": "は", "kana": "わ", "romaji": "wa", "meaning": "topic marker" },
+            { "text": "休み", "kana": "やすみ", "romaji": "yasumi", "meaning": "day off; holiday" },
+            { "text": "（　）", "blank": true },
+            { "text": "。", "punctuation": true }
+          ],
+          "followUp": {
+            "id": "followup:deshita-negative-1",
+            "kind": "cloze",
+            "prompt": "Follow-up check — Choose the polite past negative ending for “It did not rain yesterday”:",
+            "japanese": "昨日は雨（　）。",
+            "targetMeaning": "Yesterday was not rain (It did not rain yesterday).",
+            "reading": "きのうは あめ（　）。",
+            "gloss": "昨日 yesterday · 雨 rain",
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "でした",
+                "lang": "ja",
+                "explanation": "Not quite. 雨でした means “Yesterday was rain (It rained yesterday),” which is affirmative."
+              },
+              {
+                "id": "B",
+                "text": "ではありませんでした",
+                "lang": "ja",
+                "explanation": "That’s right! 雨ではありませんでした puts the noun 雨 (“rain”) into the polite past negative."
+              },
+              {
+                "id": "C",
+                "text": "います",
+                "lang": "ja",
+                "explanation": "Not quite. います states that a living being exists; it does not negate a past noun statement."
+              }
+            ],
+            "workedExample": {
+              "japanese": "昨日は雨ではありませんでした。",
+              "reading": "きのうは あめ ではありませんでした。",
+              "english": "Yesterday was not rain (It did not rain yesterday).",
+              "breakdown": "Step 1: 昨日は sets yesterday as the topic. Step 2: 雨 names the weather noun. Step 3: Add ではありませんでした for polite past negative (“was not”)."
+            },
+            "words": [
+              { "text": "昨日", "kana": "きのう", "romaji": "kinou", "meaning": "yesterday" },
+              { "text": "は", "kana": "わ", "romaji": "wa", "meaning": "topic marker" },
+              { "text": "雨", "kana": "あめ", "romaji": "ame", "meaning": "rain" },
+              { "text": "（　）", "blank": true },
+              { "text": "。", "punctuation": true }
+            ]
+          }
+        },
+        {
+          "id": "question:deshita-negative-2",
+          "patternId": "grammar:deshita-negative",
+          "kind": "comprehension",
+          "isFreshSentence": true,
+          "prompt": "What does this sentence mean?",
+          "japanese": "あの人は学生ではありませんでした。",
+          "reading": "あの ひとは がくせい ではありませんでした。",
+          "gloss": "あの人 that person · 学生 student · ではありませんでした was not",
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "That person is a student.",
+              "lang": "en",
+              "explanation": "Not quite. That ignores both the negative ではありません and the past でした."
+            },
+            {
+              "id": "B",
+              "text": "That person was not a student.",
+              "lang": "en",
+              "explanation": "That’s right! 学生ではありませんでした is polite past negative: “was not a student.”"
+            },
+            {
+              "id": "C",
+              "text": "That person was a student.",
+              "lang": "en",
+              "explanation": "Not quite. “Was a student” would be 学生でした; ではありませんでした makes it negative."
+            }
+          ],
+          "words": [
+            { "text": "あの", "kana": "あの", "romaji": "ano", "meaning": "that (over there)" },
+            { "text": "人", "kana": "ひと", "romaji": "hito", "meaning": "person" },
+            { "text": "は", "kana": "わ", "romaji": "wa", "meaning": "topic marker" },
+            { "text": "学生", "kana": "がくせい", "romaji": "gakusei", "meaning": "student" },
+            { "text": "ではありませんでした", "kana": "でわありませんでした", "romaji": "de wa arimasen deshita", "meaning": "was / were not (polite past negative)" },
+            { "text": "。", "punctuation": true }
+          ],
+          "followUp": {
+            "id": "followup:deshita-negative-2",
+            "kind": "comprehension",
+            "prompt": "Follow-up check — What does this new sentence mean?",
+            "japanese": "ここは古い店ではありませんでした。",
+            "reading": "ここは ふるい みせ ではありませんでした。",
+            "gloss": "ここ here · 古い old · 店 shop · ではありませんでした was not",
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "This place is an old shop.",
+                "lang": "en",
+                "explanation": "Not quite. ではありませんでした expresses past negative (“was not”), not present affirmative."
+              },
+              {
+                "id": "B",
+                "text": "This place was an old shop.",
+                "lang": "en",
+                "explanation": "Not quite. “Was an old shop” would be 古い店でした without the negative ではありません."
+              },
+              {
+                "id": "C",
+                "text": "This place was not an old shop.",
+                "lang": "en",
+                "explanation": "That’s right! 古い店ではありませんでした means “was not an old shop.”"
+              }
+            ],
+            "workedExample": {
+              "japanese": "ここは古い店ではありませんでした。",
+              "reading": "ここは ふるい みせ ではありませんでした。",
+              "english": "This place was not an old shop.",
+              "breakdown": "Step 1: ここは marks “here / this place.” Step 2: 古い店 means “an old shop.” Step 3: ではありませんでした negates it in the past (“was not”)."
+            },
+            "words": [
+              { "text": "ここ", "kana": "ここ", "romaji": "koko", "meaning": "here; this place" },
+              { "text": "は", "kana": "わ", "romaji": "wa", "meaning": "topic marker" },
+              { "text": "古い", "kana": "ふるい", "romaji": "furui", "meaning": "old (for things)" },
+              { "text": "店", "kana": "みせ", "romaji": "mise", "meaning": "shop" },
+              { "text": "ではありませんでした", "kana": "でわありませんでした", "romaji": "de wa arimasen deshita", "meaning": "was / were not (polite past negative)" },
+              { "text": "。", "punctuation": true }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "grammar:adjective-linking-kute-de",
+      "order": 2,
+      "renshuuGrammarId": "739",
+      "renshuuMeaningIndex": 1,
+      "renshuuRef": "739#1 (paired with 112#6)",
+      "pattern": "[い-Adj] くて / [な-Adj・Noun] で",
+      "gloss": "linking two descriptions (“A and B”)",
+      "readingNote": "For い-adjectives, drop final い and add くて (長い → 長くて). For な-adjectives and nouns, add で (静か → 静かで, 先生 → 先生で).",
+      "summary": "To connect two descriptions about the same subject, do not use と between adjectives. Instead, change an い-adjective’s final い to くて (長くて大きいです = “long and big”), or add で after a な-adjective or noun (静かで新しいです = “quiet and new”).",
+      "subjectIds": [
+        "kanji:川",
+        "kanji:大",
+        "kanji:小",
+        "vocabulary:川",
+        "vocabulary:大きい",
+        "vocabulary:小さい"
+      ],
+      "examples": [
+        {
+          "id": "example:adjective-linking-kute-de-1",
+          "japanese": "この川は長くて大きいです。",
+          "reading": "この かわは ながくて おおきいです。",
+          "gloss": "この川 this river · 長くて long and · 大きいです is big",
+          "english": "This river is long and big."
+        },
+        {
+          "id": "example:adjective-linking-kute-de-2",
+          "japanese": "その部屋は静かで新しいです。",
+          "reading": "その へやは しずかで あたらしいです。",
+          "gloss": "その部屋 that room · 静かで quiet and · 新しいです is new",
+          "english": "That room is quiet and new."
+        }
+      ],
+      "questions": [
+        {
+          "id": "question:adjective-linking-kute-de-1",
+          "patternId": "grammar:adjective-linking-kute-de",
+          "kind": "cloze",
+          "isFreshSentence": false,
+          "prompt": "Choose the linking form of 長い (long) to say “This river is long and big”:",
+          "japanese": "この川は（　）大きいです。",
+          "targetMeaning": "This river is long and big.",
+          "reading": "この かわは（　）おおきいです。",
+          "gloss": "この川 this river · 大きいです is big",
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "長いと",
+              "lang": "ja",
+              "explanation": "Not quite. と joins nouns (山と川), not adjectives; い-adjectives link with 〜くて."
+            },
+            {
+              "id": "B",
+              "text": "長いで",
+              "lang": "ja",
+              "explanation": "Not quite. で links な-adjectives and nouns, not い-adjectives like 長い."
+            },
+            {
+              "id": "C",
+              "text": "長くて",
+              "lang": "ja",
+              "explanation": "That’s right! Drop the final い of 長い and add くて to link two adjectives: 長くて大きいです."
+            }
+          ],
+          "words": [
+            { "text": "この", "kana": "この", "romaji": "kono", "meaning": "this" },
+            { "text": "川", "kana": "かわ", "romaji": "kawa", "meaning": "river" },
+            { "text": "は", "kana": "わ", "romaji": "wa", "meaning": "topic marker" },
+            { "text": "（　）", "blank": true },
+            { "text": "大きい", "kana": "おおきい", "romaji": "ookii", "meaning": "big" },
+            { "text": "です", "kana": "です", "romaji": "desu", "meaning": "polite ending" },
+            { "text": "。", "punctuation": true }
+          ],
+          "followUp": {
+            "id": "followup:adjective-linking-kute-de-1",
+            "kind": "cloze",
+            "prompt": "Follow-up check — Choose the linking form of 小さい (small) to say “This box is small and light”:",
+            "japanese": "この箱は（　）軽いです。",
+            "targetMeaning": "This box is small and light.",
+            "reading": "この はこは（　）かるいです。",
+            "gloss": "この箱 this box · 軽いです is light",
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "小さくて",
+                "lang": "ja",
+                "explanation": "That’s right! 小さい is an い-adjective, so drop い and add くて: 小さくて軽いです."
+              },
+              {
+                "id": "B",
+                "text": "小さいと",
+                "lang": "ja",
+                "explanation": "Not quite. と connects nouns, not two adjectives."
+              },
+              {
+                "id": "C",
+                "text": "小さいで",
+                "lang": "ja",
+                "explanation": "Not quite. で is for な-adjectives and nouns; い-adjectives use 〜くて."
+              }
+            ],
+            "workedExample": {
+              "japanese": "この箱は小さくて軽いです。",
+              "reading": "この はこは ちいさくて かるいです。",
+              "english": "This box is small and light.",
+              "breakdown": "Step 1: Start with い-adjective 小さい (“small”). Step 2: Replace the final い with くて → 小さくて. Step 3: Follow with the second adjective 軽いです (“is light”)."
+            },
+            "words": [
+              { "text": "この", "kana": "この", "romaji": "kono", "meaning": "this" },
+              { "text": "箱", "kana": "はこ", "romaji": "hako", "meaning": "box" },
+              { "text": "は", "kana": "わ", "romaji": "wa", "meaning": "topic marker" },
+              { "text": "（　）", "blank": true },
+              { "text": "軽い", "kana": "かるい", "romaji": "karui", "meaning": "light (weight)" },
+              { "text": "です", "kana": "です", "romaji": "desu", "meaning": "polite ending" },
+              { "text": "。", "punctuation": true }
+            ]
+          }
+        },
+        {
+          "id": "question:adjective-linking-kute-de-2",
+          "patternId": "grammar:adjective-linking-kute-de",
+          "kind": "cloze",
+          "isFreshSentence": true,
+          "prompt": "Choose the connector after な-adjective 静か (quiet) to say “That room is quiet and new”:",
+          "japanese": "その部屋は静か（　）新しいです。",
+          "targetMeaning": "That room is quiet and new.",
+          "reading": "その へやは しずか（　）あたらしいです。",
+          "gloss": "その部屋 that room · 静か quiet · 新しいです is new",
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "で",
+              "lang": "ja",
+              "explanation": "That’s right! な-adjectives like 静か link to the next description with で: 静かで新しいです."
+            },
+            {
+              "id": "B",
+              "text": "くて",
+              "lang": "ja",
+              "explanation": "Not quite. くて attaches to い-adjective stems, not な-adjectives like 静か."
+            },
+            {
+              "id": "C",
+              "text": "と",
+              "lang": "ja",
+              "explanation": "Not quite. と lists nouns together; linking descriptions after 静か requires で."
+            }
+          ],
+          "words": [
+            { "text": "その", "kana": "その", "romaji": "sono", "meaning": "that" },
+            { "text": "部屋", "kana": "へや", "romaji": "heya", "meaning": "room" },
+            { "text": "は", "kana": "わ", "romaji": "wa", "meaning": "topic marker" },
+            { "text": "静か", "kana": "しずか", "romaji": "shizuka", "meaning": "quiet (な-adjective)" },
+            { "text": "（　）", "blank": true },
+            { "text": "新しい", "kana": "あたらしい", "romaji": "atarashii", "meaning": "new" },
+            { "text": "です", "kana": "です", "romaji": "desu", "meaning": "polite ending" },
+            { "text": "。", "punctuation": true }
+          ],
+          "followUp": {
+            "id": "followup:adjective-linking-kute-de-2",
+            "kind": "cloze",
+            "prompt": "Follow-up check — Choose the connector after noun 先生 (teacher) to say “That person is a teacher and is kind”:",
+            "japanese": "あの人は先生（　）親切です。",
+            "targetMeaning": "That person is a teacher and is kind.",
+            "reading": "あの ひとは せんせい（　）しんせつ です。",
+            "gloss": "あの人 that person · 先生 teacher · 親切です is kind",
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "くて",
+                "lang": "ja",
+                "explanation": "Not quite. くて is only for い-adjectives, not nouns like 先生."
+              },
+              {
+                "id": "B",
+                "text": "を",
+                "lang": "ja",
+                "explanation": "Not quite. を marks the direct object of an action verb; it does not link two descriptions."
+              },
+              {
+                "id": "C",
+                "text": "で",
+                "lang": "ja",
+                "explanation": "That’s right! Nouns (and な-adjectives) link to a second description with で: 先生で親切です."
+              }
+            ],
+            "workedExample": {
+              "japanese": "あの人は先生で親切です。",
+              "reading": "あの ひとは せんせいで しんせつ です。",
+              "english": "That person is a teacher and is kind.",
+              "breakdown": "Step 1: 先生 is a noun. Step 2: Add で (先生で) to link it to the next predicate. Step 3: Finish with 親切です (“is kind”)."
+            },
+            "words": [
+              { "text": "あの", "kana": "あの", "romaji": "ano", "meaning": "that (over there)" },
+              { "text": "人", "kana": "ひと", "romaji": "hito", "meaning": "person" },
+              { "text": "は", "kana": "わ", "romaji": "wa", "meaning": "topic marker" },
+              { "text": "先生", "kana": "せんせい", "romaji": "sensei", "meaning": "teacher" },
+              { "text": "（　）", "blank": true },
+              { "text": "親切", "kana": "しんせつ", "romaji": "shinsetsu", "meaning": "kind (な-adjective)" },
+              { "text": "です", "kana": "です", "romaji": "desu", "meaning": "polite ending" },
+              { "text": "。", "punctuation": true }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "grammar:amari-nai",
+      "order": 3,
+      "renshuuGrammarId": "463",
+      "renshuuMeaningIndex": 1,
+      "renshuuRef": "463#1",
+      "pattern": "あまり 〜ないです / 〜ません",
+      "gloss": "not very / not much",
+      "readingNote": "あまり must pair with a negative predicate (〜くないです for い-adjectives, 〜ではありません for な-adjectives/nouns, or 〜ません for verbs).",
+      "summary": "Place あまり before a negative adjective or verb to say “not very” or “not much” (この山はあまり大きくないです = “This mountain is not very big”). Never pair あまり with an affirmative ending when expressing “not very.”",
+      "subjectIds": [
+        "kanji:山",
+        "kanji:大",
+        "kanji:本",
+        "kanji:入",
+        "vocabulary:山",
+        "vocabulary:大きい",
+        "vocabulary:本",
+        "vocabulary:入る"
+      ],
+      "examples": [
+        {
+          "id": "example:amari-nai-1",
+          "japanese": "この山はあまり大きくないです。",
+          "reading": "この やまは あまり おおきくないです。",
+          "gloss": "この山 this mountain · あまり not very · 大きくないです is not big",
+          "english": "This mountain is not very big."
+        },
+        {
+          "id": "example:amari-nai-2",
+          "japanese": "私はその店にあまり入りません。",
+          "reading": "わたしは その みせに あまり はいりません。",
+          "gloss": "私 I · その店 that shop · あまり not much · 入りません do not enter",
+          "english": "I do not go into that shop very much."
+        }
+      ],
+      "questions": [
+        {
+          "id": "question:amari-nai-1",
+          "patternId": "grammar:amari-nai",
+          "kind": "comprehension",
+          "isFreshSentence": false,
+          "prompt": "What does this sentence mean?",
+          "japanese": "この山はあまり大きくないです。",
+          "reading": "この やまは あまり おおきくないです。",
+          "gloss": "この山 this mountain · あまり not very · 大きくないです is not big",
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "This mountain is very big.",
+              "lang": "en",
+              "explanation": "Not quite. あまり paired with negative 大きくないです means “not very big,” not “very big.”"
+            },
+            {
+              "id": "B",
+              "text": "This mountain is not very big.",
+              "lang": "en",
+              "explanation": "That’s right! あまり + 大きくないです softens the negative to “not very big.”"
+            },
+            {
+              "id": "C",
+              "text": "This mountain is not small.",
+              "lang": "en",
+              "explanation": "Not quite. 大きくないです negates 大きい (“big”), not 小さい (“small”)."
+            }
+          ],
+          "words": [
+            { "text": "この", "kana": "この", "romaji": "kono", "meaning": "this" },
+            { "text": "山", "kana": "やま", "romaji": "yama", "meaning": "mountain" },
+            { "text": "は", "kana": "わ", "romaji": "wa", "meaning": "topic marker" },
+            { "text": "あまり", "kana": "あまり", "romaji": "amari", "meaning": "not very; not much (with negative)" },
+            { "text": "大きくない", "kana": "おおきくない", "romaji": "ookikunai", "meaning": "not big" },
+            { "text": "です", "kana": "です", "romaji": "desu", "meaning": "polite ending" },
+            { "text": "。", "punctuation": true }
+          ],
+          "followUp": {
+            "id": "followup:amari-nai-1",
+            "kind": "comprehension",
+            "prompt": "Follow-up check — What does this new sentence mean?",
+            "japanese": "この本はあまり新しくないです。",
+            "reading": "この ほんは あまり あたらしくないです。",
+            "gloss": "この本 this book · あまり not very · 新しくないです is not new",
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "This book is not very new.",
+                "lang": "en",
+                "explanation": "That’s right! あまり + 新しくないです means “is not very new.”"
+              },
+              {
+                "id": "B",
+                "text": "This book is very new.",
+                "lang": "en",
+                "explanation": "Not quite. 新しくないです is negative, and あまり softens it to “not very new.”"
+              },
+              {
+                "id": "C",
+                "text": "This book is very long.",
+                "lang": "en",
+                "explanation": "Not quite. 新しい means “new” (not “long”), and あまり + 〜くないです is negative."
+              }
+            ],
+            "workedExample": {
+              "japanese": "この本はあまり新しくないです。",
+              "reading": "この ほんは あまり あたらしくないです。",
+              "english": "This book is not very new.",
+              "breakdown": "Step 1: この本は sets “this book” as the topic. Step 2: あまり signals a softened negative (“not very”). Step 3: 新しくないです completes the negative adjective (“is not new”)."
+            },
+            "words": [
+              { "text": "この", "kana": "この", "romaji": "kono", "meaning": "this" },
+              { "text": "本", "kana": "ほん", "romaji": "hon", "meaning": "book" },
+              { "text": "は", "kana": "わ", "romaji": "wa", "meaning": "topic marker" },
+              { "text": "あまり", "kana": "あまり", "romaji": "amari", "meaning": "not very; not much (with negative)" },
+              { "text": "新しくない", "kana": "あたらしくない", "romaji": "atarashikunai", "meaning": "not new" },
+              { "text": "です", "kana": "です", "romaji": "desu", "meaning": "polite ending" },
+              { "text": "。", "punctuation": true }
+            ]
+          }
+        },
+        {
+          "id": "question:amari-nai-2",
+          "patternId": "grammar:amari-nai",
+          "kind": "cloze",
+          "isFreshSentence": true,
+          "prompt": "Choose the verb form that agrees with あまり (“not very much”):",
+          "japanese": "私はその店にあまり（　）。",
+          "targetMeaning": "I do not enter that shop very much.",
+          "reading": "わたしは その みせに あまり（　）。",
+          "gloss": "私 I · その店 that shop · あまり not very much",
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "入ります",
+              "lang": "ja",
+              "explanation": "Not quite. あまり requires a negative verb ending (〜ません) to mean “not very much,” not affirmative 入ります."
+            },
+            {
+              "id": "B",
+              "text": "入りました",
+              "lang": "ja",
+              "explanation": "Not quite. 入りました is affirmative past (“entered”), which does not agree with あまり (“not very much”)."
+            },
+            {
+              "id": "C",
+              "text": "入りません",
+              "lang": "ja",
+              "explanation": "That’s right! あまり pairs with polite negative 入りません to mean “I do not enter that shop very much.”"
+            }
+          ],
+          "words": [
+            { "text": "私", "kana": "わたし", "romaji": "watashi", "meaning": "I; me" },
+            { "text": "は", "kana": "わ", "romaji": "wa", "meaning": "topic marker" },
+            { "text": "その", "kana": "その", "romaji": "sono", "meaning": "that" },
+            { "text": "店", "kana": "みせ", "romaji": "mise", "meaning": "shop" },
+            { "text": "に", "kana": "に", "romaji": "ni", "meaning": "destination marker" },
+            { "text": "あまり", "kana": "あまり", "romaji": "amari", "meaning": "not very; not much (with negative)" },
+            { "text": "（　）", "blank": true },
+            { "text": "。", "punctuation": true }
+          ],
+          "followUp": {
+            "id": "followup:amari-nai-2",
+            "kind": "cloze",
+            "prompt": "Follow-up check — Choose the adjective form that agrees with あまり (“not very big”):",
+            "japanese": "あの部屋はあまり（　）。",
+            "targetMeaning": "That room is not very big.",
+            "reading": "あの へやは あまり（　）。",
+            "gloss": "あの部屋 that room · あまり not very",
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "大きいです",
+                "lang": "ja",
+                "explanation": "Not quite. 大きいです is affirmative, whereas あまり (“not very”) requires the negative form 大きくないです."
+              },
+              {
+                "id": "B",
+                "text": "大きくないです",
+                "lang": "ja",
+                "explanation": "That’s right! あまり pairs with negative 大きくないです to say “That room is not very big.”"
+              },
+              {
+                "id": "C",
+                "text": "大きいでした",
+                "lang": "ja",
+                "explanation": "Not quite. い-adjectives do not take でした directly, and あまり requires a negative ending."
+              }
+            ],
+            "workedExample": {
+              "japanese": "あの部屋はあまり大きくないです。",
+              "reading": "あの へやは あまり おおきくないです。",
+              "english": "That room is not very big.",
+              "breakdown": "Step 1: あの部屋は sets “that room” as the topic. Step 2: あまり requires a negative ending. Step 3: Change 大きい to negative 大きくないです."
+            },
+            "words": [
+              { "text": "あの", "kana": "あの", "romaji": "ano", "meaning": "that (over there)" },
+              { "text": "部屋", "kana": "へや", "romaji": "heya", "meaning": "room" },
+              { "text": "は", "kana": "わ", "romaji": "wa", "meaning": "topic marker" },
+              { "text": "あまり", "kana": "あまり", "romaji": "amari", "meaning": "not very; not much (with negative)" },
+              { "text": "（　）", "blank": true },
+              { "text": "。", "punctuation": true }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

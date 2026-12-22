@@ -9,11 +9,11 @@
 
 - **Total JLPT N5 Grammar IDs**: 69
 - **Total JLPT N5 Distinct Meanings Tracked**: 147
-- **Distinct Patterns Taught Across Packs 1–10**: 30 patterns (60 primary questions + 60 fresh follow-up questions)
-- **Renshuu N5 Meanings Taught (`taught: true`)**: 35 (`live`: 35, `reviewed`: 0, `validated`: 0, `planned`: 112)
+- **Distinct Patterns Taught Across Packs 1–11**: 30 patterns (66 primary questions + 66 fresh follow-up questions)
+- **Renshuu N5 Meanings Taught (`taught: true`)**: 35 (`live`: 35, `reviewed`: 0, `validated`: 0, `planned`: 108)
 - **Flagged Items Requiring Review / Disambiguation**: 11
 
-## Active & Validated Beginner Packs (Packs 1–10)
+## Active & Validated Beginner Packs (Packs 1–11)
 
 | Pack ID | Title | Subtitle | Status | Patterns (`grammar:*`) | Renshuu Meanings Taught | Questions |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -27,6 +27,7 @@
 | `pack:beginner-8` | Beginner Pack 8 | Everyday Questions — Who, What & Where | `live` | `grammar:interrogative-nani`, `grammar:interrogative-doko`, `grammar:interrogative-dare` | `renshuu:741#2`, `renshuu:741#3`, `renshuu:741#4` | 6 primary + 6 follow-up |
 | `pack:beginner-9` | Beginner Pack 9 | Wants, Likes & Subject Markers | `live` | `grammar:hoshii`, `grammar:suki-kirai`, `grammar:ga-target` | `renshuu:331#1`, `renshuu:462#2`, `renshuu:740#1` | 6 primary + 6 follow-up |
 | `pack:beginner-10` | Beginner Pack 10 | Means of Travel, Exemplary Lists & Conversational Nuance | `live` | `grammar:de-means`, `grammar:ya-listing`, `grammar:particle-yo-ne` | `renshuu:112#3`, `renshuu:469#1`, `renshuu:471#1`, `renshuu:472#1` | 6 primary + 6 follow-up |
+| `pack:beginner-11` | Beginner Pack 11 | Past Negative States, Linked Descriptions & Degree | `draft` | `grammar:deshita-negative`, `grammar:adjective-linking-kute-de`, `grammar:amari-nai` | `renshuu:112#6`, `renshuu:463#1`, `renshuu:739#1`, `renshuu:743#2` | 6 primary + 6 follow-up |
 
 ## Flagged Items & Uncertainty Log
 
@@ -42,7 +43,7 @@
 | `renshuu:737#1` | AのB | `live` | DUPLICATE_RENSHUU_ID: Renshuu 737#1 (AのB) duplicates 132#2 and 132#4 (の). Both are mapped to grammar:no-modifier in pack:beginner-1. |
 | `renshuu:741#1` | Questions | `live` | DUPLICATE_RENSHUU_ID: Renshuu 741#1 (Turns sentence A into a yes/no question) duplicates 37#3 (sentence-final か). Both are mapped to grammar:ka-question in pack:beginner-2. |
 | `renshuu:743#1` | でした/ではありませんでした | `live` | PARTIAL_MEANING_SPLIT: Renshuu 743 bundles affirmative でした (743#1, taught in pack:beginner-3) and negative ではありませんでした (743#2, kept planned for a later pack). |
-| `renshuu:743#2` | でした/ではありませんでした | `planned` | SPLIT_FROM_743_1: Polite past negative (ではありませんでした / じゃありませんでした) is deferred so Pack 3 focuses cleanly on affirmative でした (743#1). |
+| `renshuu:743#2` | でした/ではありませんでした | `draft` | SPLIT_FROM_743_1: Polite past negative (ではありませんでした / じゃありませんでした) is deferred so Pack 3 focuses cleanly on affirmative でした (743#1). |
 
 ## Full N5 Grammar Meaning Checklist (147 Meanings)
 
@@ -82,7 +83,7 @@
 | `renshuu:112#3` | で | Do B by using the object A ; Do B by means of A | `renshuu:735#1` | — | `pack:beginner-10` | `grammar:de-means` | 4 | Yes | `live` |
 | `renshuu:112#4` | で | Shows the material A that something is made of/composed of | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
 | `renshuu:112#5` | で | Because of A ; Due to A | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
-| `renshuu:112#6` | で | Used after nouns/な-adjectives to link a list of adjectives and/or nouns | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
+| `renshuu:112#6` | で | Used after nouns/な-adjectives to link a list of adjectives and/or nouns | `renshuu:735#1` | — | `pack:beginner-11` | `grammar:adjective-linking-kute-de` | 0 | No | `draft` |
 | `renshuu:113#1` | に | In A ; on A ; at A | `renshuu:735#1` | kanji:入, kanji:口, kanji:二, kanji:三, kanji:上, vocabulary:入り口, vocabulary:二つ, vocabulary:三つ, vocabulary:上, vocabulary:入る, vocabulary:三人 | `pack:beginner-1` | `grammar:ni-ga-arimasu` | 4 | Yes | `live` |
 | `renshuu:113#2` | に | To A ; towards A ; on A | `renshuu:113#1`, `renshuu:718#1` | kanji:入, kanji:口, kanji:山, kanji:川, kanji:人, vocabulary:入る, vocabulary:入り口, vocabulary:山, vocabulary:川, vocabulary:人 | `pack:beginner-4` | `grammar:ni-destination` | 4 | Yes | `live` |
 | `renshuu:113#3` | に | At A (time) | `renshuu:735#1` | vocabulary:一, vocabulary:二, vocabulary:三, vocabulary:七, vocabulary:八 | `pack:beginner-6` | `grammar:ni-time` | 4 | Yes | `live` |
@@ -149,7 +150,7 @@
 | `renshuu:462#1` | が | A , but/however B | `renshuu:735#1` | vocabulary:ふじ山, vocabulary:山, vocabulary:人, vocabulary:大人, vocabulary:力 | `pack:beginner-7` | `grammar:ga-contrast` | 4 | Yes | `live` |
 | `renshuu:462#2` | が | Marks the subject A in the sentence | `renshuu:735#1` | — | `pack:beginner-9` | `grammar:ga-target` | 4 | Yes | `live` |
 | `renshuu:462#3` | が | That A (negative, abusive) | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
-| `renshuu:463#1` | 余あまり~無ない | Not very A ; doesn't do A very much (only a little) | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
+| `renshuu:463#1` | 余あまり~無ない | Not very A ; doesn't do A very much (only a little) | `renshuu:735#1` | — | `pack:beginner-11` | `grammar:amari-nai` | 0 | No | `draft` |
 | `renshuu:464#1` | 中ちゅう／中じゅう | Throughout A ; all over A ; during the course of A | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
 | `renshuu:464#2` | 中ちゅう／中じゅう | During A (period of time); in the middle of A | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
 | `renshuu:464#3` | 中ちゅう／中じゅう | Action A is currently ongoing/in the middle of | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
@@ -182,7 +183,7 @@
 | `renshuu:736#1` | Adjectives | The adjective modifies the noun that directly follows it. | `renshuu:735#1` | vocabulary:大きい, vocabulary:山, vocabulary:川, vocabulary:ふじ山 | `pack:beginner-7` | `grammar:i-adjective` | 4 | Yes | `live` |
 | `renshuu:737#1` | AのB | A 's B (shows possession); B is A | `renshuu:735#1` | kanji:入, kanji:口, kanji:山, kanji:下, vocabulary:入り口, vocabulary:山, vocabulary:下 | `pack:beginner-1` | `grammar:no-modifier` | 4 | Yes | `live` |
 | `renshuu:738#1` | Adjectives-negative | B is not A | `renshuu:735#1` | vocabulary:大きい, vocabulary:山, vocabulary:入り口 | `pack:beginner-7` | `grammar:adjective-negative` | 4 | Yes | `live` |
-| `renshuu:739#1` | Adjectives-linking | C is A and B | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
+| `renshuu:739#1` | Adjectives-linking | C is A and B | `renshuu:735#1` | — | `pack:beginner-11` | `grammar:adjective-linking-kute-de` | 0 | No | `draft` |
 | `renshuu:740#1` | 好すき・嫌きらい・欲ほしい | I (don't) like/dislike/want A | `renshuu:735#1` | — | `pack:beginner-9` | `grammar:suki-kirai` | 4 | Yes | `live` |
 | `renshuu:741#1` | Questions | Turns the sentence A into a yes/no question. | `renshuu:735#1` | kanji:山, kanji:入, kanji:口, kanji:人, kanji:大, vocabulary:ふじ山, vocabulary:山, vocabulary:入り口, vocabulary:大人, vocabulary:人 | `pack:beginner-2` | `grammar:ka-question` | 4 | Yes | `live` |
 | `renshuu:741#2` | Questions | What is A ? | `renshuu:735#1` | — | `pack:beginner-8` | `grammar:interrogative-nani` | 4 | Yes | `live` |
@@ -194,4 +195,4 @@
 | `renshuu:742#2` | 行いく・来くる・帰かえる | (I) come to A | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
 | `renshuu:742#3` | 行いく・来くる・帰かえる | (I) return to A | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
 | `renshuu:743#1` | でした/ではありませんでした | A was/were B . | `renshuu:735#1` | kanji:人, kanji:大, kanji:山, kanji:入, kanji:口, vocabulary:人, vocabulary:大人, vocabulary:山, vocabulary:大きい, vocabulary:入り口 | `pack:beginner-3` | `grammar:deshita-past` | 4 | Yes | `live` |
-| `renshuu:743#2` | でした/ではありませんでした | A was/were not B / C . | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
+| `renshuu:743#2` | でした/ではありませんでした | A was/were not B / C . | `renshuu:735#1` | — | `pack:beginner-11` | `grammar:deshita-negative` | 0 | No | `draft` |

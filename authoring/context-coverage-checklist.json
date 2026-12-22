@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "title": "Komorebi Practice in Context — Grammar Coverage Checklist",
-  "updatedAt": "2026-11-09T06:26:00.000Z",
+  "updatedAt": "2026-12-23T00:00:00.000Z",
   "policy": {
     "unitOfTracking": "Tracked by (renshuuGrammarId, meaningIndex) because a single Renshuu grammar ID can cover multiple distinct meanings/uses.",
     "taughtRule": "A grammar meaning is counted as taught (taught: true) ONLY when it is linked to at least one validated primary question and distinct follow-up exercise in a pack.",
@@ -210,6 +210,26 @@
       ],
       "questionsCount": 6,
       "followUpsCount": 6
+    },
+    {
+      "packId": "pack:beginner-11",
+      "title": "Beginner Pack 11",
+      "subtitle": "Past Negative States, Linked Descriptions & Degree",
+      "path": "./authoring/draft-context-pack-11.json",
+      "status": "draft",
+      "patterns": [
+        "grammar:deshita-negative",
+        "grammar:adjective-linking-kute-de",
+        "grammar:amari-nai"
+      ],
+      "renshuuMeaningsCovered": [
+        "renshuu:743#2",
+        "renshuu:739#1",
+        "renshuu:112#6",
+        "renshuu:463#1"
+      ],
+      "questionsCount": 6,
+      "followUpsCount": 6
     }
   ],
   "summary": {
@@ -218,11 +238,9 @@
     "taughtMeaningsCount": 35,
     "distinctPatternsTaught": 30,
     "byStatus": {
+      "planned": 108,
       "live": 35,
-      "reviewed": 0,
-      "validated": 0,
-      "draft": 0,
-      "planned": 112
+      "draft": 4
     },
     "flaggedMeaningsCount": 11
   },
@@ -919,9 +937,9 @@
         "renshuu:735#1"
       ],
       "linkedWords": [],
-      "packId": null,
-      "patternId": null,
-      "status": "planned",
+      "packId": "pack:beginner-11",
+      "patternId": "grammar:adjective-linking-kute-de",
+      "status": "draft",
       "taught": false,
       "exerciseIds": [],
       "sourcePolicy": "original-komorebi-content (local Renshuu export used only as structural ID/meaning planning reference; raw exports never uploaded)",
@@ -2269,9 +2287,9 @@
         "renshuu:735#1"
       ],
       "linkedWords": [],
-      "packId": null,
-      "patternId": null,
-      "status": "planned",
+      "packId": "pack:beginner-11",
+      "patternId": "grammar:amari-nai",
+      "status": "draft",
       "taught": false,
       "exerciseIds": [],
       "sourcePolicy": "original-komorebi-content (local Renshuu export used only as structural ID/meaning planning reference; raw exports never uploaded)",
@@ -3004,9 +3022,9 @@
         "renshuu:735#1"
       ],
       "linkedWords": [],
-      "packId": null,
-      "patternId": null,
-      "status": "planned",
+      "packId": "pack:beginner-11",
+      "patternId": "grammar:adjective-linking-kute-de",
+      "status": "draft",
       "taught": false,
       "exerciseIds": [],
       "sourcePolicy": "original-komorebi-content (local Renshuu export used only as structural ID/meaning planning reference; raw exports never uploaded)",
@@ -3276,9 +3294,9 @@
         "renshuu:735#1"
       ],
       "linkedWords": [],
-      "packId": null,
-      "patternId": null,
-      "status": "planned",
+      "packId": "pack:beginner-11",
+      "patternId": "grammar:deshita-negative",
+      "status": "draft",
       "taught": false,
       "exerciseIds": [],
       "sourcePolicy": "original-komorebi-content (local Renshuu export used only as structural ID/meaning planning reference; raw exports never uploaded)",
