@@ -453,15 +453,12 @@ export function createStudySession(adapters = {}) {
       ? result.notice
       : null;
 
-    if (stale || sessionToken !== capturedToken) {
-      if (mySaveToken === activeSaveToken) {
-        busy = false;
-      }
-      return makeOutcome({ ok: false, stale: true });
-    }
-
     if (mySaveToken === activeSaveToken) {
       busy = false;
+    }
+
+    if (stale || sessionToken !== capturedToken) {
+      return makeOutcome({ ok: false, stale: true });
     }
 
     if (!ok) {

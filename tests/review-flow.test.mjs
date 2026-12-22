@@ -8,6 +8,7 @@ import {renderStudySession, renderDashboard} from '../app-view.mjs';
 import {renderPreservingAnswer} from '../workspace-shell.mjs';
 const app=fs.readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
 import {KANJI_READINGS} from '../kanji-readings.mjs';
+const SAVE_OK=Object.freeze({ok:true,blocked:false,stale:false,notice:null});
 const subject={id:'kanji:test',type:'kanji',level:1,character:'去',meaning:'Past',meanings:['Past'],readings:['きょ','こ'],otherReadings:['さ'],meaningMnemonic:'meaning-story',readingMnemonic:'reading-story',sentences:[{japanese:'context-secret',english:'context-translation'}]};
 function startFreePracticeSession(testSubject,{firstKind='reading'}={}){
  let profile=newProfile('Test');
@@ -15,7 +16,7 @@ function startFreePracticeSession(testSubject,{firstKind='reading'}={}){
   getItems:()=>[testSubject],
   getItem:id=>(id===testSubject.id?testSubject:null),
   getProfile:()=>profile,
-  saveProfile:next=>{profile=next;return {ok:true,blocked:false,stale:false,notice:null};},
+  saveProfile:next=>{profile=next;return SAVE_OK;},
   getLevelOptions:()=>({levels:[testSubject.level||1],loadedLevels:[testSubject.level||1]}),
   random:()=>(firstKind==='meaning'?0.99:0),
  });
@@ -99,7 +100,7 @@ test('Wrap up preserves all unstarted subjects and can be cancelled repeatedly',
   getItems:()=>subjects,
   getItem:id=>subjectsById.get(id)||null,
   getProfile:()=>profile,
-  saveProfile:next=>{profile=next;return {ok:true,blocked:false,stale:false,notice:null};},
+  saveProfile:next=>{profile=next;return SAVE_OK;},
   getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
   now:()=>1000,
  });
@@ -127,7 +128,7 @@ test('Milestone dismissal clears milestone silently without firing onChange',asy
   getItems:()=>[rad],
   getItem:id=>(id===rad.id?rad:null),
   getProfile:()=>profile,
-  saveProfile:next=>{profile=next;return {ok:true,blocked:false,stale:false,notice:null};},
+  saveProfile:next=>{profile=next;return SAVE_OK;},
   getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
   onChange:()=>{changes++;},
   now:()=>1000,
@@ -162,7 +163,7 @@ test('Random queues retain all parts and placement never grants an incomplete su
    getItems:()=>subjects,
    getItem:id=>subjectsById.get(id)||null,
    getProfile:()=>newProfile('Test'),
-   saveProfile:()=>({ok:true,blocked:false,stale:false,notice:null}),
+   saveProfile:()=>SAVE_OK,
    getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
   });
   assert.equal(practice.start({mode:'practice',items:subjects,limit:15}).ok,true);
@@ -184,7 +185,7 @@ test('Random queues retain all parts and placement never grants an incomplete su
    getItems:()=>subjects,
    getItem:id=>subjectsById.get(id)||null,
    getProfile:()=>profile,
-   saveProfile:next=>{profile=next;return {ok:true,blocked:false,stale:false,notice:null};},
+   saveProfile:next=>{profile=next;return SAVE_OK;},
    getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
    now:()=>1000,
   });
@@ -284,7 +285,7 @@ test('Review session persistence saves and resumes queue preserving partially co
   getItems: () => subjects,
   getItem: (id) => subjectsById.get(id) || null,
   getProfile: () => profile,
-  saveProfile: (next) => { profile = next; return { ok: true, blocked: false, stale: false, notice: null }; },
+  saveProfile: (next) => { profile = next; return SAVE_OK; },
   getLevelOptions: () => ({ levels: [1], loadedLevels: [1] }),
   reviewStore: mockLocalStorage,
   now: () => 1000,
@@ -416,7 +417,7 @@ test('Study Session view() -> renderSubjectInfoDrawer enforces revealability end
   getItems: () => subjects,
   getItem: (id) => byId.get(id) || null,
   getProfile: () => profile,
-  saveProfile: (next) => { profile = next; return { ok: true, blocked: false, stale: false, notice: null }; },
+  saveProfile: (next) => { profile = next; return SAVE_OK; },
   getLevelOptions: () => ({ levels: [1], loadedLevels: [1] }),
   random: () => 0,
  });
@@ -491,7 +492,7 @@ test('Study Session view() -> renderSubjectInfoDrawer reveals Vocabulary CONTEXT
   getItems: () => subjects,
   getItem: (id) => byId.get(id) || null,
   getProfile: () => profile,
-  saveProfile: (next) => { profile = next; return { ok: true, blocked: false, stale: false, notice: null }; },
+  saveProfile: (next) => { profile = next; return SAVE_OK; },
   getLevelOptions: () => ({ levels: [5], loadedLevels: [5] }),
   random: () => 0.99,
  });
