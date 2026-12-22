@@ -1363,11 +1363,10 @@ test('createContextPractice idle view and catalog() progression and fallback', (
   assert.equal(fullCatalog.nextPack.id, 'pack:beginner-1');
 });
 
-test('createContextPractice open() loads on demand, notifies onBusy, and handles download failure', async () => {
+test('createContextPractice open() loads on demand, notifies onChange with busy state, and handles download failure', async () => {
   const profile = newProfile('Open Learner', 'learner-open');
   const fetchUrls = [];
-  const busyEvents = [];
-  let changeCount = 0;
+  const changeViews = [];
 
   const controller = createContextPractice({
     getProfile: () => profile,
@@ -1378,8 +1377,7 @@ test('createContextPractice open() loads on demand, notifies onBusy, and handles
         json: async () => packRaw,
       };
     },
-    onBusy: (value, message) => busyEvents.push({ value, message: message ?? null }),
-    onChange: () => { changeCount += 1; },
+    onChange: (v) => changeViews.push({ active: v.active, busy: v.busy, busyMessage: v.busyMessage }),
   });
 
   // Never fetches on creation or catalog()
@@ -1398,22 +1396,22 @@ test('createContextPractice open() loads on demand, notifies onBusy, and handles
   assert.equal(openOutcome.view.pack.id, 'pack:beginner-1');
   assert.equal(fetchUrls.length, 1);
   assert.equal(fetchUrls[0], CONTEXT_PACK_1_PATH);
-  assert.deepEqual(busyEvents, [
-    { value: true, message: 'Opening practice pack…' },
-    { value: false, message: null },
+  assert.deepEqual(changeViews, [
+    { active: false, busy: true, busyMessage: 'Opening practice pack…' },
+    { active: true, busy: false, busyMessage: null },
   ]);
-  assert.equal(changeCount, 1);
 
   // leave() exits active session cleanly
   const leaveOutcome = controller.leave();
   assert.equal(leaveOutcome.ok, true);
   assert.equal(leaveOutcome.view.active, false);
 
-  // Failed download returns loadFailed: true and leaves controller usable
+  // Failed download returns loadFailed: true, notifies onChange on busy start/end, and leaves controller usable
+  const failViews = [];
   const failController = createContextPractice({
     getProfile: () => profile,
     fetch: async () => ({ ok: false, status: 503 }),
-    onBusy: (value, message) => busyEvents.push({ value, message: message ?? null }),
+    onChange: (v) => failViews.push({ active: v.active, busy: v.busy, busyMessage: v.busyMessage }),
   });
   const failOutcome = await failController.open('pack:beginner-2');
   assert.equal(failOutcome.ok, false);
@@ -1423,22 +1421,26 @@ test('createContextPractice open() loads on demand, notifies onBusy, and handles
   assert.match(failOutcome.notice, /could not be loaded/i);
   assert.equal(failOutcome.view.active, false);
   assert.equal(failOutcome.view.busy, false);
+  assert.deepEqual(failViews, [
+    { active: false, busy: true, busyMessage: 'Opening practice pack…' },
+    { active: false, busy: false, busyMessage: null },
+  ]);
 });
 
 test('createContextPractice open() enforces single-flight busy lock and discards stale completions', async () => {
   let activeProfile = newProfile('Learner A', 'learner-a');
-  const busyEvents = [];
   let resolveFetch;
-  const makeDeferredController = () => createContextPractice({
+  const makeDeferredController = (events) => createContextPractice({
     getProfile: () => activeProfile,
     fetch: () => new Promise((resolve) => {
       resolveFetch = resolve;
     }),
-    onBusy: (value, message) => busyEvents.push({ value, message: message ?? null }),
+    onChange: (v) => events.push({ active: v.active, busy: v.busy, busyMessage: v.busyMessage }),
   });
 
   // 1. Concurrent open() and non-forced leave() are blocked while busy
-  const c1 = makeDeferredController();
+  const events1 = [];
+  const c1 = makeDeferredController(events1);
   const pending1 = c1.open('pack:beginner-1');
   assert.equal(c1.view().busy, true);
 
@@ -1450,32 +1452,44 @@ test('createContextPractice open() enforces single-flight busy lock and discards
   assert.equal(blockedLeave.ok, false);
   assert.equal(blockedLeave.blocked, true);
 
-  // Force leave cancels in-flight open -> stale: true
+  // Force leave cancels in-flight open -> notifies onChange busy:false and later resolves stale: true
   const forcedLeave = c1.leave({ force: true });
   assert.equal(forcedLeave.ok, true);
   assert.equal(forcedLeave.view.busy, false);
   assert.equal(forcedLeave.view.active, false);
+  assert.deepEqual(events1, [
+    { active: false, busy: true, busyMessage: 'Opening practice pack…' },
+    { active: false, busy: false, busyMessage: null },
+  ]);
 
   resolveFetch({ ok: true, json: async () => packRaw });
   const staleAfterLeave = await pending1;
   assert.equal(staleAfterLeave.ok, false);
   assert.equal(staleAfterLeave.stale, true);
   assert.equal(c1.view().active, false);
+  assert.equal(events1.length, 2);
 
-  // 2. reset() mid-fetch discards stale completion
-  const c2 = makeDeferredController();
+  // 2. reset() mid-fetch notifies onChange busy:false and discards stale completion
+  const events2 = [];
+  const c2 = makeDeferredController(events2);
   const pending2 = c2.open('pack:beginner-1');
   const resetOut = c2.reset();
   assert.equal(resetOut.ok, true);
   assert.equal(resetOut.view.busy, false);
+  assert.deepEqual(events2, [
+    { active: false, busy: true, busyMessage: 'Opening practice pack…' },
+    { active: false, busy: false, busyMessage: null },
+  ]);
   resolveFetch({ ok: true, json: async () => packRaw });
   const staleAfterReset = await pending2;
   assert.equal(staleAfterReset.ok, false);
   assert.equal(staleAfterReset.stale, true);
   assert.equal(c2.view().active, false);
+  assert.equal(events2.length, 2);
 
   // 3. reset() mid-fetch discards a failed fetch silently as stale without loadFailed or notice
-  const c3 = makeDeferredController();
+  const events3 = [];
+  const c3 = makeDeferredController(events3);
   const pending3 = c3.open('pack:beginner-1');
   c3.reset();
   resolveFetch({ ok: false, status: 503 });
@@ -1486,6 +1500,10 @@ test('createContextPractice open() enforces single-flight busy lock and discards
   assert.equal(staleAfterFailedFetch.notice, null);
   assert.equal(c3.view().active, false);
   assert.equal(c3.view().busy, false);
+  assert.deepEqual(events3, [
+    { active: false, busy: true, busyMessage: 'Opening practice pack…' },
+    { active: false, busy: false, busyMessage: null },
+  ]);
 });
 
 test('Browser UI dashboard and Review completion screen consume contextPractice.catalog()', () => {
@@ -1707,7 +1725,7 @@ test('createContextPractice next() gates unresolved questions, saves on completi
   assert.equal(missingProfileOut.view.phase, 'done');
   assert.equal(missingProfileOut.view.saveFailed, true);
 
-  // 7. Stale save outcome ({ stale: true }) discards silently: no failure state, no notice, no extra onChange
+  // 7. Stale save outcome ({ stale: true }) discards silently without failure state or notice, notifying onChange when clearing busy
   await answerAllThroughLast(controller);
   let resolveStale;
   saveBehavior = () => new Promise((resolve) => { resolveStale = resolve; });
@@ -1721,7 +1739,7 @@ test('createContextPractice next() gates unresolved questions, saves on completi
   assert.equal(staleOutcomeOut.notice, null);
   assert.equal(controller.view().busy, false);
   assert.equal(controller.view().saveFailed, false);
-  assert.equal(phases.length, phasesBeforeStale, 'stale save must not fire extra onChange');
+  assert.equal(phases.length, phasesBeforeStale + 1, 'stale clear notifies onChange when clearing busy');
 
   // 8. reset() mid-save discards stale completion silently
   controller.reset();
@@ -1830,7 +1848,7 @@ test('createContextPractice reads Profile Store { ok, blocked, stale, notice } s
     assert.equal(failDefault.view.phase, 'done');
   }
 
-  // 7. { ok: false, blocked: false, stale: true, notice } discards silently without failure state, notice, or extra onChange
+  // 7. { ok: false, blocked: false, stale: true, notice } discards silently without failure state or notice, notifying onChange when clearing busy
   await answerAllThroughLast();
   const changesBeforeStale = changes.length;
   saveResult = { ok: false, blocked: false, stale: true, notice: 'Should not appear' };
@@ -1843,7 +1861,9 @@ test('createContextPractice reads Profile Store { ok, blocked, stale, notice } s
   assert.equal(controller.view().busy, false);
   assert.equal(controller.view().saveFailed, false);
   assert.equal(controller.view().phase, 'saving');
-  assert.equal(changes.length, changesBeforeStale + 1, 'only the initial saving-phase onChange fires');
+  assert.equal(changes.length, changesBeforeStale + 2, 'saving start and stale busy clear notify onChange');
+  assert.equal(changes.at(-2).busy, true);
+  assert.equal(changes.at(-1).busy, false);
 
   // 8. Default saveProfile adapter succeeds with unified outcome
   const defaultController = createContextPractice({

@@ -67,8 +67,7 @@ const contextPractice = createContextPractice({
   getProfile: () => profile(),
   saveProfile: profileStore.save,
   getItem: (id) => getItem(id),
-  onChange: () => { if (ready) render(); },
-  onBusy: () => syncBusyCover(),
+  onChange: () => { syncBusyCover(); if (ready) render(); },
   now: () => Date.now(),
 });
 let milestoneTimer = null;
@@ -80,10 +79,9 @@ function clearMilestoneTimer() {
 }
 const shell = createWorkspaceShell({
   win: typeof window !== 'undefined' ? window : null,
+  profileStore,
   studySession,
   contextPractice,
-  isBusy: () => isBusy(),
-  canStartSession: () => canStartSession(),
   isReady: () => ready,
   onRender: () => render(),
   onToast: (message) => toast(message),
@@ -105,17 +103,15 @@ const resolveImage = (path) => images.get(path) ?? null;
 const glyph = (item, alt = 'radical image') => renderSubjectGlyph(item, alt, { resolveImage });
 const prettyDate = timestamp => new Date(timestamp).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 function toast(message) { $('#toast').textContent = message; $('#toast').classList.add('visible'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),4500); }
-const isBusy = () => profileStore.view().busy || Boolean(activeStudyView()?.busy) || Boolean(activeContextView()?.busy);
-const busyMessageOf = () => profileStore.view().busyMessage || activeContextView()?.busyMessage || 'Saving your progress…';
 function syncBusyCover() {
   if (typeof document === 'undefined') return;
-  const active = isBusy();
+  const active = shell.busy();
   document.querySelector('.busy-cover')?.remove();
   if (active) {
     const el = document.createElement('div');
     el.className = 'busy-cover';
     el.setAttribute('role', 'status');
-    el.innerHTML = `<span>${esc(busyMessageOf())}</span>`;
+    el.innerHTML = `<span>${esc(active.message)}</span>`;
     document.body.appendChild(el);
   }
 }
@@ -322,16 +318,6 @@ async function graduatePlacementLevel() {
   if (out.notice) toast(out.notice);
 }
 
-function canStartSession() {
-  if (isBusy()) return false;
-  const pv = profileStore.view();
-  if (pv.capabilities.saveBlockedNotice) {
-    toast(pv.capabilities.saveBlockedNotice);
-    return false;
-  }
-  return true;
-}
-
 function beginFreePractice() {
  const { filter, search } = shell.state();
  shell.startStudySession({
@@ -429,7 +415,7 @@ function bind(){
  document.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{
   const action=b.dataset.action;
   const sv=activeStudyView();
-  if(isBusy())return;
+  if(shell.busy())return;
   if(action==='toggle-wrapup'){
    if(sv?.mode==='review'){
     const out=studySession.toggleWrapUp();

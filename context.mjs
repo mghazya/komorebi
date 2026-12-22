@@ -706,7 +706,6 @@ export function createContextPractice(adapters = {}) {
     : async () => ({ ok: true, blocked: false, stale: false, notice: null });
   const getItem = typeof adapters.getItem === 'function' ? adapters.getItem : () => null;
   const onChange = typeof adapters.onChange === 'function' ? adapters.onChange : null;
-  const onBusy = typeof adapters.onBusy === 'function' ? adapters.onBusy : null;
   const now = typeof adapters.now === 'function' ? adapters.now : () => Date.now();
 
   let session = null;
@@ -718,7 +717,6 @@ export function createContextPractice(adapters = {}) {
   function setBusyState(value, message = null) {
     busy = Boolean(value);
     busyMessage = busy ? message : null;
-    onBusy?.(busy, busy ? busyMessage : undefined);
   }
 
   function projectFeedback(feedback) {
@@ -952,6 +950,7 @@ export function createContextPractice(adapters = {}) {
     const token = ++asyncToken;
 
     setBusyState(true, 'Opening practice pack…');
+    onChange?.(view());
     let pack;
     try {
       pack = await loadContextPack({
@@ -964,6 +963,7 @@ export function createContextPractice(adapters = {}) {
         return makeOutcome({ ok: false, stale: true });
       }
       setBusyState(false);
+      onChange?.(view());
       return makeOutcome({
         ok: false,
         loadFailed: true,
@@ -1143,8 +1143,9 @@ export function createContextPractice(adapters = {}) {
       : null;
 
     if (stale || token !== asyncToken) {
-      if (token === asyncToken) {
+      if (token === asyncToken && saving) {
         saving = false;
+        onChange?.(view());
       }
       return makeOutcome({ ok: false, stale: true });
     }
@@ -1171,24 +1172,24 @@ export function createContextPractice(adapters = {}) {
     if ((busy || saving) && !force) {
       return makeOutcome({ ok: false, blocked: true });
     }
+    const wasBusy = busy || saving;
     asyncToken += 1;
-    if (force && (busy || saving)) {
+    if (force && wasBusy) {
       saving = false;
-      if (busy) setBusyState(false);
+      setBusyState(false);
     }
     session = null;
+    if (wasBusy) onChange?.(view());
     return makeOutcome({ ok: true });
   }
 
   function reset() {
+    const wasBusy = busy || saving;
     asyncToken += 1;
     saving = false;
-    if (busy) {
-      setBusyState(false);
-    } else {
-      busyMessage = null;
-    }
+    setBusyState(false);
     session = null;
+    if (wasBusy) onChange?.(view());
     return makeOutcome({ ok: true });
   }
 

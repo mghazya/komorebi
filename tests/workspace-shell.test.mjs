@@ -73,6 +73,28 @@ function createFakeBrowser({ hash = '', pathname = '/', search = '' } = {}) {
   };
 }
 
+function createFakeProfileStore(initial = {}) {
+  let current = {
+    busy: false,
+    busyMessage: null,
+    capabilities: { canSave: true, saveBlockedNotice: null },
+    ...initial,
+  };
+  return {
+    setView(next) {
+      current = {
+        ...current,
+        ...next,
+        capabilities: {
+          ...current.capabilities,
+          ...(next.capabilities || {}),
+        },
+      };
+    },
+    view() { return current; },
+  };
+}
+
 function createFakeSession(initial = { active: false }) {
   let current = { ...initial };
   const calls = [];
@@ -160,17 +182,19 @@ test('Navigation initializes from hash, updates history, resets Library state, n
 
 test('Session mutual exclusion tears down the other session, manages session history, and blocks while busy', async () => {
   const browser = createFakeBrowser();
+  const profileStore = createFakeProfileStore();
   const studySession = createFakeSession();
   const contextPractice = createFakeSession();
-  let busy = false;
+  const toasts = [];
   let renders = 0;
 
   const shell = createWorkspaceShell({
     win: browser.win,
+    profileStore,
     studySession,
     contextPractice,
-    isBusy: () => busy,
     onRender: () => { renders++; },
+    onToast: (msg) => toasts.push(msg),
   });
 
   // Start Study Session -> tears down contextPractice and pushes session history
@@ -195,8 +219,12 @@ test('Session mutual exclusion tears down the other session, manages session his
   });
   assert.equal(renders, 2);
 
-  // Starting a Study Session while busy is blocked
-  busy = true;
+  // Starting a Study Session or Practice in Context while busy is blocked silently
+  profileStore.setView({
+    busy: true,
+    busyMessage: 'Syncing…',
+    capabilities: { canSave: false, saveBlockedNotice: 'Resolve cloud sync first so your progress can be saved safely.' },
+  });
   const blockedStudy = shell.startStudySession({ mode: 'review' });
   assert.equal(blockedStudy.ok, false);
   assert.equal(blockedStudy.blocked, true);
@@ -204,6 +232,7 @@ test('Session mutual exclusion tears down the other session, manages session his
   const blockedContext = await shell.startContextPractice('pack-2');
   assert.equal(blockedContext.ok, false);
   assert.equal(blockedContext.blocked, true);
+  assert.deepEqual(toasts, []);
 
   // Leaving while busy is also blocked (go and popstate)
   assert.equal(shell.go('library'), false);
@@ -499,4 +528,97 @@ test('renderPreservingAnswer preserves value, selectionStart, selectionEnd, and 
   assert.equal(input.selectionStart, 1);
   assert.equal(input.selectionEnd, 3);
   assert.deepEqual(focusedOpts, { preventScroll: true });
+});
+
+test('busy() aggregates Profile Store, Study Session, and Practice in Context with message precedence', () => {
+  const profileStore = createFakeProfileStore();
+  const studySession = createFakeSession();
+  const contextPractice = createFakeSession();
+
+  const shell = createWorkspaceShell({
+    profileStore,
+    studySession,
+    contextPractice,
+  });
+
+  // Idle -> null
+  assert.equal(shell.busy(), null);
+
+  // Study Session busy -> default message
+  studySession.setView({ active: true, mode: 'review', phase: 'saving', busy: true });
+  assert.deepEqual(shell.busy(), { message: 'Saving your progress…' });
+
+  // Study Session busy while inactive (e.g. markKnown from dashboard) -> still busy
+  studySession.setView({ active: false, busy: true });
+  assert.deepEqual(shell.busy(), { message: 'Saving your progress…' });
+  studySession.setView({ active: false, busy: false });
+  assert.equal(shell.busy(), null);
+
+  // Practice in Context busy with message (e.g. loading Grammar Pack) -> uses its message
+  contextPractice.setView({ active: false, busy: true, busyMessage: 'Opening practice pack…' });
+  assert.deepEqual(shell.busy(), { message: 'Opening practice pack…' });
+
+  // Practice in Context busy without message (e.g. saving completion) -> falls back to default
+  contextPractice.setView({ active: true, phase: 'saving', busy: true, busyMessage: null });
+  assert.deepEqual(shell.busy(), { message: 'Saving your progress…' });
+
+  // Profile Store busyMessage takes precedence over Practice in Context busyMessage
+  contextPractice.setView({ active: true, phase: 'quiz', busy: true, busyMessage: 'Opening practice pack…' });
+  profileStore.setView({ busy: true, busyMessage: 'Signing in…' });
+  assert.deepEqual(shell.busy(), { message: 'Signing in…' });
+
+  // Profile Store busy without message falls through to Practice in Context busyMessage
+  profileStore.setView({ busy: true, busyMessage: null });
+  assert.deepEqual(shell.busy(), { message: 'Opening practice pack…' });
+
+  // Profile Store busy without message and Practice in Context not busy -> default message
+  contextPractice.setView({ active: false, busy: false, busyMessage: null });
+  assert.deepEqual(shell.busy(), { message: 'Saving your progress…' });
+
+  // Clearing Profile Store busy returns null
+  profileStore.setView({ busy: false, busyMessage: null });
+  assert.equal(shell.busy(), null);
+});
+
+test('Starting a Study Session or Practice in Context is refused with store notice when cloud sync is unresolved', async () => {
+  const browser = createFakeBrowser();
+  const blockedNotice = 'Resolve cloud sync first so your progress can be saved safely.';
+  const profileStore = createFakeProfileStore({
+    busy: false,
+    capabilities: { canSave: false, saveBlockedNotice: blockedNotice },
+  });
+  const studySession = createFakeSession();
+  const contextPractice = createFakeSession();
+  const toasts = [];
+  let renders = 0;
+
+  const shell = createWorkspaceShell({
+    win: browser.win,
+    profileStore,
+    studySession,
+    contextPractice,
+    onToast: (msg) => toasts.push(msg),
+    onRender: () => { renders++; },
+  });
+
+  const studyOut = shell.startStudySession({ mode: 'lesson' });
+  assert.equal(studyOut.ok, false);
+  assert.equal(studyOut.blocked, true);
+  assert.equal(studySession.calls.length, 0);
+  assert.equal(renders, 0);
+  assert.deepEqual(toasts, [blockedNotice]);
+
+  const contextOut = await shell.startContextPractice('pack-1');
+  assert.equal(contextOut.ok, false);
+  assert.equal(contextOut.blocked, true);
+  assert.equal(contextPractice.calls.length, 0);
+  assert.equal(renders, 0);
+  assert.deepEqual(toasts, [blockedNotice, blockedNotice]);
+
+  // Once cloud sync is resolved, both sessions can start
+  profileStore.setView({
+    capabilities: { canSave: true, saveBlockedNotice: null },
+  });
+  assert.equal(shell.startStudySession({ mode: 'lesson' }).ok, true);
+  assert.equal((await shell.startContextPractice('pack-1')).ok, true);
 });

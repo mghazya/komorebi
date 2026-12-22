@@ -78,12 +78,13 @@ export function renderPreservingAnswer(getInput, render) {
   }
 }
 
+export const DEFAULT_BUSY_MESSAGE = 'Saving your progress…';
+
 export function createWorkspaceShell({
   win = null,
+  profileStore = null,
   studySession = null,
   contextPractice = null,
-  isBusy = () => false,
-  canStartSession = null,
   isReady = () => true,
   onRender = () => {},
   onToast = () => {},
@@ -120,6 +121,17 @@ export function createWorkspaceShell({
     return v?.active ? v : null;
   }
 
+  function busy() {
+    const pv = profileStore?.view?.();
+    const sv = studySession?.view?.();
+    const cv = contextPractice?.view?.();
+    if (!pv?.busy && !sv?.busy && !cv?.busy) return null;
+    const message = (pv?.busy && pv.busyMessage)
+      || (cv?.busy && cv.busyMessage)
+      || DEFAULT_BUSY_MESSAGE;
+    return { message };
+  }
+
   function teardownStudySession() {
     onTeardownStudy?.();
     studySession?.leave?.({ force: true });
@@ -144,7 +156,7 @@ export function createWorkspaceShell({
   }
 
   function leaveSession() {
-    if (isBusy()) return false;
+    if (busy()) return false;
     const sv = activeStudyView();
     if (sv) {
       if (sv.phase === 'done') return true;
@@ -245,8 +257,13 @@ export function createWorkspaceShell({
   }
 
   function canBeginSession() {
-    if (isBusy()) return false;
-    return !canStartSession || Boolean(canStartSession());
+    if (busy()) return false;
+    const caps = profileStore?.view?.()?.capabilities;
+    if (caps && caps.canSave === false) {
+      if (caps.saveBlockedNotice) onToast(caps.saveBlockedNotice);
+      return false;
+    }
+    return true;
   }
 
   function finishSessionStart(outcome) {
@@ -301,7 +318,7 @@ export function createWorkspaceShell({
     const target = stateView || viewFromHash(location?.hash) || 'dashboard';
     const sv = activeStudyView();
     const cv = activeContextView();
-    if (isBusy() || !leaveSession()) {
+    if (busy() || !leaveSession()) {
       historyCall('pushState', (sv || cv) ? { view, session: true } : { view }, urlForView(view));
       return false;
     }
@@ -337,6 +354,7 @@ export function createWorkspaceShell({
 
   return {
     state,
+    busy,
     init,
     setFilter,
     setSearch,
