@@ -1,9 +1,9 @@
 import { createReviewNotifications } from './notifications.mjs';
 import { PUSH_PUBLIC_KEY } from './push-config.mjs';
-import { newProfile, statusFor, stats, toHiragana, matchesSearch, learnerLevel, levelProgress, hasPassed, daysStudiedOf, reviewForecast, studyHabitMilestones, dailyLessonPacing, srsTiers } from './engine.mjs';
+import { newProfile, stats, toHiragana, matchesSearch, levelProgress, hasPassed, daysStudiedOf, reviewForecast, studyHabitMilestones, dailyLessonPacing, srsTiers } from './engine.mjs';
 import { createWorkspaceShell, installQuizViewport, renderPreservingAnswer } from './workspace-shell.mjs';
 import { createProfileStore, batchSizeOf, reviewBatchSizeOf, dailyLessonTargetOf, unknownProgressIds, serializeBackup } from './profile.mjs';
-import { loadCurriculum, sanitizeSvg, svgDataUrl } from './curriculum.mjs';
+import { createCurriculum, loadCurriculum } from './curriculum.mjs';
 import { createStudySession } from './study-session.mjs';
 import {
   esc,
@@ -42,22 +42,15 @@ const profileStore = createProfileStore({
   },
 });
 const $ = (s, root = document) => root.querySelector(s);
-let items = [], itemsById = new Map(), curriculum = null, ready = false, toastTimer;
+let curriculum = createCurriculum(), ready = false, toastTimer;
 const LIBRARY_PAGE_SIZE = 48;
-const images = new Map(); // sanitized radical SVGs: path -> data URL (null when unavailable)
 const profile = () => profileStore.view().profile;
-const getItem = id => itemsById.get(id);
-const levelOptions = () => ({ levels: curriculum?.availableLevels || [], loadedLevels: curriculum?.loadedLevels || [] });
-const currentLevel = (p = profile()) => learnerLevel(items, p, levelOptions());
-const ctx = (p = profile()) => ({ maxLevel: currentLevel(p) });
-const statusOf = (item, p = profile()) => statusFor(item, p, Date.now(), ctx(p));
-const nextLevelAfter = level => (curriculum?.availableLevels || []).find(l => l > level);
 const studySession = createStudySession({
-  getItems: () => items,
-  getItem: (id) => getItem(id),
+  getItems: () => curriculum.subjects,
+  getItem: (id) => curriculum.get(id),
   getProfile: () => profile(),
   saveProfile: profileStore.save,
-  getLevelOptions: () => levelOptions(),
+  getLevelOptions: () => curriculum.levelOptions,
   reviewStore: typeof localStorage !== 'undefined' ? localStorage : undefined,
   onChange: () => { syncBusyCover(); if (ready) render(); },
   now: () => Date.now(),
@@ -66,7 +59,7 @@ const studySession = createStudySession({
 const contextPractice = createContextPractice({
   getProfile: () => profile(),
   saveProfile: profileStore.save,
-  getItem: (id) => getItem(id),
+  getItem: (id) => curriculum.get(id),
   onChange: () => { syncBusyCover(); if (ready) render(); },
   now: () => Date.now(),
 });
@@ -99,8 +92,7 @@ function notifyLevelUnlocked(level) {
     setTimeout(() => toast(`Level ${level} is unlocked. New lessons are ready to grow.`), 0);
   }
 }
-const resolveImage = (path) => images.get(path) ?? null;
-const glyph = (item, alt = 'radical image') => renderSubjectGlyph(item, alt, { resolveImage });
+const glyph = (item, alt = 'radical image') => renderSubjectGlyph(item, alt, { resolveImage: curriculum.resolveImage });
 const prettyDate = timestamp => new Date(timestamp).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 function toast(message) { $('#toast').textContent = message; $('#toast').classList.add('visible'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),4500); }
 function syncBusyCover() {
@@ -135,7 +127,7 @@ function render() {
   document.body.classList.toggle('review-active', isReviewing);
   document.body.classList.toggle('lesson-active', isLesson);
   const now = Date.now();
-  const pv=profileStore.view(), p=pv.profile, s=stats(items,p,now,ctx(p));
+  const pv = profileStore.view(), p = pv.profile, level = curriculum.learnerLevel(p), s = stats(curriculum.subjects, p, now, { maxLevel: level });
   const prevAns = typeof document !== 'undefined' ? document.getElementById('answer') : null;
   const activeQid = sv?.item?.id;
   const activeQkind = sv?.kind;
@@ -146,28 +138,27 @@ function render() {
   const { view, filter, dashboardLevel } = shell.state();
   let mainContent = '';
   if (sv) {
-    mainContent = renderStudySession(sv, { draftAnswer, nextGrammarPack, resolveSubject: getItem, resolveImage, canMarkKnown: sv.phase === 'learn' ? !hasPassed(p.progress[sv.item.id]) : false });
+    mainContent = renderStudySession(sv, { draftAnswer, nextGrammarPack, resolveSubject: curriculum.get, resolveImage: curriculum.resolveImage, canMarkKnown: sv.phase === 'learn' ? !hasPassed(p.progress[sv.item.id]) : false });
   } else if (cv) {
-    mainContent = renderContextSession(cv, { resolveImage });
+    mainContent = renderContextSession(cv, { resolveImage: curriculum.resolveImage });
   } else if (view === 'dashboard') {
-    const level = currentLevel(p);
-    const availableLevels = (curriculum?.availableLevels || [level]).filter((l) => l <= level);
+    const availableLevels = (curriculum.availableLevels.length ? curriculum.availableLevels : [level]).filter((l) => l <= level);
     const minLevel = availableLevels[0] || 1;
     let selectedLevel = dashboardLevel;
     if (selectedLevel == null || selectedLevel > level || selectedLevel < minLevel) {
       selectedLevel = level;
       shell.setDashboardLevel(level);
     }
-    const filteredSubjects = items.filter((subject) => subject.level === selectedLevel && subject.type === filter);
+    const filteredSubjects = curriculum.subjects.filter((subject) => subject.level === selectedLevel && subject.type === filter);
     mainContent = renderDashboard({
       selectedLevel,
       learnerLevel: level,
       availableLevels,
-      nextLevel: nextLevelAfter(selectedLevel),
-      failedLevels: curriculum?.failedLevels || [],
+      nextLevel: curriculum.nextLevelAfter(selectedLevel),
+      failedLevels: curriculum.failedLevels,
       filter,
       stats: s,
-      levelProgress: levelProgress(items, p, selectedLevel),
+      levelProgress: levelProgress(curriculum.subjects, p, selectedLevel),
       dailyPacing: dailyLessonPacing(p, s, now),
       srsTiers: srsTiers(s),
       forecast: reviewForecast(p, now),
@@ -177,8 +168,8 @@ function render() {
       contextCatalog: contextPractice.catalog(p),
       now,
     }, {
-      resolveImage,
-      resolveStatus: (subject) => statusOf(subject, p),
+      resolveImage: curriculum.resolveImage,
+      resolveStatus: (subject) => curriculum.statusOf(subject, p, now),
     });
   } else if (view === 'library') {
     mainContent = library();
@@ -194,9 +185,9 @@ function render() {
       inCloud: pv.mode === 'cloud',
       cloudEmail: pv.cloud.email || '',
       cloudError: Boolean(pv.cloud.error),
-      unknownCount: curriculum ? unknownProgressIds(p, curriculum.knownIds).length : 0,
-      counts: curriculum?.counts || { radical: 0, kanji: 0, vocabulary: 0 },
-      loadedLevels: curriculum?.loadedLevels || [],
+      unknownCount: unknownProgressIds(p, curriculum.knownIds).length,
+      counts: curriculum.counts,
+      loadedLevels: curriculum.loadedLevels,
     });
   }
  $('#app').innerHTML = renderWorkspaceShell({
@@ -204,10 +195,10 @@ function render() {
    studyMode: sv?.mode || null,
    contextActive: Boolean(cv),
    dueReviews: s.reviews,
-   level: currentLevel(p),
+   level,
    profileName: p.name,
    account: pv,
-   failedLevels: curriculum?.failedLevels || [],
+   failedLevels: curriculum.failedLevels,
    mainContent,
  });
  bind();
@@ -225,13 +216,14 @@ function render() {
  }
 }
 function libraryItems() {
- const lvl=shell.state().libraryLevel??currentLevel();
- return items.filter(i=>(lvl==='all'||i.level===lvl));
+ const lvl=shell.state().libraryLevel??curriculum.learnerLevel(profile());
+ return curriculum.subjects.filter(i=>(lvl==='all'||i.level===lvl));
 }
 function library() {
  const currentProfile = profile();
- const learner = currentLevel(currentProfile);
- const availableLevels = curriculum?.availableLevels || [];
+ const now = Date.now();
+ const learner = curriculum.learnerLevel(currentProfile);
+ const availableLevels = curriculum.availableLevels;
  let { libraryLevel, filter, search } = shell.state();
  if (libraryLevel !== null && libraryLevel !== 'all' && availableLevels.length && !availableLevels.includes(libraryLevel)) {
   libraryLevel = learner;
@@ -245,30 +237,30 @@ function library() {
  return renderStudyLibrary({
   page,
   pageSize: LIBRARY_PAGE_SIZE,
-  totalSubjects: curriculum?.counts.total ?? items.length,
+  totalSubjects: curriculum.counts.total,
   filteredCount: filtered.length,
-  loadedLevelsCount: curriculum?.loadedLevels.length || 1,
+  loadedLevelsCount: curriculum.loadedLevels.length || 1,
   availableLevels,
-  failedLevels: curriculum?.failedLevels || [],
+  failedLevels: curriculum.failedLevels,
   selectedLevel,
   learnerLevel: learner,
   filter,
   search,
-  subjects: shown.map((subject) => ({ subject, status: statusOf(subject, currentProfile) })),
- }, { resolveImage });
+  subjects: shown.map((subject) => ({ subject, status: curriculum.statusOf(subject, currentProfile, now) })),
+ }, { resolveImage: curriculum.resolveImage });
 }
 function subjectDetails(item, context='detail') {
   return renderSubjectDetails(item, {
     context,
-    status: context === 'detail' ? statusOf(item) : null,
+    status: context === 'detail' ? curriculum.statusOf(item, profile()) : null,
     canMarkKnown: !hasPassed(profile().progress[item.id]) && !activeContextView(),
-    resolveSubject: getItem,
+    resolveSubject: curriculum.get,
     glyph,
     formatDate: prettyDate,
   });
 }
 function openSubject(id) {
-  const item=getItem(id); if(!item)return;
+  const item=curriculum.get(id); if(!item)return;
   const modal=$('#modal');modal.className='subject-dialog';modal.innerHTML=`<button class="modal-close" data-close aria-label="Close subject">${icon('close')}</button><span id="modal-title" class="sr-only">${esc(item.meaning)} details</span>${subjectDetails(item)}`;modal.showModal(); $('[data-close]',modal).onclick=()=>modal.close();
   modal.querySelectorAll('[data-action="mark-known"]').forEach(b=>b.onclick=async()=>{const id=b.dataset.item;if(id)await markKnown(id);});
   modal.querySelectorAll('[data-action="view-subject"]').forEach(b=>b.onclick=()=>{const id=b.dataset.item;if(id)openSubject(id);});
@@ -283,7 +275,7 @@ function openProfiles() {
 }
 
 async function markKnown(itemId) {
-  const item = getItem(itemId);
+  const item = curriculum.get(itemId);
   if (!item) return;
   if (hasPassed(profile().progress[item.id])) { toast('Already at Guru or higher.'); return; }
   const ok = window.confirm(`Mark “${item.meaning}” as Guru I? You’ll skip early Apprentice waits. Dependents can unlock. Later reviews stay on the light schedule (not burned).`);
@@ -471,15 +463,15 @@ function bind(){
   if(action==='continue-answer'){if(sv){clearMilestoneTimer();const out=await studySession.continueAnswer();notifyLevelUnlocked(out.levelUnlocked);if(out.ok)render();else if(out.notice)toast(out.notice);}return;}
   if(action==='dont-know'){if(sv)await submitStudyAnswer(true);return;}
   if(action==='prev-dashboard-level'){
-   const userLvl=currentLevel(profile());
-   const avail=(curriculum?.availableLevels||[userLvl]).filter(l=>l<=userLvl);
+   const userLvl=curriculum.learnerLevel(profile());
+   const avail=(curriculum.availableLevels.length?curriculum.availableLevels:[userLvl]).filter(l=>l<=userLvl);
    const minLvl=avail[0]||1;
    const cur=shell.state().dashboardLevel||userLvl;
    if(cur>minLvl){shell.setDashboardLevel(cur-1);render();}
    return;
   }
   if(action==='next-dashboard-level'){
-   const userLvl=currentLevel(profile());
+   const userLvl=curriculum.learnerLevel(profile());
    const cur=shell.state().dashboardLevel||userLvl;
    if(cur<userLvl){shell.setDashboardLevel(cur+1);render();}
    return;
@@ -603,9 +595,6 @@ function openAccount(mode='signin'){
   modal.close();
  };
 }
-async function loadImages(paths){
- await Promise.all(paths.map(async path=>{try{const r=await fetch(path);const svg=r.ok?sanitizeSvg(await r.text()):null;images.set(path,svg?svgDataUrl(svg):null);}catch{images.set(path,null);}}));
-}
 $('#modal').addEventListener('click',e=>{if(e.target===$('#modal')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();}});
 window.addEventListener('keydown',e=>{
  if(e.defaultPrevented||e.isComposing)return;
@@ -627,9 +616,7 @@ setInterval(()=>{if(ready && !activeStudyView() && !activeContextView() && shell
 try {
  installQuizViewport();
  shell.install();
- curriculum=await loadCurriculum();
- items=curriculum.items;itemsById=new Map(items.map(i=>[i.id,i]));
- await loadImages(curriculum.imagePaths);
+ curriculum = await loadCurriculum();
  const startPromise = profileStore.start();
  ready=true;
  // Restore the view from #library/#guide/#settings. Supabase auth fragments are left for initializeFromUrl().

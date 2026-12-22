@@ -96,21 +96,26 @@ test('Beginner Pack 1 structure, varied answer positions, Q3/Q6 edits, follow-up
 });
 
 test('Pack loads on demand only when opened, and a failed pack download leaves lessons/reviews usable', async () => {
-  let packFetches = 0;
-  const loaded = await loadContextPack({
-    path: CONTEXT_PACK_1_PATH,
-    fetch: async (url) => {
-      packFetches += 1;
-      assert.equal(url, './data/context-pack-1.json');
-      return { ok: true, json: async () => packRaw };
-    },
-  });
-  assert.equal(packFetches, 1);
-  assert.equal(loaded.id, CONTEXT_PACK_META.id);
+  const fetchedUrls = [];
+  const recordingFetch = async (url) => {
+    fetchedUrls.push(url);
+    return { ok: true, json: async () => packRaw };
+  };
 
-  // Startup in app.mjs only calls loadCurriculum() and loadImages(), never loadContextPack()
-  const startupSlice = appSource.slice(appSource.lastIndexOf('curriculum=await loadCurriculum()'));
-  assert.doesNotMatch(startupSlice, /loadContextPack/, 'Startup must not fetch context pack');
+  // Constructing Practice in Context and reading its catalog performs no Grammar Pack fetch
+  const learner = newProfile('Learner', 'learner-on-demand');
+  const practice = createContextPractice({
+    fetch: recordingFetch,
+    getProfile: () => learner,
+  });
+  const catalog = practice.catalog(learner);
+  assert.equal(catalog.packs.length, CONTEXT_PACKS.length);
+  assert.deepEqual(fetchedUrls, [], 'Constructing Practice in Context and reading catalog must not fetch any Grammar Pack');
+
+  // Opening a pack triggers the fetch on demand
+  const openOutcome = await practice.open(CONTEXT_PACK_META.id);
+  assert.equal(openOutcome.ok, true);
+  assert.deepEqual(fetchedUrls, [CONTEXT_PACK_1_PATH]);
 
   // Failed pack download throws ContextPackError cleanly
   await assert.rejects(
@@ -970,7 +975,6 @@ test('Release readiness: centralized asset versioning, 360px / 200% zoom styling
 function copyValidatorFixture(tmpDir) {
   fs.cpSync('data', path.join(tmpDir, 'data'), { recursive: true });
   fs.cpSync('authoring', path.join(tmpDir, 'authoring'), { recursive: true });
-  fs.copyFileSync('app.mjs', path.join(tmpDir, 'app.mjs'));
 }
 
 test('Validator enforces all structural and mechanical checks on live/approved packs (approval status never skips structural validation)', () => {
