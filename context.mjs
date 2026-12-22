@@ -1174,23 +1174,15 @@ export function createContextPractice(adapters = {}) {
     }
     const wasBusy = busy || saving;
     asyncToken += 1;
-    if (force && wasBusy) {
-      saving = false;
-      setBusyState(false);
-    }
+    saving = false;
+    setBusyState(false);
     session = null;
     if (wasBusy) onChange?.(view());
     return makeOutcome({ ok: true });
   }
 
   function reset() {
-    const wasBusy = busy || saving;
-    asyncToken += 1;
-    saving = false;
-    setBusyState(false);
-    session = null;
-    if (wasBusy) onChange?.(view());
-    return makeOutcome({ ok: true });
+    return leave({ force: true });
   }
 
   return {

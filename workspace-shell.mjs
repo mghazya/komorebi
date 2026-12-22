@@ -78,7 +78,7 @@ export function renderPreservingAnswer(getInput, render) {
   }
 }
 
-export const DEFAULT_BUSY_MESSAGE = 'Saving your progress…';
+const DEFAULT_BUSY_MESSAGE = 'Saving your progress…';
 
 export function createWorkspaceShell({
   win = null,
