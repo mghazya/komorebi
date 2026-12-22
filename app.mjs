@@ -46,20 +46,18 @@ let curriculum = createCurriculum(), ready = false, toastTimer;
 const LIBRARY_PAGE_SIZE = 48;
 const profile = () => profileStore.view().profile;
 const studySession = createStudySession({
-  getItems: () => curriculum.subjects,
-  getItem: (id) => curriculum.get(id),
+  getCurriculum: () => curriculum,
   getProfile: () => profile(),
   saveProfile: profileStore.save,
-  getLevelOptions: () => curriculum.levelOptions,
   reviewStore: typeof localStorage !== 'undefined' ? localStorage : undefined,
   onChange: () => { syncBusyCover(); if (ready) render(); },
   now: () => Date.now(),
   random: () => Math.random(),
 });
 const contextPractice = createContextPractice({
+  getCurriculum: () => curriculum,
   getProfile: () => profile(),
   saveProfile: profileStore.save,
-  getItem: (id) => curriculum.get(id),
   onChange: () => { syncBusyCover(); if (ready) render(); },
   now: () => Date.now(),
 });

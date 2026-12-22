@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { createCurriculum } from '../curriculum.mjs';
 import { createStudySession } from '../study-session.mjs';
 import { newProfile } from '../engine.mjs';
 
@@ -67,16 +68,20 @@ function makeHarness(overrides = {}) {
   const reviewStore = overrides.reviewStore || createMemoryReviewStore();
   const changes = [];
   let nowValue = overrides.nowValue ?? 1_700_000_000_000;
+  let currentCurriculum = overrides.curriculum || createCurriculum({
+    subjects: overrides.items || SAMPLE_ITEMS,
+    availableLevels: overrides.availableLevels || [1, 2],
+    loadedLevels: overrides.loadedLevels || [1, 2],
+  });
 
   const controller = createStudySession({
-    getItems: () => overrides.items || SAMPLE_ITEMS,
+    getCurriculum: () => currentCurriculum,
     getProfile: () => currentProfile,
     saveProfile: overrides.saveProfile || (async (next) => {
       saveCalls.push(next);
       currentProfile = next;
       return SAVE_OK;
     }),
-    getLevelOptions: overrides.getLevelOptions || (() => ({ levels: [1, 2], loadedLevels: [1, 2] })),
     reviewStore,
     onChange: (v) => changes.push(v),
     now: () => nowValue,
@@ -87,6 +92,7 @@ function makeHarness(overrides = {}) {
     controller,
     getProfile: () => currentProfile,
     setProfile: (p) => { currentProfile = p; },
+    setCurriculum: (c) => { currentCurriculum = c; },
     saveCalls,
     reviewStore,
     changes,
@@ -1666,10 +1672,14 @@ test('Study Session reads Profile Store { ok, blocked, stale, notice } saveProfi
   assert.equal(h.changes.length, changesBeforeStale + 1, 'only the initial saving-phase onChange fires');
 
   // 8. Default saveProfile adapter succeeds with uniform outcome
+  const defaultCurriculum = createCurriculum({
+    subjects: [SAMPLE_ITEMS[0]],
+    availableLevels: [1],
+    loadedLevels: [1],
+  });
   const defaultSession = createStudySession({
-    getItems: () => [SAMPLE_ITEMS[0]],
+    getCurriculum: () => defaultCurriculum,
     getProfile: () => newProfile('Default', 'prof-default'),
-    getLevelOptions: () => ({ levels: [1], loadedLevels: [1] }),
   });
   const defaultOut = await defaultSession.markKnown('rad-1');
   assertUniformOutcome(defaultOut);
@@ -1764,7 +1774,8 @@ test('Study Session Lesson completion projects firstReviewIntervalMs as shortest
   const level3Harness = makeHarness({
     items: [level3Radical],
     profile: { ...newProfile('Learner', 'prof-1'), level: 3 },
-    getLevelOptions: () => ({ levels: [1, 2, 3], loadedLevels: [1, 2, 3] }),
+    availableLevels: [1, 2, 3],
+    loadedLevels: [1, 2, 3],
   });
   assert.equal(level3Harness.controller.start({ mode: 'lesson' }).ok, true);
   level3Harness.controller.stepLesson('next');
@@ -1777,7 +1788,8 @@ test('Study Session Lesson completion projects firstReviewIntervalMs as shortest
   const mixedHarness = makeHarness({
     items: [level3Radical, level1Radical],
     profile: { ...newProfile('Learner', 'prof-1'), level: 3 },
-    getLevelOptions: () => ({ levels: [1, 2, 3], loadedLevels: [1, 2, 3] }),
+    availableLevels: [1, 2, 3],
+    loadedLevels: [1, 2, 3],
   });
   assert.equal(mixedHarness.controller.start({ mode: 'lesson' }).ok, true);
   mixedHarness.controller.stepLesson('next');
@@ -1838,4 +1850,25 @@ test('Study Session shows near-miss hint banner with original display casing and
   assert.deepEqual(distantOut.view.hints, [
     'Need help? View the correct meaning and mnemonic.',
   ]);
+});
+
+test('Study Session reads the current Curriculum from getCurriculum when replaced after construction', async () => {
+  const h = makeHarness({ curriculum: createCurriculum() });
+
+  assert.equal(h.controller.start({ mode: 'lesson' }).ok, false);
+
+  h.setCurriculum(createCurriculum({
+    subjects: [SAMPLE_ITEMS[1]],
+    availableLevels: [1, 2],
+    loadedLevels: [1, 2],
+  }));
+
+  const started = h.controller.start({ mode: 'lesson' });
+  assert.equal(started.ok, true);
+  assert.equal(started.view.item.id, 'kan-1');
+
+  const marked = await h.controller.markKnown('kan-1');
+  assert.equal(marked.ok, true);
+  assert.equal(marked.sessionEmptied, true);
+  assert.equal(marked.levelUnlocked, 2);
 });

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {checkAnswer, newProfile} from '../engine.mjs';
 import {renderBuildingBlocks, renderSubjectInfoDrawer} from '../subject-view.mjs';
+import {createCurriculum} from '../curriculum.mjs';
 import {createStudySession} from '../study-session.mjs';
 import {renderStudySession, renderDashboard} from '../app-view.mjs';
 import {renderPreservingAnswer} from '../workspace-shell.mjs';
@@ -12,12 +13,12 @@ const SAVE_OK=Object.freeze({ok:true,blocked:false,stale:false,notice:null});
 const subject={id:'kanji:test',type:'kanji',level:1,character:'去',meaning:'Past',meanings:['Past'],readings:['きょ','こ'],otherReadings:['さ'],meaningMnemonic:'meaning-story',readingMnemonic:'reading-story',sentences:[{japanese:'context-secret',english:'context-translation'}]};
 function startFreePracticeSession(testSubject,{firstKind='reading'}={}){
  let profile=newProfile('Test');
+ const lvl=testSubject.level||1;
+ const curriculum=createCurriculum({subjects:[testSubject],availableLevels:[lvl],loadedLevels:[lvl]});
  const session=createStudySession({
-  getItems:()=>[testSubject],
-  getItem:id=>(id===testSubject.id?testSubject:null),
+  getCurriculum:()=>curriculum,
   getProfile:()=>profile,
   saveProfile:next=>{profile=next;return SAVE_OK;},
-  getLevelOptions:()=>({levels:[testSubject.level||1],loadedLevels:[testSubject.level||1]}),
   random:()=>(firstKind==='meaning'?0.99:0),
  });
  assert.equal(session.start({mode:'practice',items:[testSubject]}).ok,true);
@@ -93,15 +94,13 @@ test('Kanji readings dataset accurately maps On’yomi, Kun’yomi, and Nanori f
 });
 test('Wrap up preserves all unstarted subjects and can be cancelled repeatedly',()=>{
  const subjects=Array.from({length:25},(_,n)=>({id:`radical:${n}`,type:'radical',level:1,character:'一',meaning:`Item ${n}`,meanings:[`Item ${n}`]}));
- const subjectsById=new Map(subjects.map(s=>[s.id,s]));
+ const curriculum=createCurriculum({subjects,availableLevels:[1],loadedLevels:[1]});
  let profile=newProfile('Test');
  for(const s of subjects) profile.progress[s.id]={stage:1,availableAt:0,mistakes:0};
  const studySession=createStudySession({
-  getItems:()=>subjects,
-  getItem:id=>subjectsById.get(id)||null,
+  getCurriculum:()=>curriculum,
   getProfile:()=>profile,
   saveProfile:next=>{profile=next;return SAVE_OK;},
-  getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
   now:()=>1000,
  });
  assert.equal(studySession.start({mode:'review'}).ok,true);
@@ -121,15 +120,14 @@ test('Wrap up preserves all unstarted subjects and can be cancelled repeatedly',
 });
 test('Milestone dismissal clears milestone silently without firing onChange',async()=>{
  const rad={id:'radical:test',type:'radical',level:1,character:'一',meaning:'Ground',meanings:['Ground']};
+ const curriculum=createCurriculum({subjects:[rad],availableLevels:[1],loadedLevels:[1]});
  let profile=newProfile('Test');
  profile.progress[rad.id]={stage:4,availableAt:0,mistakes:0};
  let changes=0;
  const studySession=createStudySession({
-  getItems:()=>[rad],
-  getItem:id=>(id===rad.id?rad:null),
+  getCurriculum:()=>curriculum,
   getProfile:()=>profile,
   saveProfile:next=>{profile=next;return SAVE_OK;},
-  getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
   onChange:()=>{changes++;},
   now:()=>1000,
  });
@@ -154,17 +152,15 @@ test('Wrap-up redraw preserves the current input and cursor',()=>{
 });
 test('Random queues retain all parts and placement never grants an incomplete subject',async()=>{
  const subjects=Array.from({length:15},(_,n)=>({...subject,id:`kanji:${n}`,level:1,dependencies:[]}));
- const subjectsById=new Map(subjects.map(s=>[s.id,s]));
+ const curriculum=createCurriculum({subjects,availableLevels:[1],loadedLevels:[1]});
  const expected=subjects.flatMap(s=>['meaning','reading'].map(kind=>`${s.id}:${kind}`)).sort();
 
  // Free Practice builds a full shuffled queue retaining every meaning + reading part.
  for(let run=0;run<10;run++){
   const practice=createStudySession({
-   getItems:()=>subjects,
-   getItem:id=>subjectsById.get(id)||null,
+   getCurriculum:()=>curriculum,
    getProfile:()=>newProfile('Test'),
    saveProfile:()=>SAVE_OK,
-   getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
   });
   assert.equal(practice.start({mode:'practice',items:subjects,limit:15}).ok,true);
   const seen=[];
@@ -182,11 +178,9 @@ test('Random queues retain all parts and placement never grants an incomplete su
  for(let run=0;run<10;run++){
   let profile=newProfile('Test');
   const placement=createStudySession({
-   getItems:()=>subjects,
-   getItem:id=>subjectsById.get(id)||null,
+   getCurriculum:()=>curriculum,
    getProfile:()=>profile,
    saveProfile:next=>{profile=next;return SAVE_OK;},
-   getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
    now:()=>1000,
   });
   assert.equal(placement.start({mode:'placement'}).ok,true);
@@ -275,18 +269,16 @@ test('Review session persistence saves and resumes queue preserving partially co
  const subject1 = { id: 'kanji:1', type: 'kanji', level: 1, character: '一', meaning: 'One', meanings: ['One'], readings: ['いち'] };
  const subject2 = { id: 'kanji:2', type: 'kanji', level: 1, character: '二', meaning: 'Two', meanings: ['Two'], readings: ['に'] };
  const subjects = [subject1, subject2];
- const subjectsById = new Map(subjects.map((subject) => [subject.id, subject]));
+ const curriculum = createCurriculum({ subjects, availableLevels: [1], loadedLevels: [1] });
  let profile = newProfile('Learner');
  profile.id = 'user-123';
  profile.progress[subject1.id] = { stage: 1, availableAt: 0, mistakes: 0 };
  profile.progress[subject2.id] = { stage: 1, availableAt: 0, mistakes: 0 };
 
  const makeSession = () => createStudySession({
-  getItems: () => subjects,
-  getItem: (id) => subjectsById.get(id) || null,
+  getCurriculum: () => curriculum,
   getProfile: () => profile,
   saveProfile: (next) => { profile = next; return SAVE_OK; },
-  getLevelOptions: () => ({ levels: [1], loadedLevels: [1] }),
   reviewStore: mockLocalStorage,
   now: () => 1000,
  });
@@ -411,18 +403,16 @@ test('Study Session view() -> renderSubjectInfoDrawer enforces revealability end
   sourceUrl: 'https://www.wanikani.com/kanji/去',
  };
  const subjects = [radical, kanji];
- const byId = new Map(subjects.map((s) => [s.id, s]));
+ const curriculum = createCurriculum({ subjects, availableLevels: [1], loadedLevels: [1] });
  let profile = newProfile('Test');
  const session = createStudySession({
-  getItems: () => subjects,
-  getItem: (id) => byId.get(id) || null,
+  getCurriculum: () => curriculum,
   getProfile: () => profile,
   saveProfile: (next) => { profile = next; return SAVE_OK; },
-  getLevelOptions: () => ({ levels: [1], loadedLevels: [1] }),
   random: () => 0,
  });
  const drawerOpts = {
-  resolveSubject: (id) => byId.get(id) || null,
+  resolveSubject: (id) => curriculum.get(id) || null,
   glyph: (s) => s.character,
   esc: String,
   safeHref: (u) => u,
@@ -486,18 +476,16 @@ test('Study Session view() -> renderSubjectInfoDrawer reveals Vocabulary CONTEXT
   sourceUrl: 'https://www.wanikani.com/vocabulary/%E5%BD%93%E3%81%9F%E3%82%8B',
  };
  const subjects = [kanji, vocab];
- const byId = new Map(subjects.map((s) => [s.id, s]));
+ const curriculum = createCurriculum({ subjects, availableLevels: [5], loadedLevels: [5] });
  let profile = newProfile('Test');
  const session = createStudySession({
-  getItems: () => subjects,
-  getItem: (id) => byId.get(id) || null,
+  getCurriculum: () => curriculum,
   getProfile: () => profile,
   saveProfile: (next) => { profile = next; return SAVE_OK; },
-  getLevelOptions: () => ({ levels: [5], loadedLevels: [5] }),
   random: () => 0.99,
  });
  const drawerOpts = {
-  resolveSubject: (id) => byId.get(id) || null,
+  resolveSubject: (id) => curriculum.get(id) || null,
   glyph: (s) => s.character,
   esc: String,
   safeHref: (u) => u,

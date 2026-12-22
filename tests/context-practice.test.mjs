@@ -32,11 +32,13 @@ import {
   parseBackupDocument,
   readBackupFile,
 } from '../profile.mjs';
+import { createCurriculum } from '../curriculum.mjs';
 import { newProfile } from '../engine.mjs';
 import { renderContextSession } from '../app-view.mjs';
 
 const packRaw = JSON.parse(fs.readFileSync(new URL('../data/context-pack-1.json', import.meta.url), 'utf8'));
 const level1Raw = JSON.parse(fs.readFileSync(new URL('../data/level-1.json', import.meta.url), 'utf8'));
+const level1Curriculum = createCurriculum({ subjects: level1Raw, availableLevels: [1], loadedLevels: [1] });
 const appSource = fs.readFileSync(new URL('../app.mjs', import.meta.url), 'utf8');
 
 const SAVE_OK = Object.freeze({ ok: true, blocked: false, stale: false, notice: null });
@@ -125,11 +127,10 @@ test('Pack loads on demand only when opened, and a failed pack download leaves l
 });
 
 test('Wrong-answer flow: explains misunderstanding, locks missed sentence against immediate repeat, shows fresh follow-up, and shows worked example on follow-up miss', async () => {
-  const level1Map = new Map(level1Raw.map((i) => [i.id, i]));
   const controller = createContextPractice({
     fetch: async () => ({ ok: true, json: async () => packRaw }),
     getProfile: () => newProfile('Learner', 'learner-1'),
-    getItem: (id) => level1Map.get(id),
+    getCurriculum: () => level1Curriculum,
   });
 
   await controller.open('pack:beginner-1');
@@ -562,7 +563,6 @@ test('End-to-end Practice in Context flow: miss original -> explain -> follow-up
     progress: { 'kanji:川': { stage: 3, availableAt: 1762360000000 } },
   };
   const srsSnapshot = JSON.stringify(activeProfile.progress);
-  const level1Map = new Map(level1Raw.map((i) => [i.id, i]));
 
   const controller = createContextPractice({
     fetch: async () => ({ ok: true, json: async () => packRaw }),
@@ -571,7 +571,7 @@ test('End-to-end Practice in Context flow: miss original -> explain -> follow-up
       if (next.id === activeProfile.id) activeProfile = validateProfile(next);
       return SAVE_OK;
     },
-    getItem: (id) => level1Map.get(id),
+    getCurriculum: () => level1Curriculum,
     now: () => 1762336000000,
   });
 
@@ -1562,12 +1562,11 @@ test('Browser UI dashboard and Review completion screen consume contextPractice.
 });
 
 test('createContextPractice choose() and startFollowUp() handle primary, locked repeat, follow-up, and workedExample', async () => {
-  const level1Map = new Map(level1Raw.map((i) => [i.id, i]));
   const changes = [];
   const controller = createContextPractice({
     fetch: async () => ({ ok: true, json: async () => packRaw }),
     getProfile: () => newProfile('Learner', 'learner-1'),
-    getItem: (id) => level1Map.get(id),
+    getCurriculum: () => level1Curriculum,
     onChange: (v) => changes.push(v),
   });
 
@@ -2043,6 +2042,26 @@ test('createContextPractice view() projects pre-indexed tokens, trailingPunct, d
   assert.equal(dv.dialogue[1].tokens.find((t) => t.wordIndex === turnBFirstWord.wordIndex).active, true);
   assert.equal(dv.wordHelp.activeWord.text, turnBFirstWord.text);
   assert.equal(dv.wordHelp.activeWord.wordIndex, turnBFirstWord.wordIndex);
+});
+
+test('createContextPractice resolves linked Subjects from getCurriculum when replaced after construction', async () => {
+  let currentCurriculum = createCurriculum();
+  const controller = createContextPractice({
+    fetch: async () => ({ ok: true, json: async () => packRaw }),
+    getProfile: () => newProfile('Learner', 'learner-1'),
+    getCurriculum: () => currentCurriculum,
+  });
+
+  await controller.open('pack:beginner-1');
+  assert.deepEqual(controller.view().pattern.linkedSubjects, []);
+
+  currentCurriculum = level1Curriculum;
+  const linked = controller.view().pattern.linkedSubjects;
+  assert.ok(linked.length > 0);
+  assert.deepEqual(
+    linked.map((s) => s.id),
+    packRaw.patterns[0].subjectIds.filter((id) => Boolean(level1Curriculum.get(id)))
+  );
 });
 
 

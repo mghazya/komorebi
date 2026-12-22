@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {checkAnswer,subjectKindLabel,meaningPrompt,meaningSubtext,answerInputLabel,readingPrompt,readingSubtext,readingTypeLabel,readingsOf,classifyKanjiReadings,subjectInfo,newProfile} from '../engine.mjs';
 import {KANJI_READINGS} from '../kanji-readings.mjs';
+import {createCurriculum} from '../curriculum.mjs';
 import {createStudySession} from '../study-session.mjs';
 import {renderStudySession} from '../app-view.mjs';
 const subjects=Array.from({length:60},(_,n)=>JSON.parse(fs.readFileSync(new URL(`../data/level-${n+1}.json`,import.meta.url)))).flat();
@@ -108,12 +109,11 @@ test('Study Session submitAnswer leaves scores, placement answers and progress u
   if(mode==='review'){
    profile.progress[subject.id]={stage:1,availableAt:0,mistakes:0};
   }
+  const curriculum=createCurriculum({subjects:[subject],availableLevels:[1],loadedLevels:[1]});
   const studySession=createStudySession({
-   getItems:()=>[subject],
-   getItem:id=>(id===subject.id?subject:null),
+   getCurriculum:()=>curriculum,
    getProfile:()=>profile,
    saveProfile:()=>{saveCalls++;return {ok:true,blocked:false,stale:false,notice:null};},
-   getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
    now:()=>1000,
   });
   const startOut=studySession.start(mode==='practice'?{mode,items:[subject]}:{mode});

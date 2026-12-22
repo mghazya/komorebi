@@ -3,6 +3,7 @@
  * Owns session state transitions, queue/revealability rules, async-save locking,
  * stale-save/session protection, and resumable Review storage.
  */
+import { createCurriculum } from './curriculum.mjs';
 import {
   PLACEMENT_SAMPLE_SIZE,
   STAGE_NAMES,
@@ -15,7 +16,6 @@ import {
   graduateLevelCandidates,
   hasPassed,
   intervalFor,
-  learnerLevel,
   markAsGuru,
   markAsGuruMany,
   meaningPrompt,
@@ -162,11 +162,12 @@ function shuffleWithRandom(arr, randomFn) {
  * @param {object} adapters
  */
 export function createStudySession(adapters = {}) {
-  const getItems = adapters.getItems || (() => []);
-  const getItem = adapters.getItem || ((id) => getItems().find((item) => item.id === id));
+  const emptyCurriculum = createCurriculum();
+  const getCurriculum = typeof adapters.getCurriculum === 'function'
+    ? adapters.getCurriculum
+    : () => emptyCurriculum;
   const getProfile = adapters.getProfile || (() => null);
   const saveProfile = adapters.saveProfile || (async () => ({ ok: true, blocked: false, stale: false, notice: null }));
-  const getLevelOptions = adapters.getLevelOptions || (() => ({ levels: [], loadedLevels: [] }));
   const reviewStore = adapters.reviewStore || defaultReviewStore();
   const onChange = typeof adapters.onChange === 'function' ? adapters.onChange : null;
   const now = adapters.now || (() => Date.now());
@@ -216,11 +217,12 @@ export function createStudySession(adapters = {}) {
       evictReviewStore(profileId);
       return null;
     }
-    const resolveSubjects = (ids) => (Array.isArray(ids) ? ids : []).map((id) => getItem(id)).filter(Boolean);
+    const curriculum = getCurriculum();
+    const resolveSubjects = (ids) => (Array.isArray(ids) ? ids : []).map((id) => curriculum.get(id)).filter(Boolean);
     const selected = resolveSubjects(data.selectedIds);
     const unstarted = resolveSubjects(data.unstartedIds);
     const pausedReviewItems = resolveSubjects(data.pausedIds);
-    const queue = data.queue.filter((q) => q && getItem(q.id));
+    const queue = data.queue.filter((q) => q && curriculum.get(q.id));
     if (!selected.length || !queue.length) {
       evictReviewStore(profileId);
       return null;
@@ -275,13 +277,14 @@ export function createStudySession(adapters = {}) {
       };
     }
 
+    const curriculum = getCurriculum();
     const learning = session.phase === 'learn';
     const quizzing = session.phase === 'quiz';
     const currentQ = quizzing ? session.queue[0] || null : null;
     const item = learning
       ? session.selected[session.position] || null
       : currentQ
-        ? getItem(currentQ.id) || null
+        ? curriculum.get(currentQ.id) || null
         : null;
     const kind = quizzing && currentQ ? currentQ.kind : '';
     const feedback = session.feedback ? { ...session.feedback } : null;
@@ -422,11 +425,10 @@ export function createStudySession(adapters = {}) {
       ? providedSnapshot
       : (session ? structuredClone(session) : null);
 
-    const items = getItems();
-    const levelOpts = getLevelOptions();
-    const beforeLevel = learnerLevel(items, currentProfile, levelOpts);
+    const curriculum = getCurriculum();
+    const beforeLevel = curriculum.learnerLevel(currentProfile);
     const rawNext = buildNextProfile(currentProfile);
-    const afterLevel = learnerLevel(items, rawNext, levelOpts);
+    const afterLevel = curriculum.learnerLevel(rawNext);
     const nextProfile = recordLevelUnlock(rawNext, afterLevel);
     const unlocked = afterLevel > beforeLevel ? afterLevel : null;
 
@@ -543,7 +545,8 @@ export function createStudySession(adapters = {}) {
       }
     }
 
-    const sourceItems = Array.isArray(options.items) ? options.items : getItems();
+    const curriculum = getCurriculum();
+    const sourceItems = Array.isArray(options.items) ? options.items : curriculum.subjects;
     let selected = [];
     let phase = 'quiz';
     let placementLevel = null;
@@ -551,7 +554,7 @@ export function createStudySession(adapters = {}) {
     if (mode === 'lesson') {
       const currentProfile = getProfile();
       if (currentProfile) {
-        const maxLevel = learnerLevel(sourceItems, currentProfile, getLevelOptions());
+        const maxLevel = curriculum.learnerLevel(currentProfile);
         const limit = Number.isInteger(options.batchSize) ? options.batchSize : batchSizeOf(currentProfile);
         selected = Array.isArray(options.pool)
           ? options.pool
@@ -570,7 +573,7 @@ export function createStudySession(adapters = {}) {
     } else if (mode === 'placement') {
       const currentProfile = getProfile();
       if (currentProfile) {
-        placementLevel = learnerLevel(sourceItems, currentProfile, getLevelOptions());
+        placementLevel = curriculum.learnerLevel(currentProfile);
         const size = Number.isInteger(options.batchSize) ? options.batchSize : PLACEMENT_SAMPLE_SIZE;
         selected = Array.isArray(options.pool)
           ? options.pool
@@ -659,9 +662,10 @@ export function createStudySession(adapters = {}) {
       return makeOutcome({ ok: false });
     }
 
+    const curriculum = getCurriculum();
     session.milestone = null;
     const q = session.queue[0];
-    const item = getItem(q.id);
+    const item = curriculum.get(q.id);
     if (!item) {
       return makeOutcome({ ok: false });
     }
@@ -723,12 +727,12 @@ export function createStudySession(adapters = {}) {
         buildNextProfile: (prof) => completeReview(
           prof,
           q.id,
-          { mistakes: session.mistakes[q.id] || 0, level: getItem(q.id)?.level },
+          { mistakes: session.mistakes[q.id] || 0, level: curriculum.get(q.id)?.level },
           now(),
         ),
         onSuccess: (nextProfile) => {
           const stageAfter = nextProfile.progress?.[q.id]?.stage || 0;
-          const milestone = detectMilestone(getItem(q.id), stageBefore, stageAfter);
+          const milestone = detectMilestone(curriculum.get(q.id), stageBefore, stageAfter);
           if (milestone) {
             session.milestone = milestone;
           }
@@ -777,12 +781,13 @@ export function createStudySession(adapters = {}) {
       }
     }
 
+    const curriculum = getCurriculum();
     session.feedback = null;
     if (session.mode === 'placement') {
       if (placementShouldFinish(session.placementAnswers || [], session.queue)) {
         const level = Number.isInteger(session.placementLevel)
           ? session.placementLevel
-          : learnerLevel(getItems(), getProfile(), getLevelOptions());
+          : curriculum.learnerLevel(getProfile());
         const scored = scorePlacement(session.placementAnswers || [], { expected: session.placementExpected });
         const applyPlacementDone = (grantedIds, candidates) => {
           session.phase = 'done';
@@ -804,12 +809,12 @@ export function createStudySession(adapters = {}) {
           buildNextProfile: (prof) => markAsGuruMany(
             prof,
             scored.grantIds,
-            (id) => getItem(id)?.level,
+            (id) => curriculum.get(id)?.level,
             now(),
           ),
           onSuccess: (nextProfile) => {
-            const nextMaxLevel = learnerLevel(getItems(), nextProfile, getLevelOptions());
-            const candidates = graduateLevelCandidates(getItems(), nextProfile, level, { maxLevel: nextMaxLevel });
+            const nextMaxLevel = curriculum.learnerLevel(nextProfile);
+            const candidates = graduateLevelCandidates(curriculum.subjects, nextProfile, level, { maxLevel: nextMaxLevel });
             applyPlacementDone(scored.grantIds, candidates);
           },
         });
@@ -823,7 +828,7 @@ export function createStudySession(adapters = {}) {
           snapshot: preContinueSnapshot,
           savingPhase: true,
           savingReason: 'lesson',
-          buildNextProfile: (prof) => startLearning(prof, subjectIds, now(), (id) => getItem(id)?.level),
+          buildNextProfile: (prof) => startLearning(prof, subjectIds, now(), (id) => curriculum.get(id)?.level),
           onSuccess: () => {
             session.phase = 'done';
             session.savingReason = null;
@@ -887,7 +892,7 @@ export function createStudySession(adapters = {}) {
     if (busy) {
       return makeOutcome({ ok: false, blocked: true, notice: 'A save is already in progress.' });
     }
-    const item = getItem(itemId);
+    const item = getCurriculum().get(itemId);
     const currentProfile = getProfile();
     if (!item || !currentProfile) {
       return makeOutcome({ ok: false });
@@ -937,10 +942,11 @@ export function createStudySession(adapters = {}) {
     ) {
       return makeOutcome({ ok: false });
     }
+    const curriculum = getCurriculum();
     const ids = session.graduateCandidates.map((subject) => subject.id);
     const level = session.graduateLevel;
     return runGuardedSave({
-      buildNextProfile: (prof) => markAsGuruMany(prof, ids, (id) => getItem(id)?.level, now()),
+      buildNextProfile: (prof) => markAsGuruMany(prof, ids, (id) => curriculum.get(id)?.level, now()),
       onSuccess: () => {
         session.graduateCandidates = [];
         session.extraGraduated = (session.extraGraduated || 0) + ids.length;

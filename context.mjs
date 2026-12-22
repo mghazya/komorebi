@@ -6,7 +6,7 @@
  * Completion is stored under `profile.contextPractice[packId]` and never touches
  * `profile.progress` (SRS stages or review dates), `profile.unlockedLevel`, or `profile.history`.
  */
-import { isSafeDataPath } from './curriculum.mjs';
+import { createCurriculum, isSafeDataPath } from './curriculum.mjs';
 
 export const CONTEXT_PACK_1_PATH = './data/context-pack-1.json';
 export const CONTEXT_PACK_2_PATH = './data/context-pack-2.json';
@@ -704,7 +704,10 @@ export function createContextPractice(adapters = {}) {
   const saveProfile = typeof adapters.saveProfile === 'function'
     ? adapters.saveProfile
     : async () => ({ ok: true, blocked: false, stale: false, notice: null });
-  const getItem = typeof adapters.getItem === 'function' ? adapters.getItem : () => null;
+  const emptyCurriculum = createCurriculum();
+  const getCurriculum = typeof adapters.getCurriculum === 'function'
+    ? adapters.getCurriculum
+    : () => emptyCurriculum;
   const onChange = typeof adapters.onChange === 'function' ? adapters.onChange : null;
   const now = typeof adapters.now === 'function' ? adapters.now : () => Date.now();
 
@@ -866,6 +869,7 @@ export function createContextPractice(adapters = {}) {
       activeWord,
     };
 
+    const curriculum = getCurriculum();
     return {
       ...base,
       eyebrow: session.inFollowUp
@@ -879,7 +883,7 @@ export function createContextPractice(adapters = {}) {
           ...ex,
           reading: session.showReading && ex.reading ? ex.reading : null,
         })),
-        linkedSubjects: (pat.subjectIds || []).map((id) => getItem(id)).filter(Boolean),
+        linkedSubjects: (pat.subjectIds || []).map((id) => curriculum.get(id)).filter(Boolean),
       },
       question: q,
       activeQuestion: activeQ,
