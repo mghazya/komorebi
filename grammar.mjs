@@ -227,16 +227,60 @@ export function grammarState(document) {
   }
   return records;
 }
-export function selectVariants(pattern, record) {
+export function scoreQuestionFamiliarity(question, profileProgress = null) {
+  if (
+    !profileProgress ||
+    typeof profileProgress !== "object" ||
+    !Array.isArray(question?.subjectIds) ||
+    !question.subjectIds.length
+  )
+    return 0;
+  let total = 0;
+  for (const id of question.subjectIds) {
+    const entry = profileProgress[id];
+    const stage = Number(entry?.stage);
+    if (Number.isFinite(stage) && stage >= 5) total += 2;
+    else if (Number.isFinite(stage) && stage >= 1) total += 1;
+  }
+  return total / question.subjectIds.length;
+}
+export function summarizeGrammarStatus(document, now = Date.now()) {
+  const state = grammarState(document);
+  let dueCount = 0;
+  let enrolledCount = 0;
+  let nextReviewAt = null;
+  for (const id of PATTERNS) {
+    const r = state[id];
+    if (r.step > 0) {
+      enrolledCount++;
+      if (r.nextReviewAt <= now) dueCount++;
+      else if (nextReviewAt === null || r.nextReviewAt < nextReviewAt)
+        nextReviewAt = r.nextReviewAt;
+    }
+  }
+  return {
+    dueCount,
+    enrolledCount,
+    totalScheduledPatterns: PATTERNS.length,
+    nextReviewAt,
+  };
+}
+export function selectVariants(
+  pattern,
+  record,
+  { profileProgress = null } = {},
+) {
   return ["comprehension", "cloze"].map((kind) => {
     const pool = pattern.questions.filter((q) => q.kind === kind);
     if (pool.length < 3)
       throw Error("Pilot needs three variants of each question kind.");
     const rank = (q) =>
       record.exposed.includes(q.id) ? record.recent.indexOf(q.id) + 1 : -1;
+    const fam = (q) => scoreQuestionFamiliarity(q, profileProgress);
     return copy(
       [...pool].sort(
-        (a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id),
+        (a, b) =>
+          rank(a) - rank(b) || fam(b) - fam(a) || a.id.localeCompare(b.id),
       )[0],
     );
   });
@@ -248,6 +292,7 @@ export function createGrammarSession(
   owner,
   now = Date.now(),
   id = globalThis.crypto.randomUUID(),
+  { profileProgress = null } = {},
 ) {
   const packList = Array.isArray(packOrPacks) ? packOrPacks : [packOrPacks];
   if (
@@ -272,7 +317,10 @@ export function createGrammarSession(
         : "These patterns already have review schedules.",
     );
   const questions = patterns.flatMap((p) =>
-    selectVariants(p, state[p.id]).map((q) => ({ ...q, patternId: p.id })),
+    selectVariants(p, state[p.id], { profileProgress }).map((q) => ({
+      ...q,
+      patternId: p.id,
+    })),
   );
   return {
     schemaVersion: 1,

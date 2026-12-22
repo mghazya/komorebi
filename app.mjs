@@ -10,6 +10,7 @@ import {
   renderSubjectDetails,
 } from './subject-view.mjs';
 import { createContextPractice } from './context.mjs';
+import { emptyGrammar, summarizeGrammarStatus } from './grammar.mjs';
 import { icon, glyph as renderSubjectGlyph, renderContextSession, renderStudySession, renderDashboard, renderStudyLibrary, renderGuide, renderSettings, renderWorkspaceShell, renderGuestProfilesModal, renderCloudAccountModal } from './app-view.mjs';
 
 import { createCloudClient, MIN_PASSWORD_LENGTH } from './cloud.mjs';
@@ -129,6 +130,20 @@ async function saveSettingsUpdate(updater, successMessage) {
     toast(out.notice);
   }
 }
+function readLocalGrammarStatus(pv, p, now) {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const userId = pv?.mode === 'cloud' ? cloud.getSession()?.user?.id : null;
+    const owner = userId ? `account:${userId}` : `guest:${p?.id || 'grammar-pilot'}`;
+    const raw = localStorage.getItem(`komorebi.grammar.v1:${owner}`);
+    if (!raw) return summarizeGrammarStatus(emptyGrammar(), now);
+    const parsed = JSON.parse(raw);
+    return summarizeGrammarStatus(parsed, now);
+  } catch {
+    return null;
+  }
+}
+
 function render() {
   const sv = activeStudyView();
   const cv = activeContextView();
@@ -178,6 +193,7 @@ function render() {
       subjects: filteredSubjects,
       resumableReview: studySession.view().resumableReview,
       contextCatalog: contextPractice.catalog(p),
+      grammarStatus: readLocalGrammarStatus(pv, p, now),
       now,
     }, {
       resolveImage,
