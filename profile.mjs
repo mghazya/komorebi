@@ -637,13 +637,12 @@ export function createProfileStore(adapters = {}) {
     return { ok: false, blocked: true, notice: 'Please wait for the current sync to finish.' };
   }
 
-  function runGuestMutation(mutate, ownerReason = null, successNotice = null, { asSave = false } = {}) {
+  function saveBusyGuard() {
     const blocked = busyGuard();
-    if (blocked) return asSave ? saveOutcome(false, { blocked: true, notice: blocked.notice }) : blocked;
-    if (cloudState.profile) {
-      const notice = 'Guest profile actions are unavailable while signed in to a cloud account.';
-      return asSave ? saveOutcome(false, { blocked: true, notice }) : { ok: false, blocked: true, notice };
-    }
+    return blocked ? saveOutcome(false, { blocked: true, notice: blocked.notice }) : null;
+  }
+
+  function applyGuestMutation(mutate, ownerReason = null, successNotice = null) {
     pendingGuestOutcome = null;
     const ok = mutate();
     const outcome = pendingGuestOutcome;
@@ -652,20 +651,33 @@ export function createProfileStore(adapters = {}) {
       if (outcome?.conflict) {
         emitOwnerChange('guest-conflict', outcome.notice);
         emitChange();
-        if (asSave) return saveOutcome(false, { stale: true });
-        return { ok: false, blocked: false, notice: outcome.notice };
+        return { ok: false, conflict: true, notice: outcome.notice };
       }
-      return asSave ? saveOutcome(false) : { ok: false, blocked: false, notice: null };
+      return { ok: false, conflict: false, notice: null };
     }
     const notice = outcome?.storageWarning ? outcome.notice : successNotice;
     if (ownerReason) emitOwnerChange(ownerReason, notice);
     emitChange();
-    return asSave ? saveOutcome(true, { notice }) : { ok: true, blocked: false, notice };
+    return { ok: true, conflict: false, notice };
+  }
+
+  function runGuestMutation(mutate, ownerReason = null, successNotice = null) {
+    const blocked = busyGuard();
+    if (blocked) return blocked;
+    if (cloudState.profile) {
+      return {
+        ok: false,
+        blocked: true,
+        notice: 'Guest profile actions are unavailable while signed in to a cloud account.',
+      };
+    }
+    const result = applyGuestMutation(mutate, ownerReason, successNotice);
+    return { ok: result.ok, blocked: false, notice: result.notice };
   }
 
   async function pushPending(draftWarning = null) {
-    const blocked = busyGuard();
-    if (blocked) return saveOutcome(false, { blocked: true, notice: blocked.notice });
+    const blocked = saveBusyGuard();
+    if (blocked) return blocked;
     if (!cloudState.pending) {
       return saveOutcome(false);
     }
@@ -711,12 +723,15 @@ export function createProfileStore(adapters = {}) {
   }
 
   async function save(nextOrUpdater) {
-    const blocked = busyGuard();
-    if (blocked) return saveOutcome(false, { blocked: true, notice: blocked.notice });
+    const blocked = saveBusyGuard();
+    if (blocked) return blocked;
     if (!cloudState.profile) {
       const current = guestStore.activeProfile();
       const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(deepCopy(current)) : nextOrUpdater;
-      return runGuestMutation(() => guestStore.saveProfile(next), null, null, { asSave: true });
+      const result = applyGuestMutation(() => guestStore.saveProfile(next));
+      return result.conflict
+        ? saveOutcome(false, { stale: true })
+        : saveOutcome(result.ok, { notice: result.notice });
     }
     if (cloudState.error || cloudState.placeholder) {
       return saveOutcome(false, { blocked: true, notice: SAVE_BLOCKED_NOTICE });
