@@ -1,7 +1,7 @@
 import { createReviewNotifications } from './notifications.mjs';
 import { PUSH_PUBLIC_KEY } from './push-config.mjs';
 import { newProfile, stats, toHiragana, matchesSearch, levelProgress, hasPassed, daysStudiedOf, reviewForecast, studyHabitMilestones, dailyLessonPacing, srsTiers } from './engine.mjs';
-import { createWorkspaceShell, installQuizViewport, renderPreservingAnswer } from './workspace-shell.mjs';
+import { createWorkspaceShell, createRenderScheduler, installQuizViewport } from './workspace-shell.mjs';
 import { createProfileStore, batchSizeOf, reviewBatchSizeOf, dailyLessonTargetOf, unknownProgressIds, serializeBackup } from './profile.mjs';
 import { createCurriculum, loadCurriculum } from './curriculum.mjs';
 import { createStudySession } from './study-session.mjs';
@@ -17,6 +17,12 @@ import { CLOUD_CONFIG } from './config.js';
 const cloud = createCloudClient(CLOUD_CONFIG);
 const reviewNotifications = createReviewNotifications({cloud,publicKey:PUSH_PUBLIC_KEY});
 let notificationPanelEpoch = 0;
+const renderScheduler = createRenderScheduler(() => {
+  syncBusyCover();
+  if (ready) render();
+});
+const scheduleRender = () => renderScheduler.schedule();
+const afterRender = (fn) => renderScheduler.afterRender(fn);
 const profileStore = createProfileStore({
   cloud,
   storage: typeof localStorage !== 'undefined' ? localStorage : undefined,
@@ -26,17 +32,14 @@ const profileStore = createProfileStore({
   canBackgroundRefresh: () => !activeStudyView() && !activeContextView(),
   redirectTo: () => (typeof location !== 'undefined' ? location.origin + location.pathname : ''),
   hooks: {
-    onChange: () => {
-      syncBusyCover();
-      if (ready) render();
-    },
+    onChange: () => scheduleRender(),
     onOwnerChange: ({ reason, notice }) => {
       shell.resetAllSessions();
       if (reason === 'external-auth' || reason === 'external-guest') {
         const modal = $('#modal');
         if (modal?.open) modal.close();
       }
-      if (ready) render();
+      scheduleRender();
       if (notice) toast(notice);
     },
   },
@@ -50,7 +53,7 @@ const studySession = createStudySession({
   getProfile: () => profile(),
   saveProfile: profileStore.save,
   reviewStore: typeof localStorage !== 'undefined' ? localStorage : undefined,
-  onChange: () => { syncBusyCover(); if (ready) render(); },
+  onChange: () => scheduleRender(),
   now: () => Date.now(),
   random: () => Math.random(),
 });
@@ -58,7 +61,7 @@ const contextPractice = createContextPractice({
   getCurriculum: () => curriculum,
   getProfile: () => profile(),
   saveProfile: profileStore.save,
-  onChange: () => { syncBusyCover(); if (ready) render(); },
+  onChange: () => scheduleRender(),
   now: () => Date.now(),
 });
 let milestoneTimer = null;
@@ -74,7 +77,7 @@ const shell = createWorkspaceShell({
   studySession,
   contextPractice,
   isReady: () => ready,
-  onRender: () => render(),
+  onRender: () => scheduleRender(),
   onToast: (message) => toast(message),
   onCloseModal: () => {
     const modal = $('#modal');
@@ -109,7 +112,6 @@ async function saveSettingsUpdate(updater, successMessage) {
   const out = await profileStore.save(updater);
   if (out.stale) return;
   if (out.ok) {
-    render();
     if (out.notice) toast(out.notice);
     else if (successMessage) toast(successMessage);
   } else if (out.notice) {
@@ -131,6 +133,7 @@ function render() {
   const activeQkind = sv?.kind;
   const matchesActiveAnswer = Boolean(prevAns && activeQid && prevAns.dataset.qid === activeQid && prevAns.dataset.qkind === activeQkind);
   const prevPos = matchesActiveAnswer ? prevAns.selectionStart : null;
+  const prevEnd = matchesActiveAnswer ? prevAns.selectionEnd : null;
   const draftAnswer = matchesActiveAnswer && (!sv.feedback || sv.feedback.retry) ? (prevAns.value || '') : '';
   const nextGrammarPack = sv?.phase === 'done' && sv.mode === 'review' ? contextPractice.catalog(p).nextPack : null;
   const { view, filter, dashboardLevel } = shell.state();
@@ -145,7 +148,7 @@ function render() {
     let selectedLevel = dashboardLevel;
     if (selectedLevel == null || selectedLevel > level || selectedLevel < minLevel) {
       selectedLevel = level;
-      shell.setDashboardLevel(level);
+      shell.setDashboardLevel(level, { silent: true });
     }
     const filteredSubjects = curriculum.subjects.filter((subject) => subject.level === selectedLevel && subject.type === filter);
     mainContent = renderDashboard({
@@ -207,7 +210,7 @@ function render() {
    if (ans) {
     ans.focus({preventScroll:true});
     if (prevPos !== null) {
-      try { ans.setSelectionRange(prevPos, prevPos); } catch {}
+      try { ans.setSelectionRange(prevPos, prevEnd ?? prevPos); } catch {}
     }
    }
   });
@@ -225,7 +228,7 @@ function library() {
  let { libraryLevel, filter, search } = shell.state();
  if (libraryLevel !== null && libraryLevel !== 'all' && availableLevels.length && !availableLevels.includes(libraryLevel)) {
   libraryLevel = learner;
-  shell.setLibraryLevel(learner);
+  shell.setLibraryLevel(learner, { silent: true });
  }
  const selectedLevel = libraryLevel ?? learner;
  const filtered = libraryItems().filter((subject) => (filter === 'all' || subject.type === filter) && matchesSearch(subject, search));
@@ -292,7 +295,6 @@ async function markKnown(itemId) {
     return;
   }
   if ($('#modal').open && $('#modal').classList.contains('subject-dialog')) $('#modal').close();
-  render();
   if (outcome.notice) toast(outcome.notice);
 }
 
@@ -304,7 +306,6 @@ async function graduatePlacementLevel() {
   if (!window.confirm(`Also mark ${candidates.length} more unlocked subject${candidates.length === 1 ? '' : 's'} on Level ${level} as Guru I?`)) return;
   const out = await studySession.graduatePlacement();
   notifyLevelUnlocked(out.levelUnlocked);
-  if (out.ok) render();
   if (out.notice) toast(out.notice);
 }
 
@@ -327,7 +328,7 @@ async function submitStudyAnswer(unknown = false) {
  const answer = (inputEl ? inputEl.value : '').trim();
  const outcome = await studySession.submitAnswer({ answer, unknown });
  if (outcome.retry) {
-  showRetryTooltip(outcome.view.feedback?.message || outcome.notice || 'Try again.');
+  afterRender(() => showRetryTooltip(outcome.view.feedback?.message || outcome.notice || 'Try again.'));
   return;
  }
  if (!outcome.ok) {
@@ -335,17 +336,15 @@ async function submitStudyAnswer(unknown = false) {
   return;
  }
  notifyLevelUnlocked(outcome.levelUnlocked);
- render();
  if (outcome.milestone || outcome.view.milestone) {
   milestoneTimer = setTimeout(() => {
    milestoneTimer = null;
    if (activeStudyView()?.milestone) {
     studySession.dismissMilestone();
-    $('.levelup-tooltip')?.remove();
    }
   }, 3000);
  }
- requestAnimationFrame(() => $('[data-action="continue-answer"]')?.focus());
+ afterRender(() => $('[data-action="continue-answer"]')?.focus());
 }
 
 function showRetryTooltip(message) {
@@ -389,15 +388,14 @@ async function importProgress(file) {
 function dismissLevelUp(){
  clearMilestoneTimer();
  if(activeStudyView()){studySession.dismissMilestone();}
- $('.levelup-tooltip')?.remove();
 }
 function bind(){
  document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>shell.go(b.dataset.nav));
  $('.brand').onclick=e=>{e.preventDefault();shell.go('dashboard');};
  $('.skip-link').onclick=e=>{e.preventDefault();const main=$('#main');main.focus();main.scrollIntoView({block:'start'});};
- document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{shell.setFilter(b.dataset.filter);render();});
- document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{shell.stepLibraryPage(b.dataset.page==='next'?1:-1);render();$('.library-count')?.scrollIntoView({block:'nearest'});$(`[data-page="${b.dataset.page}"]`)?.focus();});
- if($('#library-level'))$('#library-level').onchange=e=>{shell.setLibraryLevel(e.target.value==='all'?'all':Number(e.target.value));render();$('#library-level').focus();};
+ document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{shell.setFilter(b.dataset.filter);});
+ document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{shell.stepLibraryPage(b.dataset.page==='next'?1:-1);afterRender(()=>{$('.library-count')?.scrollIntoView({block:'nearest'});$(`[data-page="${b.dataset.page}"]`)?.focus();});});
+ if($('#library-level'))$('#library-level').onchange=e=>{shell.setLibraryLevel(e.target.value==='all'?'all':Number(e.target.value));afterRender(()=>$('#library-level')?.focus());};
  document.querySelectorAll('[data-item]').forEach(b=>b.onclick=()=>openSubject(b.dataset.item));
  document.querySelectorAll('[data-batch]').forEach(b=>b.onclick=()=>saveSettingsUpdate(p=>({...p,settings:{...p.settings,batchSize:Number(b.dataset.batch)}})));
  document.querySelectorAll('[data-daily-target]').forEach(b=>b.onclick=()=>saveSettingsUpdate(p=>({...p,settings:{...p.settings,dailyLessonTarget:Number(b.dataset.dailyTarget)}})));
@@ -409,10 +407,7 @@ function bind(){
   if(action==='toggle-wrapup'){
    if(sv?.mode==='review'){
     const out=studySession.toggleWrapUp();
-    if(out.ok){
-     if(out.notice)toast(out.notice);
-     renderPreservingAnswer(()=>$('#answer'),render);
-    }
+    if(out.ok && out.notice) toast(out.notice);
     return;
    }
   }
@@ -432,7 +427,7 @@ function bind(){
   if(action==='practice'){beginFreePractice();return;}
   if(action==='placement'){shell.startStudySession({mode:'placement'});return;}
   if(action==='context-practice'){await shell.startContextPractice(b.dataset.pack);return;}
-  if(action==='start-context-followup'){if(contextPractice.startFollowUp().ok)window.scrollTo(0,0);return;}
+  if(action==='start-context-followup'){if(contextPractice.startFollowUp().ok)afterRender(()=>window.scrollTo(0,0));return;}
   if(action==='toggle-context-reading'){contextPractice.toggleReading();return;}
   if(action==='context-word-help'){
     const idx = Number(b.dataset.wordIndex);
@@ -447,44 +442,44 @@ function bind(){
     const out = await contextPractice.next();
     if (out.stale) return;
     if (out.notice) toast(out.notice);
-    if (out.advanced || out.completed) window.scrollTo(0, 0);
+    if (out.advanced || out.completed) afterRender(() => window.scrollTo(0, 0));
     return;
   }
   if(action==='mark-known'){const id=b.dataset.item;if(id)await markKnown(id);}
   if(action==='graduate-level')await graduatePlacementLevel();
   if(action==='export')exportProgress();
   if(action==='reload-page'&&shell.leaveSession())location.reload();
-  if(action==='next-lesson'){if(sv&&studySession.stepLesson('next').ok){render();window.scrollTo(0,0);}return;}
-  if(action==='previous-lesson'){if(sv&&studySession.stepLesson('prev').ok){render();window.scrollTo(0,0);}return;}
-  if(action==='toggle-info'){if(sv&&studySession.toggleInfo().ok)render();return;}
+  if(action==='next-lesson'){if(sv&&studySession.stepLesson('next').ok)afterRender(()=>window.scrollTo(0,0));return;}
+  if(action==='previous-lesson'){if(sv&&studySession.stepLesson('prev').ok)afterRender(()=>window.scrollTo(0,0));return;}
+  if(action==='toggle-info'){if(sv)studySession.toggleInfo();return;}
   if(action==='dismiss-levelup')dismissLevelUp();
-  if(action==='continue-answer'){if(sv){clearMilestoneTimer();const out=await studySession.continueAnswer();notifyLevelUnlocked(out.levelUnlocked);if(out.ok)render();else if(out.notice)toast(out.notice);}return;}
+  if(action==='continue-answer'){if(sv){clearMilestoneTimer();const out=await studySession.continueAnswer();notifyLevelUnlocked(out.levelUnlocked);if(!out.ok&&out.notice)toast(out.notice);}return;}
   if(action==='dont-know'){if(sv)await submitStudyAnswer(true);return;}
   if(action==='prev-dashboard-level'){
    const userLvl=curriculum.learnerLevel(profile());
    const avail=(curriculum.availableLevels.length?curriculum.availableLevels:[userLvl]).filter(l=>l<=userLvl);
    const minLvl=avail[0]||1;
    const cur=shell.state().dashboardLevel||userLvl;
-   if(cur>minLvl){shell.setDashboardLevel(cur-1);render();}
+   if(cur>minLvl)shell.setDashboardLevel(cur-1);
    return;
   }
   if(action==='next-dashboard-level'){
    const userLvl=curriculum.learnerLevel(profile());
    const cur=shell.state().dashboardLevel||userLvl;
-   if(cur<userLvl){shell.setDashboardLevel(cur+1);render();}
+   if(cur<userLvl)shell.setDashboardLevel(cur+1);
    return;
   }
   if(action==='finish'||action==='exit-session'){shell.go('dashboard');}
  });
  if($('#dashboard-level-select'))$('#dashboard-level-select').onchange=e=>{
   const val=Number(e.target.value);
-  if(!Number.isNaN(val)){shell.setDashboardLevel(val);render();}
+  if(!Number.isNaN(val))shell.setDashboardLevel(val);
  };
  document.querySelectorAll('[data-lesson-jump]').forEach(b=>{
   b.onclick=()=>{
    const idx=Number(b.dataset.lessonJump);
    if(!Number.isNaN(idx)&&studySession.stepLesson(idx).ok){
-    render();window.scrollTo(0,0);
+    afterRender(()=>window.scrollTo(0,0));
    }
   };
  });
@@ -494,7 +489,7 @@ function bind(){
    if(!choiceId)return;
    const out=contextPractice.choose(choiceId);
    if(out.ok){
-    requestAnimationFrame(()=>{
+    afterRender(()=>{
      const cv=activeContextView();
      if(cv?.canAdvance){
       $('[data-action="next-context-question"]')?.focus({preventScroll:true});
@@ -524,7 +519,7 @@ function bind(){
   inputEl.addEventListener('compositionend',()=>convertAndApply(false));
   inputEl.addEventListener('blur',()=>convertAndApply(true));
  }
- if($('#search'))$('#search').oninput=e=>{const pos=e.target.selectionStart;shell.setSearch(e.target.value);render();$('#search').focus();try{$('#search').setSelectionRange(pos,pos);}catch{}};
+ if($('#search'))$('#search').oninput=e=>{const pos=e.target.selectionStart,end=e.target.selectionEnd;shell.setSearch(e.target.value);afterRender(()=>{const input=$('#search');if(!input)return;input.focus();try{input.setSelectionRange(pos,end??pos);}catch{}});};
  if($('#rename-form'))$('#rename-form').onsubmit=async e=>{e.preventDefault();const name=$('#profile-name').value.trim();if(name)await saveSettingsUpdate(p=>({...p,name}),'Your name has been updated.');};
  if($('#days-studied-form'))$('#days-studied-form').onsubmit=async e=>{e.preventDefault();const days=parseInt($('#days-studied-input').value,10);if(!isNaN(days)&&days>=0)await saveSettingsUpdate(p=>({...p,daysStudied:days}),'Total days studied has been updated.');};
  if($('#import-file'))$('#import-file').onchange=e=>importProgress(e.target.files[0]);
@@ -577,7 +572,7 @@ function openAccount(mode='signin'){
    const out=await profileStore.setPassword({password,confirmation,...(recovery?{}:{currentPassword:current})});
    if(!out.ok){
     if(out.invalidField==='current'){$('#auth-error').textContent=out.error||'Current password is incorrect.';submit.disabled=false;$('#auth-current-password').value='';$('#auth-current-password').focus();return;}
-    if(out.authRequired){render();toast('Your session has expired. Sign in again, then change your password.');openAccount('signin');if(!profileStore.view().cloud.signedIn)$('#auth-error').textContent='Your session has expired. Sign in again to change your password.';return;}
+    if(out.authRequired){scheduleRender();toast('Your session has expired. Sign in again, then change your password.');openAccount('signin');if(!profileStore.view().cloud.signedIn)$('#auth-error').textContent='Your session has expired. Sign in again to change your password.';return;}
     $('#auth-error').textContent=out.error||out.notice||'Could not update password.';submit.disabled=false;if(out.code!=='INVALID_PASSWORD')toast(out.error||out.notice);return;
    }
    modal.close();toast(out.notice||'Your password has been updated.');return;
@@ -607,10 +602,10 @@ window.addEventListener('keydown',e=>{
  const sv = activeStudyView();
  if((e.key === 'f' || e.key === 'F') && sv && sv.phase === 'quiz' && sv.feedback && !sv.feedback.retry) {
   e.preventDefault();
-  if (studySession.toggleInfo().ok) render();
+  studySession.toggleInfo();
  }
 });
-setInterval(()=>{if(ready && !activeStudyView() && !activeContextView() && shell.state().view==='dashboard'&&!$('#modal').open)render();},60000);
+setInterval(()=>{if(ready && !activeStudyView() && !activeContextView() && shell.state().view==='dashboard'&&!$('#modal').open)scheduleRender();},60000);
 try {
  installQuizViewport();
  shell.install();
@@ -619,7 +614,7 @@ try {
  ready=true;
  // Restore the view from #library/#guide/#settings. Supabase auth fragments are left for initializeFromUrl().
  shell.init();
- render();
+ scheduleRender();
  const startOutcome = await startPromise;
  if(!startOutcome.ok){if(startOutcome.notice)toast(startOutcome.notice);}
  else if(startOutcome.recovery){openAccount('recovery');}

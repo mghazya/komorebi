@@ -2,7 +2,7 @@
  * DOM-free Workspace Shell coordinator.
  * Owns URL hash routing, workspace view/filter/pagination state,
  * session mutual exclusion, unified leave-guard and beforeunload policy,
- * mobile quiz viewport sizing, and selection-preserving redraws.
+ * mobile quiz viewport sizing, and coalesced render scheduling.
  */
 
 export const VIEWS = Object.freeze(['dashboard', 'library', 'guide', 'settings']);
@@ -60,22 +60,39 @@ export function installQuizViewport(win = globalThis.window, doc = globalThis.do
 }
 
 /**
- * Redraws while preserving an active answer input's value, selection range, and focus.
+ * Coalesces any number of render notifications in one tick into a single
+ * microtask render, and runs registered afterRender callbacks after it.
  */
-export function renderPreservingAnswer(getInput, render) {
-  const input = getInput?.();
-  const draft = input && !input.disabled
-    ? { value: input.value, start: input.selectionStart, end: input.selectionEnd }
-    : null;
-  render?.();
-  const next = getInput?.();
-  if (draft && next && !next.disabled) {
-    next.value = draft.value;
-    next.focus?.({ preventScroll: true });
-    try {
-      next.setSelectionRange?.(draft.start, draft.end);
-    } catch {}
+export function createRenderScheduler(render, { queueTask = queueMicrotask } = {}) {
+  let scheduled = false;
+  let afterCallbacks = [];
+
+  function flush() {
+    scheduled = false;
+    const callbacks = afterCallbacks;
+    afterCallbacks = [];
+    render?.();
+    for (const fn of callbacks) {
+      fn();
+    }
   }
+
+  function schedule() {
+    if (scheduled) return;
+    scheduled = true;
+    queueTask(flush);
+  }
+
+  function afterRender(fn) {
+    if (typeof fn !== 'function') return;
+    if (scheduled) {
+      afterCallbacks.push(fn);
+    } else {
+      fn();
+    }
+  }
+
+  return { schedule, afterRender };
 }
 
 const DEFAULT_BUSY_MESSAGE = 'Saving your progress…';
@@ -206,23 +223,27 @@ export function createWorkspaceShell({
   function setFilter(nextFilter) {
     filter = nextFilter;
     libraryPage = 0;
+    onRender();
     return state();
   }
 
   function setSearch(nextSearch) {
     search = String(nextSearch ?? '');
     libraryPage = 0;
+    onRender();
     return state();
   }
 
-  function setDashboardLevel(level) {
+  function setDashboardLevel(level, { silent = false } = {}) {
     dashboardLevel = level;
+    if (!silent) onRender();
     return state();
   }
 
-  function setLibraryLevel(level) {
+  function setLibraryLevel(level, { silent = false } = {}) {
     libraryLevel = level;
     libraryPage = 0;
+    if (!silent) onRender();
     return state();
   }
 
@@ -236,6 +257,7 @@ export function createWorkspaceShell({
   function setLibraryPage(page, totalSubjects) {
     libraryPage = Math.max(0, Number(page) || 0);
     if (totalSubjects !== undefined) clampLibraryPage(totalSubjects);
+    onRender();
     return libraryPage;
   }
 

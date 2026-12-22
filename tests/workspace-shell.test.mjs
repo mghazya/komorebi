@@ -4,9 +4,9 @@ import {
   VIEWS,
   viewFromHash,
   createWorkspaceShell,
+  createRenderScheduler,
   quizViewport,
   installQuizViewport,
-  renderPreservingAnswer,
 } from '../workspace-shell.mjs';
 
 function createFakeBrowser({ hash = '', pathname = '/', search = '' } = {}) {
@@ -172,7 +172,7 @@ test('Navigation initializes from hash, updates history, resets Library state, n
   assert.equal(shell.state().search, '');
   assert.equal(shell.state().libraryPage, 0);
   assert.equal(shell.state().filter, 'radical');
-  assert.equal(renders, 1);
+  assert.equal(renders, 4);
   assert.deepEqual(browser.historyCalls.at(-1), {
     method: 'pushState',
     data: { view: 'dashboard' },
@@ -503,31 +503,44 @@ test('quizViewport clamps height >= 160 and top >= 0, and installQuizViewport re
   assert.equal(typeof queuedFrame, 'function');
 });
 
-test('renderPreservingAnswer preserves value, selectionStart, selectionEnd, and focus across redraws', () => {
-  let input = { value: 'にほn', selectionStart: 1, selectionEnd: 3, disabled: false };
-  let focusedOpts = null;
+test('createRenderScheduler coalesces multiple notifications per microtask and runs afterRender callbacks in order', async () => {
+  const events = [];
+  const scheduler = createRenderScheduler(() => {
+    events.push('render');
+  });
 
-  renderPreservingAnswer(
-    () => input,
-    () => {
-      input = {
-        value: '',
-        selectionStart: 0,
-        selectionEnd: 0,
-        disabled: false,
-        focus(opts) { focusedOpts = opts; },
-        setSelectionRange(start, end) {
-          this.selectionStart = start;
-          this.selectionEnd = end;
-        },
-      };
-    },
-  );
+  // Multiple schedule() calls in one tick produce exactly one render
+  scheduler.schedule();
+  scheduler.schedule();
+  scheduler.schedule();
+  scheduler.afterRender(() => events.push('after-1'));
+  scheduler.afterRender(() => events.push('after-2'));
 
-  assert.equal(input.value, 'にほn');
-  assert.equal(input.selectionStart, 1);
-  assert.equal(input.selectionEnd, 3);
-  assert.deepEqual(focusedOpts, { preventScroll: true });
+  assert.deepEqual(events, [], 'render must not run synchronously');
+  await Promise.resolve();
+  assert.deepEqual(events, ['render', 'after-1', 'after-2']);
+
+  // afterRender when no render is pending runs immediately
+  scheduler.afterRender(() => events.push('immediate'));
+  assert.deepEqual(events, ['render', 'after-1', 'after-2', 'immediate']);
+
+  // Scheduling again in a later tick renders once more
+  scheduler.schedule();
+  scheduler.schedule();
+  scheduler.afterRender(() => events.push('after-3'));
+  await Promise.resolve();
+  assert.deepEqual(events, ['render', 'after-1', 'after-2', 'immediate', 'render', 'after-3']);
+
+  // Scheduling from inside an afterRender callback triggers a subsequent coalesced render
+  scheduler.schedule();
+  scheduler.afterRender(() => {
+    events.push('reschedule');
+    scheduler.schedule();
+  });
+  await Promise.resolve();
+  assert.deepEqual(events, ['render', 'after-1', 'after-2', 'immediate', 'render', 'after-3', 'render', 'reschedule']);
+  await Promise.resolve();
+  assert.deepEqual(events, ['render', 'after-1', 'after-2', 'immediate', 'render', 'after-3', 'render', 'reschedule', 'render']);
 });
 
 test('busy() aggregates Profile Store, Study Session, and Practice in Context with message precedence', () => {

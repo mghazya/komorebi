@@ -438,8 +438,8 @@ export function createStudySession(adapters = {}) {
     if (savingPhase && session) {
       session.phase = 'saving';
       session.savingReason = savingReason;
-      onChange?.(view());
     }
+    onChange?.(view());
 
     let result;
     try {
@@ -541,6 +541,7 @@ export function createStudySession(adapters = {}) {
           correct: saved.data.correct || 0,
           startedAt: saved.data.startedAt || now(),
         };
+        onChange?.(view());
         return makeOutcome({ ok: true, notice: 'Resumed your in-progress review session.' });
       }
     }
@@ -620,6 +621,7 @@ export function createStudySession(adapters = {}) {
       writeReviewCheckpoint();
     }
 
+    onChange?.(view());
     return makeOutcome({ ok: true });
   }
 
@@ -631,6 +633,7 @@ export function createStudySession(adapters = {}) {
     if (target === 'next') {
       if (session.position < session.selected.length - 1) {
         session.position += 1;
+        onChange?.(view());
         return makeOutcome({ ok: true });
       }
       const queue = shuffleWithRandom(
@@ -640,15 +643,18 @@ export function createStudySession(adapters = {}) {
       session.phase = 'quiz';
       session.queue = queue;
       session.totalQuestions = queue.length;
+      onChange?.(view());
       return makeOutcome({ ok: true });
     }
     if (target === 'prev') {
       if (session.position <= 0) return makeOutcome({ ok: false });
       session.position -= 1;
+      onChange?.(view());
       return makeOutcome({ ok: true });
     }
     if (typeof target === 'number' && Number.isInteger(target) && target >= 0 && target < session.selected.length) {
       session.position = target;
+      onChange?.(view());
       return makeOutcome({ ok: true });
     }
     return makeOutcome({ ok: false });
@@ -687,6 +693,7 @@ export function createStudySession(adapters = {}) {
         answer: unknown ? '' : trimmed,
       };
       session.infoOpen = false;
+      onChange?.(view());
       return makeOutcome({
         ok: true,
         retry: true,
@@ -746,6 +753,7 @@ export function createStudySession(adapters = {}) {
     if (session.mode === 'review') {
       writeReviewCheckpoint();
     }
+    onChange?.(view());
     return makeOutcome({ ok: true });
   }
 
@@ -800,6 +808,7 @@ export function createStudySession(adapters = {}) {
         };
         if (!scored.passed) {
           applyPlacementDone([], []);
+          onChange?.(view());
           return makeOutcome({ ok: true });
         }
         return runGuardedSave({
@@ -819,6 +828,7 @@ export function createStudySession(adapters = {}) {
           },
         });
       }
+      onChange?.(view());
       return makeOutcome({ ok: true });
     }
     if (!session.queue.length) {
@@ -843,6 +853,7 @@ export function createStudySession(adapters = {}) {
       writeReviewCheckpoint();
     }
 
+    onChange?.(view());
     return makeOutcome({ ok: true });
   }
 
@@ -866,6 +877,7 @@ export function createStudySession(adapters = {}) {
       session.pausedReviewItems = [];
     }
     writeReviewCheckpoint();
+    onChange?.(view());
     return makeOutcome({
       ok: true,
       notice: session.wrappingUp ? 'Wrapping up: finishing your current items.' : 'Wrap up cancelled.',
@@ -878,13 +890,17 @@ export function createStudySession(adapters = {}) {
       return makeOutcome({ ok: false });
     }
     session.infoOpen = !session.infoOpen;
+    onChange?.(view());
     return makeOutcome({ ok: true });
   }
 
   function dismissMilestone() {
     if (busy) return makeOutcome({ ok: false, blocked: true });
     if (!session) return makeOutcome({ ok: false });
-    session.milestone = null;
+    if (session.milestone !== null) {
+      session.milestone = null;
+      onChange?.(view());
+    }
     return makeOutcome({ ok: true });
   }
 
@@ -968,6 +984,7 @@ export function createStudySession(adapters = {}) {
     if (busy && !force) {
       return makeOutcome({ ok: false, blocked: true });
     }
+    const hadState = Boolean(session || (force && busy));
     if (force && busy) {
       activeSaveToken += 1;
       busy = false;
@@ -975,6 +992,7 @@ export function createStudySession(adapters = {}) {
     writeReviewCheckpoint();
     sessionToken += 1;
     session = null;
+    if (hadState) onChange?.(view());
     return makeOutcome({ ok: true });
   }
 

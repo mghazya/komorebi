@@ -6,7 +6,6 @@ import {renderBuildingBlocks, renderSubjectInfoDrawer} from '../subject-view.mjs
 import {createCurriculum} from '../curriculum.mjs';
 import {createStudySession} from '../study-session.mjs';
 import {renderStudySession, renderDashboard} from '../app-view.mjs';
-import {renderPreservingAnswer} from '../workspace-shell.mjs';
 const app=fs.readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
 import {KANJI_READINGS} from '../kanji-readings.mjs';
 const SAVE_OK=Object.freeze({ok:true,blocked:false,stale:false,notice:null});
@@ -118,7 +117,7 @@ test('Wrap up preserves all unstarted subjects and can be cancelled repeatedly',
  assert.equal(studySession.view().item.id,initialSubjectId);
  assert.equal(studySession.view().progress.finishedCount,0);
 });
-test('Milestone dismissal clears milestone silently without firing onChange',async()=>{
+test('Milestone dismissal clears milestone and notifies onChange',async()=>{
  const rad={id:'radical:test',type:'radical',level:1,character:'一',meaning:'Ground',meanings:['Ground']};
  const curriculum=createCurriculum({subjects:[rad],availableLevels:[1],loadedLevels:[1]});
  let profile=newProfile('Test');
@@ -138,17 +137,9 @@ test('Milestone dismissal clears milestone silently without firing onChange',asy
  const changesBefore=changes;
  studySession.dismissMilestone();
  assert.equal(studySession.view().milestone,null);
- assert.equal(changes,changesBefore);
+ assert.equal(changes,changesBefore+1);
  assert.equal(studySession.view().phase,'quiz');
  assert.equal(studySession.view().feedback?.correct,true);
-});
-test('Wrap-up redraw preserves the current input and cursor',()=>{
- let input={value:'にほn',selectionStart:3,selectionEnd:3,disabled:false};let focused=false;
- renderPreservingAnswer(
-  ()=>input,
-  ()=>{input={value:'',disabled:false,focus:()=>focused=true,setSelectionRange:(a,b)=>{input.selectionStart=a;input.selectionEnd=b;}};},
- );
- assert.equal(input.value,'にほn');assert.equal(input.selectionStart,3);assert.equal(input.selectionEnd,3);assert.ok(focused);
 });
 test('Random queues retain all parts and placement never grants an incomplete subject',async()=>{
  const subjects=Array.from({length:15},(_,n)=>({...subject,id:`kanji:${n}`,level:1,dependencies:[]}));
