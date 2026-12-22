@@ -361,6 +361,44 @@ checks.push("two-device concurrent/offline merge preserves both devices");
   checks.push("RLS isolates Account 1 and Account 2");
 }
 
+// 6b. Packs 2–4 cloud sync accepted; unscheduled Pack 5+ rejected
+{
+  const p2Res = await storeC.append([
+    {
+      id: `${runTag}:pack2-exp`,
+      type: "exposure",
+      patternId: "grammar:ka-question",
+      questionId: "question:ka-question-1",
+      role: "primary",
+      at: now - 600,
+    },
+  ]);
+  assert.equal(p2Res.pending, false, "Pack 2 event must sync to Supabase (ensure 20261223_grammar_packs_2_4.sql is applied)");
+  assert.equal(
+    grammarState(p2Res.document)["grammar:ka-question"].exposed.includes("question:ka-question-1"),
+    true,
+  );
+  const loadedC = await cloudC.loadGrammar();
+  await assert.rejects(
+    () =>
+      cloudC.appendGrammar(
+        [
+          {
+            id: `${runTag}:pack5-blocked`,
+            type: "exposure",
+            patternId: "grammar:de-action",
+            questionId: "question:de-action-1",
+            role: "primary",
+            at: now - 550,
+          },
+        ],
+        loadedC.revision,
+      ),
+    /Invalid grammar event/,
+  );
+  checks.push("Packs 2–4 cloud sync accepted and Pack 5+ rejected");
+}
+
 // 7. Account-switch guard rejects writes on stale store instance
 {
   activeOwnerA = `account:${sessionC.user.id}`;
