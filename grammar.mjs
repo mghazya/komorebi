@@ -1,10 +1,53 @@
-/** Pack 1 pilot. Immutable events live outside core learner profiles. */
+/** Scheduled grammar reviews (Packs 1–4). Immutable events live outside core learner profiles. */
 export const PILOT_PACK = "pack:beginner-1";
-export const PATTERNS = Object.freeze([
-  "grammar:wa-desu",
-  "grammar:no-modifier",
-  "grammar:ni-ga-arimasu",
+export const SCHEDULED_PACKS = Object.freeze([
+  Object.freeze({
+    id: "pack:beginner-1",
+    title: "Beginner Pack 1",
+    path: "./data/grammar-pilot-bank.json",
+    patterns: Object.freeze([
+      "grammar:wa-desu",
+      "grammar:no-modifier",
+      "grammar:ni-ga-arimasu",
+    ]),
+  }),
+  Object.freeze({
+    id: "pack:beginner-2",
+    title: "Beginner Pack 2",
+    path: "./data/grammar-review-bank-2.json",
+    patterns: Object.freeze([
+      "grammar:ka-question",
+      "grammar:mo-also",
+      "grammar:wo-kudasai",
+    ]),
+  }),
+  Object.freeze({
+    id: "pack:beginner-3",
+    title: "Beginner Pack 3",
+    path: "./data/grammar-review-bank-3.json",
+    patterns: Object.freeze([
+      "grammar:ni-ga-imasu",
+      "grammar:to-and",
+      "grammar:deshita-past",
+    ]),
+  }),
+  Object.freeze({
+    id: "pack:beginner-4",
+    title: "Beginner Pack 4",
+    path: "./data/grammar-review-bank-4.json",
+    patterns: Object.freeze([
+      "grammar:ni-destination",
+      "grammar:wo-object",
+      "grammar:masu-polite",
+    ]),
+  }),
 ]);
+export const SCHEDULED_PACK_IDS = Object.freeze(
+  SCHEDULED_PACKS.map((p) => p.id),
+);
+export const PATTERNS = Object.freeze(
+  SCHEDULED_PACKS.flatMap((p) => p.patterns),
+);
 export const INTERVALS = Object.freeze(
   [0, 1, 3, 7, 14, 30, 90].map((d) => d * 86400000),
 );
@@ -199,20 +242,23 @@ export function selectVariants(pattern, record) {
   });
 }
 export function createGrammarSession(
-  pack,
+  packOrPacks,
   document,
   mode,
   owner,
   now = Date.now(),
   id = globalThis.crypto.randomUUID(),
 ) {
+  const packList = Array.isArray(packOrPacks) ? packOrPacks : [packOrPacks];
   if (
-    pack.id !== PILOT_PACK ||
+    !packList.length ||
+    !packList.every((p) => p && SCHEDULED_PACK_IDS.includes(p.id)) ||
     !["enroll", "review", "practice"].includes(mode)
   )
-    throw Error("Only Pack 1 is in the pilot.");
+    throw Error("Only Packs 1–4 are enabled for scheduled grammar review.");
   const state = grammarState(document);
-  const patterns = pack.patterns.filter(
+  const allPatterns = packList.flatMap((p) => p.patterns);
+  const patterns = allPatterns.filter(
     (p) =>
       mode === "practice" ||
       (mode === "enroll"

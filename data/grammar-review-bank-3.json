@@ -1,0 +1,2960 @@
+{
+  "schemaVersion": 1,
+  "id": "pack:beginner-3",
+  "title": "Beginner Pack 3",
+  "subtitle": "Living Beings, Joining Nouns & Past Facts",
+  "label": "Grammar review bank · Pack 3 · 3 patterns",
+  "level": 1,
+  "rationale": "Builds directly on Pack 1’s existence, noun-linking, and copula patterns: (1) A に B が います completes the animate/inanimate contrast introduced with Pack 1’s あります using Level 1 people counters (一人, 二人, 三人), (2) A と B joins two equal nouns (“A and B”) in contrast to Pack 1’s modifier A の B, and (3) A は B でした shifts Pack 1’s A は B です into the polite past.",
+  "description": "Describe where people are with います, join nouns with と (“and”), and talk about the past with でした (“was / were”).",
+  "patterns": [
+    {
+      "id": "grammar:ni-ga-imasu",
+      "order": 1,
+      "renshuuGrammarId": "719",
+      "renshuuMeaningIndex": 1,
+      "renshuuRef": "719#1",
+      "pattern": "A に B が います",
+      "gloss": "There is B in/at A (people & animals)",
+      "readingNote": "Use います for living people and animals; use あります (from Pack 1) for non-living things.",
+      "summary": "Use Location に + Person/Animal が います to say that a living being (B) is at a place (A). People counters like 一人 (ひとり), 二人 (ふたり), or 三人 (さんにん) can go right before います.",
+      "subjectIds": [
+        "kanji:人",
+        "kanji:一",
+        "kanji:二",
+        "kanji:三",
+        "kanji:女",
+        "kanji:入",
+        "kanji:口",
+        "vocabulary:人",
+        "vocabulary:一人",
+        "vocabulary:二人",
+        "vocabulary:三人",
+        "vocabulary:大人",
+        "vocabulary:女",
+        "vocabulary:入り口"
+      ],
+      "examples": [
+        {
+          "id": "example:ni-ga-imasu-1",
+          "japanese": "入り口に人が二人います。",
+          "reading": "いりぐちに ひとが ふたり います。",
+          "gloss": "入り口 entrance · 人 person · 二人 two people · います there are (living)",
+          "english": "There are two people at the entrance."
+        },
+        {
+          "id": "example:ni-ga-imasu-2",
+          "japanese": "へやに大人が三人います。",
+          "reading": "へやに おとなが さんにん います。",
+          "gloss": "へや room · 大人 adult · 三人 three people · います there are (living)",
+          "english": "There are three adults in the room."
+        }
+      ],
+      "questions": [
+        {
+          "id": "question:ni-ga-imasu-1",
+          "patternId": "grammar:ni-ga-imasu",
+          "kind": "cloze",
+          "isFreshSentence": false,
+          "prompt": "Choose the verb that completes “There are two people at the entrance”:",
+          "japanese": "入り口に人が二人（　）。",
+          "targetMeaning": "There are two people at the entrance.",
+          "reading": "いりぐちに ひとが ふたり（　）。",
+          "gloss": "入り口 entrance · 人 person · 二人 two people",
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "います",
+              "lang": "ja",
+              "explanation": "That’s right! People (人) are living beings, so we use います (“There are two people at the entrance”)."
+            },
+            {
+              "id": "B",
+              "text": "あります",
+              "lang": "ja",
+              "explanation": "Not quite. あります is only for non-living things (like desks, boxes, or entrances), whereas people (人) take います."
+            },
+            {
+              "id": "C",
+              "text": "下げます",
+              "lang": "ja",
+              "explanation": "Not quite. 下げます (さげます) means “to lower something,” not “there are.”"
+            }
+          ],
+          "followUp": {
+            "id": "followup:ni-ga-imasu-1",
+            "kind": "cloze",
+            "prompt": "Follow-up check — Choose the verb that completes “There are three adults in the room”:",
+            "japanese": "へやに大人が三人（　）。",
+            "targetMeaning": "There are three adults in the room.",
+            "reading": "へやに おとなが さんにん（　）。",
+            "gloss": "へや room · 大人 adult · 三人 three people",
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "あります",
+                "lang": "ja",
+                "explanation": "Not quite. あります is used for non-living things; living people like 大人 (adults) require います."
+              },
+              {
+                "id": "B",
+                "text": "います",
+                "lang": "ja",
+                "explanation": "That’s right! Adults (大人) are living people, so います completes “There are three adults in the room.”"
+              },
+              {
+                "id": "C",
+                "text": "上げます",
+                "lang": "ja",
+                "explanation": "Not quite. 上げます (あげます) means “to lift / raise something,” not “there are.”"
+              }
+            ],
+            "workedExample": {
+              "japanese": "へやに大人が三人います。",
+              "reading": "へやに おとなが さんにん います。",
+              "english": "There are three adults in the room.",
+              "breakdown": "Step 1: へやに marks the place (“in the room”). Step 2: 大人が三人 names the living people and count (“three adults”). Step 3: Use います (never あります) for living beings."
+            },
+            "words": [
+              {
+                "text": "へや",
+                "kana": "へや",
+                "romaji": "heya",
+                "meaning": "room"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "location marker (at, in)"
+              },
+              {
+                "text": "大人",
+                "kana": "おとな",
+                "romaji": "otona",
+                "meaning": "adult"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "subject marker"
+              },
+              {
+                "text": "三人",
+                "kana": "さんにん",
+                "romaji": "sannin",
+                "meaning": "three people"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "入り口",
+              "kana": "いりぐち",
+              "romaji": "iriguchi",
+              "meaning": "entrance"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "location marker (at, in)"
+            },
+            {
+              "text": "人",
+              "kana": "ひと",
+              "romaji": "hito",
+              "meaning": "person"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "subject marker"
+            },
+            {
+              "text": "二人",
+              "kana": "ふたり",
+              "romaji": "futari",
+              "meaning": "two people"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:ni-ga-imasu-2",
+          "patternId": "grammar:ni-ga-imasu",
+          "kind": "comprehension",
+          "isFreshSentence": true,
+          "prompt": "What does this sentence mean?",
+          "japanese": "駅の入り口に女の人が一人います。",
+          "reading": "えきの いりぐちに おんなの ひとが ひとり います。",
+          "gloss": "駅 station · 入り口 entrance · 女の人 woman · 一人 one person",
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "There is one entrance at the station.",
+              "lang": "en",
+              "explanation": "Not quite. 駅の入り口に marks the location (“at the station’s entrance”), and 女の人が一人います means “there is one woman.”"
+            },
+            {
+              "id": "B",
+              "text": "There are two women at the station’s entrance.",
+              "lang": "en",
+              "explanation": "Not quite. 一人 (ひとり) means “one person,” whereas “two people” is 二人 (ふたり)."
+            },
+            {
+              "id": "C",
+              "text": "There is one woman at the station’s entrance.",
+              "lang": "en",
+              "explanation": "That’s right! 駅の入り口に sets the location (“at the station’s entrance”), 女の人が一人 names “one woman,” and います states she is there."
+            }
+          ],
+          "followUp": {
+            "id": "followup:ni-ga-imasu-2",
+            "kind": "comprehension",
+            "prompt": "Follow-up check — What does this new sentence mean?",
+            "japanese": "ビルの下に人が三人います。",
+            "reading": "ビルの したに ひとが さんにん います。",
+            "gloss": "ビル building · 下 under / below · 人 person · 三人 three people",
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "There are three people below the building.",
+                "lang": "en",
+                "explanation": "That’s right! ビルの下に marks the location (“below the building”), 人が三人 means “three people,” and います states they are there."
+              },
+              {
+                "id": "B",
+                "text": "There are three buildings below the person.",
+                "lang": "en",
+                "explanation": "Not quite. In ビルの下に, 下 (“below”) is the head noun modified by ビル (“below the building”), and 人が三人います means “there are three people.”"
+              },
+              {
+                "id": "C",
+                "text": "There are two people above the building.",
+                "lang": "en",
+                "explanation": "Not quite. 下 (した) means “below” (not 上, “above”), and 三人 (さんにん) means “three people” (not 二人, “two people”)."
+              }
+            ],
+            "workedExample": {
+              "japanese": "ビルの下に人が三人います。",
+              "reading": "ビルの したに ひとが さんにん います。",
+              "english": "There are three people below the building.",
+              "breakdown": "Step 1: ビルの下に = “below the building” (location + に). Step 2: 人が三人 = “three people” (living noun + が + people counter 三人). Step 3: います = “there are” (for living beings)."
+            },
+            "words": [
+              {
+                "text": "ビル",
+                "kana": "びる",
+                "romaji": "biru",
+                "meaning": "building"
+              },
+              {
+                "text": "の",
+                "kana": "の",
+                "romaji": "no",
+                "meaning": "modifier / of ('s)"
+              },
+              {
+                "text": "下",
+                "kana": "した",
+                "romaji": "shita",
+                "meaning": "under, below"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "location marker (at, in)"
+              },
+              {
+                "text": "人",
+                "kana": "ひと",
+                "romaji": "hito",
+                "meaning": "person"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "subject marker"
+              },
+              {
+                "text": "三人",
+                "kana": "さんにん",
+                "romaji": "sannin",
+                "meaning": "three people"
+              },
+              {
+                "text": "います",
+                "kana": "います",
+                "romaji": "imasu",
+                "meaning": "there is, exists (animate)"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "駅",
+              "kana": "えき",
+              "romaji": "eki",
+              "meaning": "station"
+            },
+            {
+              "text": "の",
+              "kana": "の",
+              "romaji": "no",
+              "meaning": "modifier / of ('s)"
+            },
+            {
+              "text": "入り口",
+              "kana": "いりぐち",
+              "romaji": "iriguchi",
+              "meaning": "entrance"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "location marker (at, in)"
+            },
+            {
+              "text": "女の人",
+              "kana": "おんなのひと",
+              "romaji": "onna no hito",
+              "meaning": "woman"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "subject marker"
+            },
+            {
+              "text": "一人",
+              "kana": "ひとり",
+              "romaji": "hitori",
+              "meaning": "one person"
+            },
+            {
+              "text": "います",
+              "kana": "います",
+              "romaji": "imasu",
+              "meaning": "there is, exists (animate)"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:ni-ga-imasu-3",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "公園に犬がいます。",
+          "reading": "こうえんにいぬがいます。",
+          "words": [
+            {
+              "text": "公園",
+              "kana": "こうえん",
+              "romaji": "kouen",
+              "meaning": "park"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "location marker (at, in)"
+            },
+            {
+              "text": "犬",
+              "kana": "いぬ",
+              "romaji": "inu",
+              "meaning": "dog"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "subject marker"
+            },
+            {
+              "text": "います",
+              "kana": "います",
+              "romaji": "imasu",
+              "meaning": "there is, exists (animate)"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:犬"
+          ],
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "There is a dog in the park.",
+              "lang": "en",
+              "explanation": "That’s right. 犬 (dog) is a living animal, so 公園に犬がいます means “There is a dog in the park.”"
+            },
+            {
+              "id": "B",
+              "text": "There is a cat in the shop.",
+              "lang": "en",
+              "explanation": "Not quite. 犬 (dog) is a living animal, so 公園に犬がいます means “There is a dog in the park.”"
+            },
+            {
+              "id": "C",
+              "text": "There is a tree in the park.",
+              "lang": "en",
+              "explanation": "Not quite. 犬 (dog) is a living animal, so 公園に犬がいます means “There is a dog in the park.”"
+            }
+          ],
+          "followUp": {
+            "id": "followup:ni-ga-imasu-3",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "木の下に猫がいます。",
+            "reading": "きのしたにねこがいます。",
+            "words": [
+              {
+                "text": "木",
+                "kana": "き",
+                "romaji": "ki",
+                "meaning": "tree"
+              },
+              {
+                "text": "の",
+                "kana": "の",
+                "romaji": "no",
+                "meaning": "modifier / of ('s)"
+              },
+              {
+                "text": "下",
+                "kana": "した",
+                "romaji": "shita",
+                "meaning": "under, below"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "location marker (at, in)"
+              },
+              {
+                "text": "猫",
+                "kana": "ねこ",
+                "romaji": "neko",
+                "meaning": "cat"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "subject marker"
+              },
+              {
+                "text": "います",
+                "kana": "います",
+                "romaji": "imasu",
+                "meaning": "there is, exists (animate)"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:木",
+              "vocabulary:下"
+            ],
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "There is a cat under the tree.",
+                "lang": "en",
+                "explanation": "That’s right. 木の下に gives the location (“under the tree”), and 猫がいます states that a cat is there."
+              },
+              {
+                "id": "B",
+                "text": "There is a dog on top of the box.",
+                "lang": "en",
+                "explanation": "Not quite. 木の下に gives the location (“under the tree”), and 猫がいます states that a cat is there."
+              },
+              {
+                "id": "C",
+                "text": "There is a clock under the tree.",
+                "lang": "en",
+                "explanation": "Not quite. 木の下に gives the location (“under the tree”), and 猫がいます states that a cat is there."
+              }
+            ],
+            "workedExample": {
+              "japanese": "木の下に猫がいます。",
+              "reading": "きのしたにねこがいます。",
+              "english": "There is a cat under the tree.",
+              "breakdown": "木の下に gives the location (“under the tree”), and 猫がいます states that a cat is there."
+            }
+          },
+          "patternId": "grammar:ni-ga-imasu",
+          "conceptTag": "ni-ga-imasu:variant-3"
+        },
+        {
+          "id": "question:ni-ga-imasu-4",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "図書館に先生が一人（　）。",
+          "reading": "としょかんにせんせいがひとり（　）。",
+          "words": [
+            {
+              "text": "図書館",
+              "kana": "としょかん",
+              "romaji": "toshokan",
+              "meaning": "library"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "location marker (at, in)"
+            },
+            {
+              "text": "先生",
+              "kana": "せんせい",
+              "romaji": "sensei",
+              "meaning": "teacher"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "subject marker"
+            },
+            {
+              "text": "一人",
+              "kana": "ひとり",
+              "romaji": "hitori",
+              "meaning": "one person"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:一人"
+          ],
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "あります",
+              "lang": "ja",
+              "explanation": "Not quite. 先生 (teacher) is a living person, so use います rather than あります."
+            },
+            {
+              "id": "B",
+              "text": "います",
+              "lang": "ja",
+              "explanation": "That’s right. 先生 (teacher) is a living person, so use います rather than あります."
+            },
+            {
+              "id": "C",
+              "text": "です",
+              "lang": "ja",
+              "explanation": "Not quite. 先生 (teacher) is a living person, so use います rather than あります."
+            }
+          ],
+          "targetMeaning": "There is one teacher in the library.",
+          "followUp": {
+            "id": "followup:ni-ga-imasu-4",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "店の外に子どもが二人（　）。",
+            "reading": "みせのそとにこどもがふたり（　）。",
+            "words": [
+              {
+                "text": "店",
+                "kana": "みせ",
+                "romaji": "mise",
+                "meaning": "shop"
+              },
+              {
+                "text": "の",
+                "kana": "の",
+                "romaji": "no",
+                "meaning": "modifier / of ('s)"
+              },
+              {
+                "text": "外",
+                "kana": "そと",
+                "romaji": "soto",
+                "meaning": "outside"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "location marker (at, in)"
+              },
+              {
+                "text": "子ども",
+                "kana": "こども",
+                "romaji": "kodomo",
+                "meaning": "child"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "subject marker"
+              },
+              {
+                "text": "二人",
+                "kana": "ふたり",
+                "romaji": "futari",
+                "meaning": "two people"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:外",
+              "vocabulary:二人"
+            ],
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "あります",
+                "lang": "ja",
+                "explanation": "Not quite. 子ども (children) are living people, so います is required."
+              },
+              {
+                "id": "B",
+                "text": "います",
+                "lang": "ja",
+                "explanation": "That’s right. 子ども (children) are living people, so います is required."
+              },
+              {
+                "id": "C",
+                "text": "下さい",
+                "lang": "ja",
+                "explanation": "Not quite. 子ども (children) are living people, so います is required."
+              }
+            ],
+            "targetMeaning": "There are two children outside the shop.",
+            "workedExample": {
+              "japanese": "店の外に子どもが二人います。",
+              "reading": "みせのそとにこどもがふたりいます。",
+              "english": "There are two children outside the shop.",
+              "breakdown": "子ども (children) are living people, so います is required."
+            }
+          },
+          "patternId": "grammar:ni-ga-imasu",
+          "conceptTag": "ni-ga-imasu:variant-4"
+        },
+        {
+          "id": "question:ni-ga-imasu-5",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "二階に学生が三人います。",
+          "reading": "にかいにがくせいがさんにんいます。",
+          "words": [
+            {
+              "text": "二階",
+              "kana": "にかい",
+              "romaji": "nikai",
+              "meaning": "second floor"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "location marker (at, in)"
+            },
+            {
+              "text": "学生",
+              "kana": "がくせい",
+              "romaji": "gakusei",
+              "meaning": "student"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "subject marker"
+            },
+            {
+              "text": "三人",
+              "kana": "さんにん",
+              "romaji": "sannin",
+              "meaning": "three people"
+            },
+            {
+              "text": "います",
+              "kana": "います",
+              "romaji": "imasu",
+              "meaning": "there is, exists (animate)"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:三人"
+          ],
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "There is one teacher on the first floor.",
+              "lang": "en",
+              "explanation": "Not quite. 二階に marks the location, 学生が三人 names three students, and います indicates they are there."
+            },
+            {
+              "id": "B",
+              "text": "There are three students on the second floor.",
+              "lang": "en",
+              "explanation": "That’s right. 二階に marks the location, 学生が三人 names three students, and います indicates they are there."
+            },
+            {
+              "id": "C",
+              "text": "There are three books on the second floor.",
+              "lang": "en",
+              "explanation": "Not quite. 二階に marks the location, 学生が三人 names three students, and います indicates they are there."
+            }
+          ],
+          "followUp": {
+            "id": "followup:ni-ga-imasu-5",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "川の近くに友だちが二人います。",
+            "reading": "かわのちかくにともだちがふたりいます。",
+            "words": [
+              {
+                "text": "川",
+                "kana": "かわ",
+                "romaji": "kawa",
+                "meaning": "river"
+              },
+              {
+                "text": "の",
+                "kana": "の",
+                "romaji": "no",
+                "meaning": "modifier / of ('s)"
+              },
+              {
+                "text": "近く",
+                "kana": "ちかく",
+                "romaji": "chikaku",
+                "meaning": "nearby; vicinity"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "location marker (at, in)"
+              },
+              {
+                "text": "友だち",
+                "kana": "ともだち",
+                "romaji": "tomodachi",
+                "meaning": "friend"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "subject marker"
+              },
+              {
+                "text": "二人",
+                "kana": "ふたり",
+                "romaji": "futari",
+                "meaning": "two people"
+              },
+              {
+                "text": "います",
+                "kana": "います",
+                "romaji": "imasu",
+                "meaning": "there is, exists (animate)"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:川",
+              "vocabulary:二人"
+            ],
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "There are two bridges near the river.",
+                "lang": "en",
+                "explanation": "Not quite. 川の近くに means “near the river,” and 友だちが二人います means two friends are there."
+              },
+              {
+                "id": "B",
+                "text": "There is one friend at the station.",
+                "lang": "en",
+                "explanation": "Not quite. 川の近くに means “near the river,” and 友だちが二人います means two friends are there."
+              },
+              {
+                "id": "C",
+                "text": "There are two friends near the river.",
+                "lang": "en",
+                "explanation": "That’s right. 川の近くに means “near the river,” and 友だちが二人います means two friends are there."
+              }
+            ],
+            "workedExample": {
+              "japanese": "川の近くに友だちが二人います。",
+              "reading": "かわのちかくにともだちがふたりいます。",
+              "english": "There are two friends near the river.",
+              "breakdown": "川の近くに means “near the river,” and 友だちが二人います means two friends are there."
+            }
+          },
+          "patternId": "grammar:ni-ga-imasu",
+          "conceptTag": "ni-ga-imasu:variant-5"
+        },
+        {
+          "id": "question:ni-ga-imasu-6",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "部屋の中に猫（　）います。",
+          "reading": "へやのなかにねこ（　）います。",
+          "words": [
+            {
+              "text": "部屋",
+              "kana": "へや",
+              "romaji": "heya",
+              "meaning": "room"
+            },
+            {
+              "text": "の",
+              "kana": "の",
+              "romaji": "no",
+              "meaning": "modifier / of ('s)"
+            },
+            {
+              "text": "中",
+              "kana": "なか",
+              "romaji": "naka",
+              "meaning": "inside"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "location marker (at, in)"
+            },
+            {
+              "text": "猫",
+              "kana": "ねこ",
+              "romaji": "neko",
+              "meaning": "cat"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "います",
+              "kana": "います",
+              "romaji": "imasu",
+              "meaning": "there is, exists (animate)"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:中"
+          ],
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "を",
+              "lang": "ja",
+              "explanation": "Not quite. が marks 猫 as the living subject that exists in the room."
+            },
+            {
+              "id": "B",
+              "text": "の",
+              "lang": "ja",
+              "explanation": "Not quite. が marks 猫 as the living subject that exists in the room."
+            },
+            {
+              "id": "C",
+              "text": "が",
+              "lang": "ja",
+              "explanation": "That’s right. が marks 猫 as the living subject that exists in the room."
+            }
+          ],
+          "targetMeaning": "There is a cat inside the room.",
+          "followUp": {
+            "id": "followup:ni-ga-imasu-6",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "銀行の入り口（　）人が一人います。",
+            "reading": "ぎんこうのいりぐち（　）ひとがひとりいます。",
+            "words": [
+              {
+                "text": "銀行",
+                "kana": "ぎんこう",
+                "romaji": "ginkou",
+                "meaning": "bank"
+              },
+              {
+                "text": "の",
+                "kana": "の",
+                "romaji": "no",
+                "meaning": "modifier / of ('s)"
+              },
+              {
+                "text": "入り口",
+                "kana": "いりぐち",
+                "romaji": "iriguchi",
+                "meaning": "entrance"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "人",
+                "kana": "ひと",
+                "romaji": "hito",
+                "meaning": "person"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "subject marker"
+              },
+              {
+                "text": "一人",
+                "kana": "ひとり",
+                "romaji": "hitori",
+                "meaning": "one person"
+              },
+              {
+                "text": "います",
+                "kana": "います",
+                "romaji": "imasu",
+                "meaning": "there is, exists (animate)"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:入り口",
+              "vocabulary:人",
+              "vocabulary:一人"
+            ],
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "を",
+                "lang": "ja",
+                "explanation": "Not quite. に marks the location (銀行の入り口) where the person is standing/present."
+              },
+              {
+                "id": "B",
+                "text": "か",
+                "lang": "ja",
+                "explanation": "Not quite. に marks the location (銀行の入り口) where the person is standing/present."
+              },
+              {
+                "id": "C",
+                "text": "に",
+                "lang": "ja",
+                "explanation": "That’s right. に marks the location (銀行の入り口) where the person is standing/present."
+              }
+            ],
+            "targetMeaning": "There is one person at the bank entrance.",
+            "workedExample": {
+              "japanese": "銀行の入り口に人が一人います。",
+              "reading": "ぎんこうのいりぐちにひとがひとりいます。",
+              "english": "There is one person at the bank entrance.",
+              "breakdown": "に marks the location (銀行の入り口) where the person is standing/present."
+            }
+          },
+          "patternId": "grammar:ni-ga-imasu",
+          "conceptTag": "ni-ga-imasu:variant-6"
+        }
+      ]
+    },
+    {
+      "id": "grammar:to-and",
+      "order": 2,
+      "renshuuGrammarId": "110",
+      "renshuuMeaningIndex": 2,
+      "renshuuRef": "110#2",
+      "pattern": "A と B",
+      "gloss": "A and B (complete list of nouns)",
+      "readingNote": "と joins nouns only (“mountain and river”); it cannot join two whole sentences.",
+      "summary": "Place と between two nouns (A と B) to list them together as “A and B,” in contrast to の (which makes A modify B).",
+      "subjectIds": [
+        "kanji:山",
+        "kanji:川",
+        "kanji:人",
+        "kanji:大",
+        "kanji:女",
+        "vocabulary:山",
+        "vocabulary:川",
+        "vocabulary:大人",
+        "vocabulary:女",
+        "vocabulary:人"
+      ],
+      "examples": [
+        {
+          "id": "example:to-and-1",
+          "japanese": "あそこに山と川があります。",
+          "reading": "あそこに やまと かわが あります。",
+          "gloss": "あそこ over there · 山 mountain · と and · 川 river · あります there are",
+          "english": "There are a mountain and a river over there."
+        },
+        {
+          "id": "example:to-and-2",
+          "japanese": "テーブルの上にりんごと箱があります。",
+          "reading": "テーブルの うえに りんごと はこが あります。",
+          "gloss": "テーブルの上 on the table · りんご apple · と and · 箱 box",
+          "english": "There are an apple and a box on the table."
+        }
+      ],
+      "questions": [
+        {
+          "id": "question:to-and-1",
+          "patternId": "grammar:to-and",
+          "kind": "cloze",
+          "isFreshSentence": false,
+          "prompt": "Choose the particle that joins 山 (mountain) and 川 (river) to mean “a mountain and a river”:",
+          "japanese": "あそこに山（　）川があります。",
+          "targetMeaning": "There are a mountain and a river over there.",
+          "reading": "あそこに やま（　）かわが あります。",
+          "gloss": "あそこ over there · 山 mountain · 川 river",
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "の",
+              "lang": "ja",
+              "explanation": "Not quite. 山の川 uses の to make 山 modify 川 (“a mountain river”), rather than listing “a mountain and a river.”"
+            },
+            {
+              "id": "B",
+              "text": "と",
+              "lang": "ja",
+              "explanation": "That’s right! と joins the two nouns 山 and 川 as equal items: “a mountain and a river.”"
+            },
+            {
+              "id": "C",
+              "text": "を",
+              "lang": "ja",
+              "explanation": "Not quite. を marks the direct object of an action verb and cannot join two nouns before あります."
+            }
+          ],
+          "followUp": {
+            "id": "followup:to-and-1",
+            "kind": "cloze",
+            "prompt": "Follow-up check — Choose the particle that joins りんご (apple) and 箱 (box) to mean “an apple and a box”:",
+            "japanese": "テーブルの上にりんご（　）箱があります。",
+            "targetMeaning": "There are an apple and a box on the table.",
+            "reading": "テーブルの うえに りんご（　）はこが あります。",
+            "gloss": "テーブルの上 on the table · りんご apple · 箱 box",
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "を",
+                "lang": "ja",
+                "explanation": "Not quite. を marks the object of a transitive verb, not a pair of nouns."
+              },
+              {
+                "id": "B",
+                "text": "の",
+                "lang": "ja",
+                "explanation": "Not quite. りんごの箱 means “an apple box / box of apples” (one thing modifying the other), not “an apple and a box.”"
+              },
+              {
+                "id": "C",
+                "text": "と",
+                "lang": "ja",
+                "explanation": "That’s right! と links りんご and 箱 together as “an apple and a box.”"
+              }
+            ],
+            "workedExample": {
+              "japanese": "テーブルの上にりんごと箱があります。",
+              "reading": "テーブルの うえに りんごと はこが あります。",
+              "english": "There are an apple and a box on the table.",
+              "breakdown": "Step 1: Place と between the two nouns りんご (“apple”) and 箱 (“box”) → りんごと箱 (“an apple and a box”). Step 2: Follow with があります (“there are”)."
+            },
+            "words": [
+              {
+                "text": "テーブル",
+                "kana": "てーぶる",
+                "romaji": "teeburu",
+                "meaning": "table"
+              },
+              {
+                "text": "の",
+                "kana": "の",
+                "romaji": "no",
+                "meaning": "modifier / of ('s)"
+              },
+              {
+                "text": "上",
+                "kana": "うえ",
+                "romaji": "ue",
+                "meaning": "on, above"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "location marker (at, in)"
+              },
+              {
+                "text": "りんご",
+                "kana": "りんご",
+                "romaji": "ringo",
+                "meaning": "apple"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "箱",
+                "kana": "はこ",
+                "romaji": "hako",
+                "meaning": "box"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "subject marker"
+              },
+              {
+                "text": "あります",
+                "kana": "あります",
+                "romaji": "arimasu",
+                "meaning": "there is, exists"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "あそこ",
+              "kana": "あそこ",
+              "romaji": "asoko",
+              "meaning": "over there"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "location marker (at, in)"
+            },
+            {
+              "text": "山",
+              "kana": "やま",
+              "romaji": "yama",
+              "meaning": "mountain"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "川",
+              "kana": "かわ",
+              "romaji": "kawa",
+              "meaning": "river"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "subject marker"
+            },
+            {
+              "text": "あります",
+              "kana": "あります",
+              "romaji": "arimasu",
+              "meaning": "there is, exists"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:to-and-2",
+          "patternId": "grammar:to-and",
+          "kind": "comprehension",
+          "isFreshSentence": true,
+          "prompt": "What does this sentence mean?",
+          "japanese": "へやに机と箱があります。",
+          "reading": "へやに つくえと はこが あります。",
+          "gloss": "へや room · 机 desk · と and · 箱 box",
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "There are a desk and a box in the room.",
+              "lang": "en",
+              "explanation": "That’s right! へやに means “in the room,” 机と箱 joins “a desk and a box” with と, and あります states they are there."
+            },
+            {
+              "id": "B",
+              "text": "There is a box on the desk in the room.",
+              "lang": "en",
+              "explanation": "Not quite. “On the desk” would be 机の上に, whereas 机と箱 joins the two nouns with と (“a desk and a box”)."
+            },
+            {
+              "id": "C",
+              "text": "Please give me a desk and a box.",
+              "lang": "en",
+              "explanation": "Not quite. “Please give me” uses を下さい, whereas があります means “there is / there are.”"
+            }
+          ],
+          "followUp": {
+            "id": "followup:to-and-2",
+            "kind": "comprehension",
+            "prompt": "Follow-up check — What does this new sentence mean?",
+            "japanese": "りんご一つとみずを下さい。",
+            "reading": "りんご ひとつと みずを ください。",
+            "gloss": "りんご一つ one apple · と and · みず water · 下さい please give me",
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "There are one apple and water here.",
+                "lang": "en",
+                "explanation": "Not quite. 下さい means “please give me,” not “there are” (あります)."
+              },
+              {
+                "id": "B",
+                "text": "Please give me one apple and water.",
+                "lang": "en",
+                "explanation": "That’s right! と joins りんご一つ (“one apple”) and みず (“water”), and を下さい politely asks “please give me.”"
+              },
+              {
+                "id": "C",
+                "text": "Please give me two apples.",
+                "lang": "en",
+                "explanation": "Not quite. 一つ (ひとつ) is “one,” and とみず adds “and water.”"
+              }
+            ],
+            "workedExample": {
+              "japanese": "りんご一つとみずを下さい。",
+              "reading": "りんご ひとつと みずを ください。",
+              "english": "Please give me one apple and water.",
+              "breakdown": "Step 1: Join the two requested nouns with と: りんご一つとみず (“one apple and water”). Step 2: Add を下さい (“please give me”)."
+            },
+            "words": [
+              {
+                "text": "りんご",
+                "kana": "りんご",
+                "romaji": "ringo",
+                "meaning": "apple"
+              },
+              {
+                "text": "一つ",
+                "kana": "ひとつ",
+                "romaji": "hitotsu",
+                "meaning": "one (thing)"
+              },
+              {
+                "text": "と",
+                "kana": "と",
+                "romaji": "to",
+                "meaning": "and (connecting nouns)"
+              },
+              {
+                "text": "みず",
+                "kana": "みず",
+                "romaji": "mizu",
+                "meaning": "water"
+              },
+              {
+                "text": "を",
+                "kana": "お",
+                "romaji": "o",
+                "meaning": "object marker"
+              },
+              {
+                "text": "下さい",
+                "kana": "ください",
+                "romaji": "kudasai",
+                "meaning": "please give me"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "へや",
+              "kana": "へや",
+              "romaji": "heya",
+              "meaning": "room"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "location marker (at, in)"
+            },
+            {
+              "text": "机",
+              "kana": "つくえ",
+              "romaji": "tsukue",
+              "meaning": "desk"
+            },
+            {
+              "text": "と",
+              "kana": "と",
+              "romaji": "to",
+              "meaning": "and (connecting nouns)"
+            },
+            {
+              "text": "箱",
+              "kana": "はこ",
+              "romaji": "hako",
+              "meaning": "box"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "subject marker"
+            },
+            {
+              "text": "あります",
+              "kana": "あります",
+              "romaji": "arimasu",
+              "meaning": "there is, exists"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:to-and-3",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "かばんの中に本と時計があります。",
+          "reading": "かばんのなかにほんととけいがあります。",
+          "words": [
+            {
+              "text": "かばん",
+              "kana": "かばん",
+              "romaji": "kaban",
+              "meaning": "bag"
+            },
+            {
+              "text": "の",
+              "kana": "の",
+              "romaji": "no",
+              "meaning": "modifier / of ('s)"
+            },
+            {
+              "text": "中",
+              "kana": "なか",
+              "romaji": "naka",
+              "meaning": "inside"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "location marker (at, in)"
+            },
+            {
+              "text": "本",
+              "kana": "ほん",
+              "romaji": "hon",
+              "meaning": "book"
+            },
+            {
+              "text": "と",
+              "kana": "と",
+              "romaji": "to",
+              "meaning": "and (connecting nouns)"
+            },
+            {
+              "text": "時計",
+              "kana": "とけい",
+              "romaji": "tokei",
+              "meaning": "clock; watch"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "subject marker"
+            },
+            {
+              "text": "あります",
+              "kana": "あります",
+              "romaji": "arimasu",
+              "meaning": "there is, exists"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:中",
+            "vocabulary:本"
+          ],
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "There is a book and a watch inside the bag.",
+              "lang": "en",
+              "explanation": "That’s right. 本と時計 joins two equal nouns (“a book and a watch”) with と."
+            },
+            {
+              "id": "B",
+              "text": "There is a watch on top of the book.",
+              "lang": "en",
+              "explanation": "Not quite. 本と時計 joins two equal nouns (“a book and a watch”) with と."
+            },
+            {
+              "id": "C",
+              "text": "There is a bag inside the box.",
+              "lang": "en",
+              "explanation": "Not quite. 本と時計 joins two equal nouns (“a book and a watch”) with と."
+            }
+          ],
+          "followUp": {
+            "id": "followup:to-and-3",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "公園に犬と猫がいます。",
+            "reading": "こうえんにいぬとねこがいます。",
+            "words": [
+              {
+                "text": "公園",
+                "kana": "こうえん",
+                "romaji": "kouen",
+                "meaning": "park"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "location marker (at, in)"
+              },
+              {
+                "text": "犬",
+                "kana": "いぬ",
+                "romaji": "inu",
+                "meaning": "dog"
+              },
+              {
+                "text": "と",
+                "kana": "と",
+                "romaji": "to",
+                "meaning": "and (connecting nouns)"
+              },
+              {
+                "text": "猫",
+                "kana": "ねこ",
+                "romaji": "neko",
+                "meaning": "cat"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "subject marker"
+              },
+              {
+                "text": "います",
+                "kana": "います",
+                "romaji": "imasu",
+                "meaning": "there is, exists (animate)"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:犬"
+            ],
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "There is a dog and a cat in the park.",
+                "lang": "en",
+                "explanation": "That’s right. 犬と猫 links two nouns equally (“a dog and a cat”) inside 公園に…がいます."
+              },
+              {
+                "id": "B",
+                "text": "There is a dog’s cat in the park.",
+                "lang": "en",
+                "explanation": "Not quite. 犬と猫 links two nouns equally (“a dog and a cat”) inside 公園に…がいます."
+              },
+              {
+                "id": "C",
+                "text": "There are two dogs in the park.",
+                "lang": "en",
+                "explanation": "Not quite. 犬と猫 links two nouns equally (“a dog and a cat”) inside 公園に…がいます."
+              }
+            ],
+            "workedExample": {
+              "japanese": "公園に犬と猫がいます。",
+              "reading": "こうえんにいぬとねこがいます。",
+              "english": "There is a dog and a cat in the park.",
+              "breakdown": "犬と猫 links two nouns equally (“a dog and a cat”) inside 公園に…がいます."
+            }
+          },
+          "patternId": "grammar:to-and",
+          "conceptTag": "to-and:variant-3"
+        },
+        {
+          "id": "question:to-and-4",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "お茶（　）パンを下さい。",
+          "reading": "おちゃ（　）パンおください。",
+          "words": [
+            {
+              "text": "お茶",
+              "kana": "おちゃ",
+              "romaji": "ocha",
+              "meaning": "tea"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "パン",
+              "kana": "パン",
+              "romaji": "pan",
+              "meaning": "bread"
+            },
+            {
+              "text": "を",
+              "kana": "お",
+              "romaji": "o",
+              "meaning": "object marker"
+            },
+            {
+              "text": "下さい",
+              "kana": "ください",
+              "romaji": "kudasai",
+              "meaning": "please give me"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:下さい"
+          ],
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "の",
+              "lang": "ja",
+              "explanation": "Not quite. と connects two requested items together: “tea and bread.”"
+            },
+            {
+              "id": "B",
+              "text": "と",
+              "lang": "ja",
+              "explanation": "That’s right. と connects two requested items together: “tea and bread.”"
+            },
+            {
+              "id": "C",
+              "text": "に",
+              "lang": "ja",
+              "explanation": "Not quite. と connects two requested items together: “tea and bread.”"
+            }
+          ],
+          "targetMeaning": "Please give me tea and bread.",
+          "followUp": {
+            "id": "followup:to-and-4",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "一階に店（　）銀行があります。",
+            "reading": "いっかいにみせ（　）ぎんこうがあります。",
+            "words": [
+              {
+                "text": "一階",
+                "kana": "いっかい",
+                "romaji": "ikkai",
+                "meaning": "first floor"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "location marker (at, in)"
+              },
+              {
+                "text": "店",
+                "kana": "みせ",
+                "romaji": "mise",
+                "meaning": "shop"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "銀行",
+                "kana": "ぎんこう",
+                "romaji": "ginkou",
+                "meaning": "bank"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "subject marker"
+              },
+              {
+                "text": "あります",
+                "kana": "あります",
+                "romaji": "arimasu",
+                "meaning": "there is, exists"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "と",
+                "lang": "ja",
+                "explanation": "That’s right. と joins 店 and 銀行 as two things that exist on the first floor."
+              },
+              {
+                "id": "B",
+                "text": "を",
+                "lang": "ja",
+                "explanation": "Not quite. と joins 店 and 銀行 as two things that exist on the first floor."
+              },
+              {
+                "id": "C",
+                "text": "か",
+                "lang": "ja",
+                "explanation": "Not quite. と joins 店 and 銀行 as two things that exist on the first floor."
+              }
+            ],
+            "targetMeaning": "There is a shop and a bank on the first floor.",
+            "workedExample": {
+              "japanese": "一階に店と銀行があります。",
+              "reading": "いっかいにみせとぎんこうがあります。",
+              "english": "There is a shop and a bank on the first floor.",
+              "breakdown": "と joins 店 and 銀行 as two things that exist on the first floor."
+            }
+          },
+          "patternId": "grammar:to-and",
+          "conceptTag": "to-and:variant-4"
+        },
+        {
+          "id": "question:to-and-5",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "入り口に先生と学生がいます。",
+          "reading": "いりぐちにせんせいとがくせいがいます。",
+          "words": [
+            {
+              "text": "入り口",
+              "kana": "いりぐち",
+              "romaji": "iriguchi",
+              "meaning": "entrance"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "location marker (at, in)"
+            },
+            {
+              "text": "先生",
+              "kana": "せんせい",
+              "romaji": "sensei",
+              "meaning": "teacher"
+            },
+            {
+              "text": "と",
+              "kana": "と",
+              "romaji": "to",
+              "meaning": "and (connecting nouns)"
+            },
+            {
+              "text": "学生",
+              "kana": "がくせい",
+              "romaji": "gakusei",
+              "meaning": "student"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "subject marker"
+            },
+            {
+              "text": "います",
+              "kana": "います",
+              "romaji": "imasu",
+              "meaning": "there is, exists (animate)"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:入り口"
+          ],
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "The teacher’s student is at the entrance.",
+              "lang": "en",
+              "explanation": "Not quite. 先生と学生 uses と to list both people at the entrance (not possession with の)."
+            },
+            {
+              "id": "B",
+              "text": "Two students are at the exit.",
+              "lang": "en",
+              "explanation": "Not quite. 先生と学生 uses と to list both people at the entrance (not possession with の)."
+            },
+            {
+              "id": "C",
+              "text": "A teacher and a student are at the entrance.",
+              "lang": "en",
+              "explanation": "That’s right. 先生と学生 uses と to list both people at the entrance (not possession with の)."
+            }
+          ],
+          "followUp": {
+            "id": "followup:to-and-5",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "町の近くに大きい木と白い橋があります。",
+            "reading": "まちのちかくにおおきいきとしろいはしがあります。",
+            "words": [
+              {
+                "text": "町",
+                "kana": "まち",
+                "romaji": "machi",
+                "meaning": "town"
+              },
+              {
+                "text": "の",
+                "kana": "の",
+                "romaji": "no",
+                "meaning": "modifier / of ('s)"
+              },
+              {
+                "text": "近く",
+                "kana": "ちかく",
+                "romaji": "chikaku",
+                "meaning": "nearby; vicinity"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "location marker (at, in)"
+              },
+              {
+                "text": "大きい",
+                "kana": "おおきい",
+                "romaji": "ookii",
+                "meaning": "big"
+              },
+              {
+                "text": "木",
+                "kana": "き",
+                "romaji": "ki",
+                "meaning": "tree"
+              },
+              {
+                "text": "と",
+                "kana": "と",
+                "romaji": "to",
+                "meaning": "and (connecting nouns)"
+              },
+              {
+                "text": "白い",
+                "kana": "しろい",
+                "romaji": "shiroi",
+                "meaning": "white"
+              },
+              {
+                "text": "橋",
+                "kana": "はし",
+                "romaji": "hashi",
+                "meaning": "bridge"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "subject marker"
+              },
+              {
+                "text": "あります",
+                "kana": "あります",
+                "romaji": "arimasu",
+                "meaning": "there is, exists"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:大きい",
+              "vocabulary:木",
+              "vocabulary:白い"
+            ],
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "There is a white tree on the bridge.",
+                "lang": "en",
+                "explanation": "Not quite. 大きい木と白い橋 joins the two landmarks with と (“and”)."
+              },
+              {
+                "id": "B",
+                "text": "There is a big tree and a white bridge near the town.",
+                "lang": "en",
+                "explanation": "That’s right. 大きい木と白い橋 joins the two landmarks with と (“and”)."
+              },
+              {
+                "id": "C",
+                "text": "There is a big mountain near the town.",
+                "lang": "en",
+                "explanation": "Not quite. 大きい木と白い橋 joins the two landmarks with と (“and”)."
+              }
+            ],
+            "workedExample": {
+              "japanese": "町の近くに大きい木と白い橋があります。",
+              "reading": "まちのちかくにおおきいきとしろいはしがあります。",
+              "english": "There is a big tree and a white bridge near the town.",
+              "breakdown": "大きい木と白い橋 joins the two landmarks with と (“and”)."
+            }
+          },
+          "patternId": "grammar:to-and",
+          "conceptTag": "to-and:variant-5"
+        },
+        {
+          "id": "question:to-and-6",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "机の上に水（　）コーヒーがあります。",
+          "reading": "つくえのうえにみず（　）コーヒーがあります。",
+          "words": [
+            {
+              "text": "机",
+              "kana": "つくえ",
+              "romaji": "tsukue",
+              "meaning": "desk"
+            },
+            {
+              "text": "の",
+              "kana": "の",
+              "romaji": "no",
+              "meaning": "modifier / of ('s)"
+            },
+            {
+              "text": "上",
+              "kana": "うえ",
+              "romaji": "ue",
+              "meaning": "on, above"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "location marker (at, in)"
+            },
+            {
+              "text": "水",
+              "kana": "みず",
+              "romaji": "mizu",
+              "meaning": "water"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "コーヒー",
+              "kana": "コーヒー",
+              "romaji": "koohii",
+              "meaning": "coffee"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "subject marker"
+            },
+            {
+              "text": "あります",
+              "kana": "あります",
+              "romaji": "arimasu",
+              "meaning": "there is, exists"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:上",
+            "vocabulary:水"
+          ],
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "が",
+              "lang": "ja",
+              "explanation": "Not quite. Use と to join 水 and コーヒー into a pair (“water and coffee”)."
+            },
+            {
+              "id": "B",
+              "text": "は",
+              "lang": "ja",
+              "explanation": "Not quite. Use と to join 水 and コーヒー into a pair (“water and coffee”)."
+            },
+            {
+              "id": "C",
+              "text": "と",
+              "lang": "ja",
+              "explanation": "That’s right. Use と to join 水 and コーヒー into a pair (“water and coffee”)."
+            }
+          ],
+          "targetMeaning": "There is water and coffee on the desk.",
+          "followUp": {
+            "id": "followup:to-and-6",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "部屋にテレビ（　）机があります。",
+            "reading": "へやにテレビ（　）つくえがあります。",
+            "words": [
+              {
+                "text": "部屋",
+                "kana": "へや",
+                "romaji": "heya",
+                "meaning": "room"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "location marker (at, in)"
+              },
+              {
+                "text": "テレビ",
+                "kana": "テレビ",
+                "romaji": "terebi",
+                "meaning": "television"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "机",
+                "kana": "つくえ",
+                "romaji": "tsukue",
+                "meaning": "desk"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "subject marker"
+              },
+              {
+                "text": "あります",
+                "kana": "あります",
+                "romaji": "arimasu",
+                "meaning": "there is, exists"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "を",
+                "lang": "ja",
+                "explanation": "Not quite. と connects テレビ and 机 as two items in the room."
+              },
+              {
+                "id": "B",
+                "text": "の",
+                "lang": "ja",
+                "explanation": "Not quite. と connects テレビ and 机 as two items in the room."
+              },
+              {
+                "id": "C",
+                "text": "と",
+                "lang": "ja",
+                "explanation": "That’s right. と connects テレビ and 机 as two items in the room."
+              }
+            ],
+            "targetMeaning": "There is a television and a desk in the room.",
+            "workedExample": {
+              "japanese": "部屋にテレビと机があります。",
+              "reading": "へやにテレビとつくえがあります。",
+              "english": "There is a television and a desk in the room.",
+              "breakdown": "と connects テレビ and 机 as two items in the room."
+            }
+          },
+          "patternId": "grammar:to-and",
+          "conceptTag": "to-and:variant-6"
+        }
+      ]
+    },
+    {
+      "id": "grammar:deshita-past",
+      "order": 3,
+      "renshuuGrammarId": "743",
+      "renshuuMeaningIndex": 1,
+      "renshuuRef": "743#1",
+      "pattern": "A は B でした",
+      "gloss": "A was B (polite past)",
+      "readingNote": "です is present/non-past (“is”); でした is the polite past (“was / were”).",
+      "summary": "Replace です with でした at the end of a noun sentence to say what something was in the past (“A was B”).",
+      "subjectIds": [
+        "kanji:人",
+        "kanji:大",
+        "kanji:山",
+        "kanji:入",
+        "kanji:口",
+        "vocabulary:人",
+        "vocabulary:大人",
+        "vocabulary:山",
+        "vocabulary:大きい",
+        "vocabulary:入り口"
+      ],
+      "examples": [
+        {
+          "id": "example:deshita-past-1",
+          "japanese": "ここは駅の入り口でした。",
+          "reading": "ここは えきの いりぐち でした。",
+          "gloss": "ここ here · 駅 station · 入り口 entrance · でした was",
+          "english": "Here was the entrance to the station."
+        },
+        {
+          "id": "example:deshita-past-2",
+          "japanese": "きのうはいい日でした。",
+          "reading": "きのうは いい ひ でした。",
+          "gloss": "きのう yesterday · いい日 good day · でした was",
+          "english": "Yesterday was a good day."
+        }
+      ],
+      "questions": [
+        {
+          "id": "question:deshita-past-1",
+          "patternId": "grammar:deshita-past",
+          "kind": "comprehension",
+          "isFreshSentence": false,
+          "prompt": "What does this sentence mean?",
+          "japanese": "ここは駅の入り口でした。",
+          "reading": "ここは えきの いりぐち でした。",
+          "gloss": "ここ here · 駅 station · 入り口 entrance · でした was",
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "Here is the entrance to the station now.",
+              "lang": "en",
+              "explanation": "Not quite. Present “is” uses です (入り口です), whereas でした is the polite past (“was”)."
+            },
+            {
+              "id": "B",
+              "text": "Here was the entrance to the station.",
+              "lang": "en",
+              "explanation": "That’s right! ここは駅の入り口 names “the entrance to the station,” and でした places it in the past (“was”)."
+            },
+            {
+              "id": "C",
+              "text": "Please enter the station here.",
+              "lang": "en",
+              "explanation": "Not quite. 入り口 is the noun “entrance” and でした means “was,” not a request."
+            }
+          ],
+          "followUp": {
+            "id": "followup:deshita-past-1",
+            "kind": "comprehension",
+            "prompt": "Follow-up check — What does this new sentence mean?",
+            "japanese": "あそこはホテルでした。",
+            "reading": "あそこは ホテル でした。",
+            "gloss": "あそこ over there · ホテル hotel · でした was",
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "Over there is a hotel now.",
+                "lang": "en",
+                "explanation": "Not quite. Present “is” would be ホテルです, whereas でした is the past tense (“was”)."
+              },
+              {
+                "id": "B",
+                "text": "Is over there a hotel?",
+                "lang": "en",
+                "explanation": "Not quite. There is no question particle か; でした states “was” in the past."
+              },
+              {
+                "id": "C",
+                "text": "That place over there was a hotel.",
+                "lang": "en",
+                "explanation": "That’s right! あそこは sets “that place over there” as the topic, and ホテルでした states that it was a hotel."
+              }
+            ],
+            "workedExample": {
+              "japanese": "あそこはホテルでした。",
+              "reading": "あそこは ホテル でした。",
+              "english": "That place over there was a hotel.",
+              "breakdown": "Step 1: あそこは marks the topic (“that place over there”). Step 2: ホテルでした uses the polite past でした instead of です to mean “was a hotel.”"
+            },
+            "words": [
+              {
+                "text": "あそこ",
+                "kana": "あそこ",
+                "romaji": "asoko",
+                "meaning": "over there"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "ホテル",
+                "kana": "ほてる",
+                "romaji": "hoteru",
+                "meaning": "hotel"
+              },
+              {
+                "text": "でした",
+                "kana": "でした",
+                "romaji": "deshita",
+                "meaning": "was (past copula)"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "ここ",
+              "kana": "ここ",
+              "romaji": "koko",
+              "meaning": "here"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "駅",
+              "kana": "えき",
+              "romaji": "eki",
+              "meaning": "station"
+            },
+            {
+              "text": "の",
+              "kana": "の",
+              "romaji": "no",
+              "meaning": "modifier / of ('s)"
+            },
+            {
+              "text": "入り口",
+              "kana": "いりぐち",
+              "romaji": "iriguchi",
+              "meaning": "entrance"
+            },
+            {
+              "text": "でした",
+              "kana": "でした",
+              "romaji": "deshita",
+              "meaning": "was (past copula)"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:deshita-past-2",
+          "patternId": "grammar:deshita-past",
+          "kind": "cloze",
+          "isFreshSentence": true,
+          "prompt": "Choose the ending that completes “Yesterday was a good day” (in the past):",
+          "japanese": "きのうはいい日（　）。",
+          "targetMeaning": "Yesterday was a good day.",
+          "reading": "きのうは いい ひ（　）。",
+          "gloss": "きのう yesterday · いい日 good day",
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "です",
+              "lang": "ja",
+              "explanation": "Not quite. です is non-past (“is / will be”), which clashes with きのう (“yesterday”)."
+            },
+            {
+              "id": "B",
+              "text": "います",
+              "lang": "ja",
+              "explanation": "Not quite. います means “there is (a living being)” and cannot follow いい日 to mean “was a good day.”"
+            },
+            {
+              "id": "C",
+              "text": "でした",
+              "lang": "ja",
+              "explanation": "That’s right! Because きのう (“yesterday”) is in the past, いい日でした (“was a good day”) is required."
+            }
+          ],
+          "followUp": {
+            "id": "followup:deshita-past-2",
+            "kind": "cloze",
+            "prompt": "Follow-up check — Choose the ending that completes “Yesterday, here was the reception desk” (in the past):",
+            "japanese": "きのう、ここはうけつけ（　）。",
+            "targetMeaning": "Yesterday, here was the reception desk.",
+            "reading": "きのう、ここは うけつけ（　）。",
+            "gloss": "きのう yesterday · ここ here · うけつけ reception desk",
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "でした",
+                "lang": "ja",
+                "explanation": "That’s right! きのう (“yesterday”) calls for the polite past copula でした (“was the reception desk”)."
+              },
+              {
+                "id": "B",
+                "text": "です",
+                "lang": "ja",
+                "explanation": "Not quite. です is present/future (“is”), whereas きのう (“yesterday”) requires the past form でした."
+              },
+              {
+                "id": "C",
+                "text": "下さい",
+                "lang": "ja",
+                "explanation": "Not quite. 下さい means “please give me,” not “was.”"
+              }
+            ],
+            "workedExample": {
+              "japanese": "きのう、ここはうけつけでした。",
+              "reading": "きのう、ここは うけつけ でした。",
+              "english": "Yesterday, here was the reception desk.",
+              "breakdown": "Step 1: きのう (“yesterday”) tells us the sentence is about the past. Step 2: End the noun predicate うけつけ (“reception desk”) with でした (“was”)."
+            },
+            "words": [
+              {
+                "text": "きのう",
+                "kana": "きのう",
+                "romaji": "kinou",
+                "meaning": "yesterday"
+              },
+              {
+                "text": "、",
+                "punctuation": true
+              },
+              {
+                "text": "ここ",
+                "kana": "ここ",
+                "romaji": "koko",
+                "meaning": "here"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "うけつけ",
+                "kana": "うけつけ",
+                "romaji": "uketsuke",
+                "meaning": "reception desk"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "きのう",
+              "kana": "きのう",
+              "romaji": "kinou",
+              "meaning": "yesterday"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "いい",
+              "kana": "いい",
+              "romaji": "ii",
+              "meaning": "good"
+            },
+            {
+              "text": "日",
+              "kana": "ひ",
+              "romaji": "hi",
+              "meaning": "day"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:deshita-past-3",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "昨日は休みでした。",
+          "reading": "きのうわやすみでした。",
+          "words": [
+            {
+              "text": "昨日",
+              "kana": "きのう",
+              "romaji": "kinou",
+              "meaning": "yesterday"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "休み",
+              "kana": "やすみ",
+              "romaji": "yasumi",
+              "meaning": "day off; holiday"
+            },
+            {
+              "text": "でした",
+              "kana": "でした",
+              "romaji": "deshita",
+              "meaning": "was (past copula)"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "Yesterday was a day off.",
+              "lang": "en",
+              "explanation": "That’s right. 昨日 means yesterday, 休み means day off, and でした puts the copula into the polite past."
+            },
+            {
+              "id": "B",
+              "text": "Today is a day off.",
+              "lang": "en",
+              "explanation": "Not quite. 昨日 means yesterday, 休み means day off, and でした puts the copula into the polite past."
+            },
+            {
+              "id": "C",
+              "text": "Yesterday was rainy.",
+              "lang": "en",
+              "explanation": "Not quite. 昨日 means yesterday, 休み means day off, and でした puts the copula into the polite past."
+            }
+          ],
+          "followUp": {
+            "id": "followup:deshita-past-3",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "昨日は雨でした。",
+            "reading": "きのうわあめでした。",
+            "words": [
+              {
+                "text": "昨日",
+                "kana": "きのう",
+                "romaji": "kinou",
+                "meaning": "yesterday"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "雨",
+                "kana": "あめ",
+                "romaji": "ame",
+                "meaning": "rain"
+              },
+              {
+                "text": "でした",
+                "kana": "でした",
+                "romaji": "deshita",
+                "meaning": "was (past copula)"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "Yesterday was rain (It rained yesterday).",
+                "lang": "en",
+                "explanation": "That’s right. 雨でした uses the past polite copula でした to describe yesterday’s weather."
+              },
+              {
+                "id": "B",
+                "text": "Today is sunny.",
+                "lang": "en",
+                "explanation": "Not quite. 雨でした uses the past polite copula でした to describe yesterday’s weather."
+              },
+              {
+                "id": "C",
+                "text": "Yesterday was Sunday.",
+                "lang": "en",
+                "explanation": "Not quite. 雨でした uses the past polite copula でした to describe yesterday’s weather."
+              }
+            ],
+            "workedExample": {
+              "japanese": "昨日は雨でした。",
+              "reading": "きのうわあめでした。",
+              "english": "Yesterday was rain (It rained yesterday).",
+              "breakdown": "雨でした uses the past polite copula でした to describe yesterday’s weather."
+            }
+          },
+          "patternId": "grammar:deshita-past",
+          "conceptTag": "deshita-past:variant-3"
+        },
+        {
+          "id": "question:deshita-past-4",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "昨日は日曜日（　）。",
+          "reading": "きのうわにちようび（　）。",
+          "words": [
+            {
+              "text": "昨日",
+              "kana": "きのう",
+              "romaji": "kinou",
+              "meaning": "yesterday"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "日曜日",
+              "kana": "にちようび",
+              "romaji": "nichiyoubi",
+              "meaning": "Sunday"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:日曜日"
+          ],
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "でした",
+              "lang": "ja",
+              "explanation": "That’s right. Because 昨日 (yesterday) is in the past, use the past polite copula でした."
+            },
+            {
+              "id": "B",
+              "text": "です",
+              "lang": "ja",
+              "explanation": "Not quite. Because 昨日 (yesterday) is in the past, use the past polite copula でした."
+            },
+            {
+              "id": "C",
+              "text": "います",
+              "lang": "ja",
+              "explanation": "Not quite. Because 昨日 (yesterday) is in the past, use the past polite copula でした."
+            }
+          ],
+          "targetMeaning": "Yesterday was Sunday.",
+          "followUp": {
+            "id": "followup:deshita-past-4",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "昨日は晴れ（　）。",
+            "reading": "きのうわはれ（　）。",
+            "words": [
+              {
+                "text": "昨日",
+                "kana": "きのう",
+                "romaji": "kinou",
+                "meaning": "yesterday"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "晴れ",
+                "kana": "はれ",
+                "romaji": "hare",
+                "meaning": "sunny weather"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "あります",
+                "lang": "ja",
+                "explanation": "Not quite. Use でした with 昨日 (yesterday) to state “Yesterday was sunny.”"
+              },
+              {
+                "id": "B",
+                "text": "でした",
+                "lang": "ja",
+                "explanation": "That’s right. Use でした with 昨日 (yesterday) to state “Yesterday was sunny.”"
+              },
+              {
+                "id": "C",
+                "text": "下さい",
+                "lang": "ja",
+                "explanation": "Not quite. Use でした with 昨日 (yesterday) to state “Yesterday was sunny.”"
+              }
+            ],
+            "targetMeaning": "Yesterday was sunny.",
+            "workedExample": {
+              "japanese": "昨日は晴れでした。",
+              "reading": "きのうわはれでした。",
+              "english": "Yesterday was sunny.",
+              "breakdown": "Use でした with 昨日 (yesterday) to state “Yesterday was sunny.”"
+            }
+          },
+          "patternId": "grammar:deshita-past",
+          "conceptTag": "deshita-past:variant-4"
+        },
+        {
+          "id": "question:deshita-past-5",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "あの人は私の先生でした。",
+          "reading": "あのひとわわたしのせんせいでした。",
+          "words": [
+            {
+              "text": "あの",
+              "kana": "あの",
+              "romaji": "ano",
+              "meaning": "that over there (before a noun)"
+            },
+            {
+              "text": "人",
+              "kana": "ひと",
+              "romaji": "hito",
+              "meaning": "person"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "私",
+              "kana": "わたし",
+              "romaji": "watashi",
+              "meaning": "I; me"
+            },
+            {
+              "text": "の",
+              "kana": "の",
+              "romaji": "no",
+              "meaning": "modifier / of ('s)"
+            },
+            {
+              "text": "先生",
+              "kana": "せんせい",
+              "romaji": "sensei",
+              "meaning": "teacher"
+            },
+            {
+              "text": "でした",
+              "kana": "でした",
+              "romaji": "deshita",
+              "meaning": "was (past copula)"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:人"
+          ],
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "That person over there is my friend.",
+              "lang": "en",
+              "explanation": "Not quite. でした shifts 私の先生です into the past: “was my teacher.”"
+            },
+            {
+              "id": "B",
+              "text": "That person over there was my teacher.",
+              "lang": "en",
+              "explanation": "That’s right. でした shifts 私の先生です into the past: “was my teacher.”"
+            },
+            {
+              "id": "C",
+              "text": "Is that person over there a teacher?",
+              "lang": "en",
+              "explanation": "Not quite. でした shifts 私の先生です into the past: “was my teacher.”"
+            }
+          ],
+          "followUp": {
+            "id": "followup:deshita-past-5",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "このビルは銀行でした。",
+            "reading": "このびるわぎんこうでした。",
+            "words": [
+              {
+                "text": "この",
+                "kana": "この",
+                "romaji": "kono",
+                "meaning": "this (before a noun)"
+              },
+              {
+                "text": "ビル",
+                "kana": "びる",
+                "romaji": "biru",
+                "meaning": "building"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "銀行",
+                "kana": "ぎんこう",
+                "romaji": "ginkou",
+                "meaning": "bank"
+              },
+              {
+                "text": "でした",
+                "kana": "でした",
+                "romaji": "deshita",
+                "meaning": "was (past copula)"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "This building is a hotel.",
+                "lang": "en",
+                "explanation": "Not quite. 銀行でした means “was a bank,” referring to what the building used to be."
+              },
+              {
+                "id": "B",
+                "text": "This building was a bank.",
+                "lang": "en",
+                "explanation": "That’s right. 銀行でした means “was a bank,” referring to what the building used to be."
+              },
+              {
+                "id": "C",
+                "text": "There is a bank in this building.",
+                "lang": "en",
+                "explanation": "Not quite. 銀行でした means “was a bank,” referring to what the building used to be."
+              }
+            ],
+            "workedExample": {
+              "japanese": "このビルは銀行でした。",
+              "reading": "このびるわぎんこうでした。",
+              "english": "This building was a bank.",
+              "breakdown": "銀行でした means “was a bank,” referring to what the building used to be."
+            }
+          },
+          "patternId": "grammar:deshita-past",
+          "conceptTag": "deshita-past:variant-5"
+        },
+        {
+          "id": "question:deshita-past-6",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "昨日は火曜日（　）。",
+          "reading": "きのうわかようび（　）。",
+          "words": [
+            {
+              "text": "昨日",
+              "kana": "きのう",
+              "romaji": "kinou",
+              "meaning": "yesterday"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "火曜日",
+              "kana": "かようび",
+              "romaji": "kayoubi",
+              "meaning": "Tuesday"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:火曜日"
+          ],
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "です",
+              "lang": "ja",
+              "explanation": "Not quite. 昨日 (yesterday) calls for past tense でした: “Yesterday was Tuesday.”"
+            },
+            {
+              "id": "B",
+              "text": "か",
+              "lang": "ja",
+              "explanation": "Not quite. 昨日 (yesterday) calls for past tense でした: “Yesterday was Tuesday.”"
+            },
+            {
+              "id": "C",
+              "text": "でした",
+              "lang": "ja",
+              "explanation": "That’s right. 昨日 (yesterday) calls for past tense でした: “Yesterday was Tuesday.”"
+            }
+          ],
+          "targetMeaning": "Yesterday was Tuesday.",
+          "followUp": {
+            "id": "followup:deshita-past-6",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "ここは小さい店（　）。",
+            "reading": "ここわちいさいみせ（　）。",
+            "words": [
+              {
+                "text": "ここ",
+                "kana": "ここ",
+                "romaji": "koko",
+                "meaning": "here"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "小さい",
+                "kana": "ちいさい",
+                "romaji": "chiisai",
+                "meaning": "small"
+              },
+              {
+                "text": "店",
+                "kana": "みせ",
+                "romaji": "mise",
+                "meaning": "shop"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:小さい"
+            ],
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "ます",
+                "lang": "ja",
+                "explanation": "Not quite. でした completes the polite past noun statement: “This place was a small shop.”"
+              },
+              {
+                "id": "B",
+                "text": "を",
+                "lang": "ja",
+                "explanation": "Not quite. でした completes the polite past noun statement: “This place was a small shop.”"
+              },
+              {
+                "id": "C",
+                "text": "でした",
+                "lang": "ja",
+                "explanation": "That’s right. でした completes the polite past noun statement: “This place was a small shop.”"
+              }
+            ],
+            "targetMeaning": "This place was a small shop.",
+            "workedExample": {
+              "japanese": "ここは小さい店でした。",
+              "reading": "ここわちいさいみせでした。",
+              "english": "This place was a small shop.",
+              "breakdown": "でした completes the polite past noun statement: “This place was a small shop.”"
+            }
+          },
+          "patternId": "grammar:deshita-past",
+          "conceptTag": "deshita-past:variant-6"
+        }
+      ]
+    }
+  ],
+  "sources": [
+    "Komorebi Level 1 curriculum (data/level-1.json): kanji 人, 一, 二, 三, 女, 入, 口, 山, 川, 大 and vocabulary 人, 一人, 二人, 三人, 大人, 女, 入り口, 山, 川, 大きい.",
+    "JLPT N5 grammar progression (local Renshuu reference IDs): animate existence A に B が います (719#1), noun coordinator A と B (110#2), and polite past copula A は B でした (743#1).",
+    "All example sentences, fresh transfer prompts, follow-up questions, worked examples, brief glosses, and distractor explanations are original study material authored for Komorebi."
+  ],
+  "bankVersion": 1
+}
