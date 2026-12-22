@@ -112,7 +112,7 @@ test('Study Session submitAnswer leaves scores, placement answers and progress u
    getItems:()=>[subject],
    getItem:id=>(id===subject.id?subject:null),
    getProfile:()=>profile,
-   saveProfile:()=>{saveCalls++;return true;},
+   saveProfile:()=>{saveCalls++;return {ok:true,blocked:false,stale:false,notice:null};},
    getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
    now:()=>1000,
   });

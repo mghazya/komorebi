@@ -15,7 +15,7 @@ function startFreePracticeSession(testSubject,{firstKind='reading'}={}){
   getItems:()=>[testSubject],
   getItem:id=>(id===testSubject.id?testSubject:null),
   getProfile:()=>profile,
-  saveProfile:next=>{profile=next;return true;},
+  saveProfile:next=>{profile=next;return {ok:true,blocked:false,stale:false,notice:null};},
   getLevelOptions:()=>({levels:[testSubject.level||1],loadedLevels:[testSubject.level||1]}),
   random:()=>(firstKind==='meaning'?0.99:0),
  });
@@ -99,7 +99,7 @@ test('Wrap up preserves all unstarted subjects and can be cancelled repeatedly',
   getItems:()=>subjects,
   getItem:id=>subjectsById.get(id)||null,
   getProfile:()=>profile,
-  saveProfile:next=>{profile=next;return true;},
+  saveProfile:next=>{profile=next;return {ok:true,blocked:false,stale:false,notice:null};},
   getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
   now:()=>1000,
  });
@@ -127,7 +127,7 @@ test('Milestone dismissal clears milestone silently without firing onChange',asy
   getItems:()=>[rad],
   getItem:id=>(id===rad.id?rad:null),
   getProfile:()=>profile,
-  saveProfile:next=>{profile=next;return true;},
+  saveProfile:next=>{profile=next;return {ok:true,blocked:false,stale:false,notice:null};},
   getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
   onChange:()=>{changes++;},
   now:()=>1000,
@@ -162,7 +162,7 @@ test('Random queues retain all parts and placement never grants an incomplete su
    getItems:()=>subjects,
    getItem:id=>subjectsById.get(id)||null,
    getProfile:()=>newProfile('Test'),
-   saveProfile:()=>true,
+   saveProfile:()=>({ok:true,blocked:false,stale:false,notice:null}),
    getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
   });
   assert.equal(practice.start({mode:'practice',items:subjects,limit:15}).ok,true);
@@ -184,7 +184,7 @@ test('Random queues retain all parts and placement never grants an incomplete su
    getItems:()=>subjects,
    getItem:id=>subjectsById.get(id)||null,
    getProfile:()=>profile,
-   saveProfile:next=>{profile=next;return true;},
+   saveProfile:next=>{profile=next;return {ok:true,blocked:false,stale:false,notice:null};},
    getLevelOptions:()=>({levels:[1],loadedLevels:[1]}),
    now:()=>1000,
   });
@@ -284,7 +284,7 @@ test('Review session persistence saves and resumes queue preserving partially co
   getItems: () => subjects,
   getItem: (id) => subjectsById.get(id) || null,
   getProfile: () => profile,
-  saveProfile: (next) => { profile = next; return true; },
+  saveProfile: (next) => { profile = next; return { ok: true, blocked: false, stale: false, notice: null }; },
   getLevelOptions: () => ({ levels: [1], loadedLevels: [1] }),
   reviewStore: mockLocalStorage,
   now: () => 1000,
@@ -416,7 +416,7 @@ test('Study Session view() -> renderSubjectInfoDrawer enforces revealability end
   getItems: () => subjects,
   getItem: (id) => byId.get(id) || null,
   getProfile: () => profile,
-  saveProfile: (next) => { profile = next; return true; },
+  saveProfile: (next) => { profile = next; return { ok: true, blocked: false, stale: false, notice: null }; },
   getLevelOptions: () => ({ levels: [1], loadedLevels: [1] }),
   random: () => 0,
  });
@@ -491,7 +491,7 @@ test('Study Session view() -> renderSubjectInfoDrawer reveals Vocabulary CONTEXT
   getItems: () => subjects,
   getItem: (id) => byId.get(id) || null,
   getProfile: () => profile,
-  saveProfile: (next) => { profile = next; return true; },
+  saveProfile: (next) => { profile = next; return { ok: true, blocked: false, stale: false, notice: null }; },
   getLevelOptions: () => ({ levels: [5], loadedLevels: [5] }),
   random: () => 0.99,
  });

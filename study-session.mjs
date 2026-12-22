@@ -1,7 +1,7 @@
 /**
  * HTML-free Study Session controller.
  * Owns session state transitions, queue/revealability rules, async-save locking,
- * stale-owner/session protection, and resumable Review storage.
+ * stale-save/session protection, and resumable Review storage.
  */
 import {
   PLACEMENT_SAMPLE_SIZE,
@@ -110,29 +110,6 @@ function hintBanners(subject, kind, feedback) {
 }
 
 const REVIEW_SESSION_KEY = (profileId) => `komorebi.review-session.${profileId}`;
-const BLOCKED_SAVE_NOTICE = 'Resolve the cloud connection before making more changes.';
-
-function normalizeSaveResult(result, failNotice) {
-  if (result === true) {
-    return { ok: true, blocked: false, notice: null };
-  }
-  if (result === 'blocked') {
-    return { ok: false, blocked: true, notice: BLOCKED_SAVE_NOTICE };
-  }
-  if (result && typeof result === 'object') {
-    const ok = Boolean(result.ok);
-    const blocked = !ok && Boolean(result.blocked);
-    const rawNotice = typeof result.notice === 'string' && result.notice.trim()
-      ? result.notice
-      : null;
-    return {
-      ok,
-      blocked,
-      notice: rawNotice || (ok ? null : (blocked ? BLOCKED_SAVE_NOTICE : failNotice)),
-    };
-  }
-  return { ok: false, blocked: false, notice: failNotice };
-}
 
 const defaultReviewStore = () => {
   try {
@@ -188,7 +165,7 @@ export function createStudySession(adapters = {}) {
   const getItems = adapters.getItems || (() => []);
   const getItem = adapters.getItem || ((id) => getItems().find((item) => item.id === id));
   const getProfile = adapters.getProfile || (() => null);
-  const saveProfile = adapters.saveProfile || (async () => true);
+  const saveProfile = adapters.saveProfile || (async () => ({ ok: true, blocked: false, stale: false, notice: null }));
   const getLevelOptions = adapters.getLevelOptions || (() => ({ levels: [], loadedLevels: [] }));
   const reviewStore = adapters.reviewStore || defaultReviewStore();
   const onChange = typeof adapters.onChange === 'function' ? adapters.onChange : null;
@@ -197,7 +174,6 @@ export function createStudySession(adapters = {}) {
 
   let session = null;
   let busy = false;
-  let epoch = 0;
   let sessionToken = 0;
   let activeSaveToken = 0;
 
@@ -441,8 +417,6 @@ export function createStudySession(adapters = {}) {
       return makeOutcome({ ok: false, saveFailed: true, notice: failNotice });
     }
 
-    const ownerId = currentProfile.id ?? null;
-    const capturedEpoch = epoch;
     const capturedToken = sessionToken;
     const snapshot = providedSnapshot !== undefined
       ? providedSnapshot
@@ -469,14 +443,17 @@ export function createStudySession(adapters = {}) {
     try {
       result = await saveProfile(nextProfile);
     } catch {
-      result = false;
+      result = { ok: false, blocked: false, stale: false, notice: null };
     }
 
-    const currentOwnerId = getProfile()?.id ?? null;
-    if (currentOwnerId !== ownerId || epoch !== capturedEpoch || sessionToken !== capturedToken) {
-      if (currentOwnerId !== ownerId && sessionToken === capturedToken) {
-        session = null;
-      }
+    const ok = Boolean(result?.ok);
+    const blocked = !ok && Boolean(result?.blocked);
+    const stale = Boolean(result?.stale);
+    const notice = typeof result?.notice === 'string' && result.notice.trim()
+      ? result.notice
+      : null;
+
+    if (stale || sessionToken !== capturedToken) {
       if (mySaveToken === activeSaveToken) {
         busy = false;
       }
@@ -487,20 +464,19 @@ export function createStudySession(adapters = {}) {
       busy = false;
     }
 
-    const normalized = normalizeSaveResult(result, failNotice);
-    if (!normalized.ok) {
+    if (!ok) {
       session = snapshot;
       onChange?.(view());
       return makeOutcome({
         ok: false,
-        blocked: normalized.blocked,
+        blocked,
         saveFailed: true,
-        notice: normalized.notice,
+        notice: notice || failNotice,
       });
     }
 
     const successMeta = onSuccess ? onSuccess(nextProfile) : null;
-    const outcomeNotice = successMeta?.notice || normalized.notice || null;
+    const outcomeNotice = successMeta?.notice || notice || null;
     onChange?.(view());
     return makeOutcome({
       ok: true,
@@ -999,15 +975,6 @@ export function createStudySession(adapters = {}) {
     return makeOutcome({ ok: true });
   }
 
-  function reset() {
-    epoch += 1;
-    sessionToken += 1;
-    activeSaveToken += 1;
-    busy = false;
-    session = null;
-    return makeOutcome({ ok: true });
-  }
-
   return {
     view,
     start,
@@ -1021,6 +988,5 @@ export function createStudySession(adapters = {}) {
     graduatePlacement,
     checkpoint,
     leave,
-    reset,
   };
 }
