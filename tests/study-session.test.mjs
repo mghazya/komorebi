@@ -1878,41 +1878,44 @@ test('Study Session reads the current Curriculum from getCurriculum when replace
 test('Study Session notifies onChange on every state transition', async () => {
   const nowVal = 1_700_000_000_000;
 
-  // 1. Lesson: start, stepLesson (next, prev, jump, to quiz), submitAnswer (retry & normal), toggleInfo, continueAnswer (saving + done), leave
-  const hLesson = makeHarness({
-    items: SAMPLE_ITEMS,
-    random: () => 0.99,
-  });
-  const expectChange = (harness, label, fn) => {
-    const before = harness.changes.length;
-    const res = fn();
-    assert.ok(harness.changes.length > before, `expected onChange for ${label}`);
-    return res;
-  };
-  const expectChangeAsync = async (harness, label, fn) => {
+  const expectChange = async (harness, label, fn) => {
     const before = harness.changes.length;
     const res = await fn();
     assert.ok(harness.changes.length > before, `expected onChange for ${label}`);
     return res;
   };
+  const expectBusySaveChanges = async (harness, label, fn) => {
+    const before = harness.changes.length;
+    const res = await fn();
+    assert.equal(harness.changes.length, before + 2, `${label} notifies busy start and completion`);
+    assert.equal(harness.changes.at(-2).busy, true);
+    assert.equal(harness.changes.at(-1).busy, false);
+    return res;
+  };
 
-  expectChange(hLesson, 'start lesson', () => hLesson.controller.start({ mode: 'lesson' }));
+  // 1. Lesson: start, stepLesson (next, prev, jump, to quiz), leave
+  const hLesson = makeHarness({
+    items: SAMPLE_ITEMS,
+    random: () => 0.99,
+  });
+
+  await expectChange(hLesson, 'start lesson', () => hLesson.controller.start({ mode: 'lesson' }));
   assert.equal(hLesson.changes.at(-1).phase, 'learn');
 
-  expectChange(hLesson, 'stepLesson next', () => hLesson.controller.stepLesson('next'));
+  await expectChange(hLesson, 'stepLesson next', () => hLesson.controller.stepLesson('next'));
   assert.equal(hLesson.changes.at(-1).position, 1);
 
-  expectChange(hLesson, 'stepLesson prev', () => hLesson.controller.stepLesson('prev'));
+  await expectChange(hLesson, 'stepLesson prev', () => hLesson.controller.stepLesson('prev'));
   assert.equal(hLesson.changes.at(-1).position, 0);
 
-  expectChange(hLesson, 'stepLesson jump', () => hLesson.controller.stepLesson(2));
+  await expectChange(hLesson, 'stepLesson jump', () => hLesson.controller.stepLesson(2));
   assert.equal(hLesson.changes.at(-1).position, 2);
 
-  expectChange(hLesson, 'stepLesson to quiz', () => hLesson.controller.stepLesson('next'));
+  await expectChange(hLesson, 'stepLesson to quiz', () => hLesson.controller.stepLesson('next'));
   assert.equal(hLesson.changes.at(-1).phase, 'quiz');
 
   // Leave active lesson notifies onChange
-  expectChange(hLesson, 'leave active session', () => hLesson.controller.leave());
+  await expectChange(hLesson, 'leave active session', () => hLesson.controller.leave());
   assert.equal(hLesson.changes.at(-1).active, false);
 
   // Leaving when already inactive does not fire spurious onChange
@@ -1925,27 +1928,27 @@ test('Study Session notifies onChange on every state transition', async () => {
     items: [SAMPLE_ITEMS[1]], // kan-1 (meaning + reading)
     random: () => 0.99,
   });
-  expectChange(hPractice, 'start practice', () => hPractice.controller.start({ mode: 'practice', items: [SAMPLE_ITEMS[1]] }));
-  await expectChangeAsync(hPractice, 'submitAnswer Retry', () => hPractice.controller.submitAnswer({ answer: 'いち' }));
+  await expectChange(hPractice, 'start practice', () => hPractice.controller.start({ mode: 'practice', items: [SAMPLE_ITEMS[1]] }));
+  await expectChange(hPractice, 'submitAnswer Retry', () => hPractice.controller.submitAnswer({ answer: 'いち' }));
   assert.equal(hPractice.changes.at(-1).feedback.retry, true);
 
-  await expectChangeAsync(hPractice, 'submitAnswer normal', () => hPractice.controller.submitAnswer({ answer: 'One' }));
+  await expectChange(hPractice, 'submitAnswer normal', () => hPractice.controller.submitAnswer({ answer: 'One' }));
   assert.equal(hPractice.changes.at(-1).feedback.correct, true);
 
-  expectChange(hPractice, 'toggleInfo open', () => hPractice.controller.toggleInfo());
+  await expectChange(hPractice, 'toggleInfo open', () => hPractice.controller.toggleInfo());
   assert.equal(hPractice.changes.at(-1).infoOpen, true);
-  expectChange(hPractice, 'toggleInfo close', () => hPractice.controller.toggleInfo());
+  await expectChange(hPractice, 'toggleInfo close', () => hPractice.controller.toggleInfo());
   assert.equal(hPractice.changes.at(-1).infoOpen, false);
 
-  await expectChangeAsync(hPractice, 'continueAnswer advance', () => hPractice.controller.continueAnswer());
+  await expectChange(hPractice, 'continueAnswer advance', () => hPractice.controller.continueAnswer());
   assert.equal(hPractice.changes.at(-1).kind, 'reading');
 
-  await expectChangeAsync(hPractice, 'submitAnswer reading', () => hPractice.controller.submitAnswer({ answer: 'いち' }));
-  await expectChangeAsync(hPractice, 'continueAnswer done', () => hPractice.controller.continueAnswer());
+  await expectChange(hPractice, 'submitAnswer reading', () => hPractice.controller.submitAnswer({ answer: 'いち' }));
+  await expectChange(hPractice, 'continueAnswer done', () => hPractice.controller.continueAnswer());
   assert.equal(hPractice.changes.at(-1).phase, 'done');
 
   // 3. Review: start, toggleWrapUp (on/off), milestone submit + dismissMilestone, resume review
-  const reviewItems = Array.from({ length: 12 }, (_, i) => ({
+  const reviewSubjects = Array.from({ length: 12 }, (_, i) => ({
     id: `r-${i}`,
     type: 'radical',
     level: 1,
@@ -1954,30 +1957,32 @@ test('Study Session notifies onChange on every state transition', async () => {
     meanings: [`Mean${i}`],
   }));
   const reviewProfile = newProfile('Learner', 'prof-rev');
-  for (const s of reviewItems) {
+  for (const s of reviewSubjects) {
     reviewProfile.progress[s.id] = makeDueProgress(4, 1000, nowVal); // stage 4 -> 5 milestone
   }
-  const hReview = makeHarness({ items: reviewItems, profile: reviewProfile, nowValue: nowVal });
-  expectChange(hReview, 'start review', () => hReview.controller.start({ mode: 'review' }));
-  expectChange(hReview, 'toggleWrapUp on', () => hReview.controller.toggleWrapUp());
+  const hReview = makeHarness({ items: reviewSubjects, profile: reviewProfile, nowValue: nowVal });
+  await expectChange(hReview, 'start review', () => hReview.controller.start({ mode: 'review' }));
+  await expectChange(hReview, 'toggleWrapUp on', () => hReview.controller.toggleWrapUp());
   assert.equal(hReview.changes.at(-1).wrapUp.active, true);
-  expectChange(hReview, 'toggleWrapUp off', () => hReview.controller.toggleWrapUp());
+  await expectChange(hReview, 'toggleWrapUp off', () => hReview.controller.toggleWrapUp());
   assert.equal(hReview.changes.at(-1).wrapUp.active, false);
 
-  const firstItem = hReview.controller.view().item;
-  const beforeReviewSubmit = hReview.changes.length;
-  const reviewSub = await hReview.controller.submitAnswer({ answer: firstItem.meaning });
+  const firstSubject = hReview.controller.view().item;
+  const reviewSub = await expectBusySaveChanges(
+    hReview,
+    'review save',
+    () => hReview.controller.submitAnswer({ answer: firstSubject.meaning }),
+  );
   assert.equal(reviewSub.ok, true);
   assert.ok(reviewSub.milestone);
-  assert.ok(hReview.changes.length >= beforeReviewSubmit + 2, 'review save notifies busy start and completion');
   assert.equal(hReview.changes.at(-1).milestone.stageAfter, 5);
 
-  expectChange(hReview, 'dismissMilestone', () => hReview.controller.dismissMilestone());
+  await expectChange(hReview, 'dismissMilestone', () => hReview.controller.dismissMilestone());
   assert.equal(hReview.changes.at(-1).milestone, null);
 
   // Leave and resume review both notify onChange
-  expectChange(hReview, 'leave review', () => hReview.controller.leave());
-  expectChange(hReview, 'resume review', () => hReview.controller.start({ mode: 'review' }));
+  await expectChange(hReview, 'leave review', () => hReview.controller.leave());
+  await expectChange(hReview, 'resume review', () => hReview.controller.start({ mode: 'review' }));
   assert.equal(hReview.changes.at(-1).active, true);
 
   // 4. markKnown notifies on busy start, failure, and success
@@ -1990,33 +1995,21 @@ test('Study Session notifies onChange on every state transition', async () => {
       return SAVE_OK;
     },
   });
-  const beforeMarkFail = hMark.changes.length;
-  await hMark.controller.markKnown('rad-1');
-  assert.equal(hMark.changes.length, beforeMarkFail + 2, 'markKnown failure notifies busy start and rollback');
-  assert.equal(hMark.changes.at(-2).busy, true);
-  assert.equal(hMark.changes.at(-1).busy, false);
+  await expectBusySaveChanges(hMark, 'markKnown failure', () => hMark.controller.markKnown('rad-1'));
 
   failMarkKnown = false;
-  const beforeMarkOk = hMark.changes.length;
-  await hMark.controller.markKnown('rad-1');
-  assert.equal(hMark.changes.length, beforeMarkOk + 2, 'markKnown success notifies busy start and completion');
-  assert.equal(hMark.changes.at(-2).busy, true);
-  assert.equal(hMark.changes.at(-1).busy, false);
+  await expectBusySaveChanges(hMark, 'markKnown success', () => hMark.controller.markKnown('rad-1'));
 
   // 5. Placement graduation notifies on busy start and completion
-  const placementItems = [SAMPLE_ITEMS[0], SAMPLE_ITEMS[1]];
-  const hPlace = makeHarness({ items: placementItems, nowValue: nowVal });
-  expectChange(hPlace, 'start placement', () => hPlace.controller.start({ mode: 'placement', pool: [placementItems[0]] }));
-  await hPlace.controller.submitAnswer({ answer: placementItems[0].meaning });
+  const placementSubjects = [SAMPLE_ITEMS[0], SAMPLE_ITEMS[1]];
+  const hPlace = makeHarness({ items: placementSubjects, nowValue: nowVal });
+  await expectChange(hPlace, 'start placement', () => hPlace.controller.start({ mode: 'placement', pool: [placementSubjects[0]] }));
+  await hPlace.controller.submitAnswer({ answer: placementSubjects[0].meaning });
   await hPlace.controller.continueAnswer();
   assert.equal(hPlace.controller.view().phase, 'done');
   assert.deepEqual(hPlace.controller.view().completion.graduateCandidates.map((c) => c.id), ['kan-1']);
 
-  const beforeGrad = hPlace.changes.length;
-  const gradOut = await hPlace.controller.graduatePlacement();
+  const gradOut = await expectBusySaveChanges(hPlace, 'graduatePlacement', () => hPlace.controller.graduatePlacement());
   assert.equal(gradOut.ok, true);
-  assert.equal(hPlace.changes.length, beforeGrad + 2, 'graduatePlacement notifies busy start and completion');
-  assert.equal(hPlace.changes.at(-2).busy, true);
-  assert.equal(hPlace.changes.at(-1).busy, false);
   assert.deepEqual(hPlace.changes.at(-1).completion.graduateCandidates, []);
 });

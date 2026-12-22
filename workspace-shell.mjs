@@ -63,7 +63,7 @@ export function installQuizViewport(win = globalThis.window, doc = globalThis.do
  * Coalesces any number of render notifications in one tick into a single
  * microtask render, and runs registered afterRender callbacks after it.
  */
-export function createRenderScheduler(render, { queueTask = queueMicrotask } = {}) {
+export function createRenderScheduler(render) {
   let scheduled = false;
   let afterCallbacks = [];
 
@@ -80,7 +80,7 @@ export function createRenderScheduler(render, { queueTask = queueMicrotask } = {
   function schedule() {
     if (scheduled) return;
     scheduled = true;
-    queueTask(flush);
+    queueMicrotask(flush);
   }
 
   function afterRender(fn) {

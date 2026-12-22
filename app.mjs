@@ -17,12 +17,10 @@ import { CLOUD_CONFIG } from './config.js';
 const cloud = createCloudClient(CLOUD_CONFIG);
 const reviewNotifications = createReviewNotifications({cloud,publicKey:PUSH_PUBLIC_KEY});
 let notificationPanelEpoch = 0;
-const renderScheduler = createRenderScheduler(() => {
+const { schedule: scheduleRender, afterRender } = createRenderScheduler(() => {
   syncBusyCover();
   if (ready) render();
 });
-const scheduleRender = () => renderScheduler.schedule();
-const afterRender = (fn) => renderScheduler.afterRender(fn);
 const profileStore = createProfileStore({
   cloud,
   storage: typeof localStorage !== 'undefined' ? localStorage : undefined,
@@ -32,7 +30,7 @@ const profileStore = createProfileStore({
   canBackgroundRefresh: () => !activeStudyView() && !activeContextView(),
   redirectTo: () => (typeof location !== 'undefined' ? location.origin + location.pathname : ''),
   hooks: {
-    onChange: () => scheduleRender(),
+    onChange: scheduleRender,
     onOwnerChange: ({ reason, notice }) => {
       shell.resetAllSessions();
       if (reason === 'external-auth' || reason === 'external-guest') {
@@ -53,7 +51,7 @@ const studySession = createStudySession({
   getProfile: () => profile(),
   saveProfile: profileStore.save,
   reviewStore: typeof localStorage !== 'undefined' ? localStorage : undefined,
-  onChange: () => scheduleRender(),
+  onChange: scheduleRender,
   now: () => Date.now(),
   random: () => Math.random(),
 });
@@ -61,7 +59,7 @@ const contextPractice = createContextPractice({
   getCurriculum: () => curriculum,
   getProfile: () => profile(),
   saveProfile: profileStore.save,
-  onChange: () => scheduleRender(),
+  onChange: scheduleRender,
   now: () => Date.now(),
 });
 let milestoneTimer = null;
@@ -77,7 +75,7 @@ const shell = createWorkspaceShell({
   studySession,
   contextPractice,
   isReady: () => ready,
-  onRender: () => scheduleRender(),
+  onRender: scheduleRender,
   onToast: (message) => toast(message),
   onCloseModal: () => {
     const modal = $('#modal');
