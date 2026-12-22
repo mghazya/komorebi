@@ -727,12 +727,12 @@ export function createStudySession(adapters = {}) {
         buildNextProfile: (prof) => completeReview(
           prof,
           q.id,
-          { mistakes: session.mistakes[q.id] || 0, level: curriculum.get(q.id)?.level },
+          { mistakes: session.mistakes[q.id] || 0, level: item.level },
           now(),
         ),
         onSuccess: (nextProfile) => {
           const stageAfter = nextProfile.progress?.[q.id]?.stage || 0;
-          const milestone = detectMilestone(curriculum.get(q.id), stageBefore, stageAfter);
+          const milestone = detectMilestone(item, stageBefore, stageAfter);
           if (milestone) {
             session.milestone = milestone;
           }
