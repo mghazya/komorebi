@@ -1318,7 +1318,7 @@ test('every data-action rendered across all workspace screens is handled by Work
       chrome: { ...baseChrome, studyMode: 'review' },
       busy: null,
     },
-    // Study Session: graded quiz with hints and open Item Info drawer
+    // Study Session: graded quiz with hints and open Subject Info drawer
     {
       screen: 'study-session',
       props: {

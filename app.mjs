@@ -210,53 +210,33 @@ function dismissRetryTooltip() {
 }
 
 const appRoot = $('#app');
-const CLICK_SELECTOR = [
-  '[data-action]',
-  '[data-nav]',
-  '.brand',
-  '.skip-link',
-  '[data-filter]',
-  '[data-page]',
-  '[data-item]',
-  '[data-batch]',
-  '[data-daily-target]',
-  '[data-review-batch]',
-  '[data-lesson-jump]',
-  '[data-context-choice]',
-].join(', ');
+const CLICK_HANDLERS = [
+  ['[data-action]', (el) => shell.dispatch(el.dataset.action, { ...el.dataset })],
+  ['[data-nav]', (el) => shell.dispatch('nav', el.dataset.nav)],
+  ['.brand', (_el, event) => { event.preventDefault(); shell.dispatch('nav', 'dashboard'); }],
+  ['.skip-link', (_el, event) => { event.preventDefault(); const main = $('#main'); main.focus(); main.scrollIntoView({ block: 'start' }); }],
+  ['[data-filter]', (el) => shell.dispatch('set-filter', el.dataset.filter)],
+  ['[data-page]', async (el) => {
+    const out = await shell.dispatch('library-page', el.dataset.page);
+    if (out.handled && !out.busy) afterRender(() => $('.library-count')?.scrollIntoView({ block: 'nearest' }));
+  }],
+  ['[data-item]', (el) => shell.dispatch('view-subject', el.dataset.item)],
+  ['[data-batch]', (el) => shell.dispatch('set-batch-size', Number(el.dataset.batch))],
+  ['[data-daily-target]', (el) => shell.dispatch('set-daily-target', Number(el.dataset.dailyTarget))],
+  ['[data-review-batch]', (el) => shell.dispatch('set-review-batch-size', Number(el.dataset.reviewBatch))],
+  ['[data-lesson-jump]', (el) => shell.dispatch('lesson-jump', Number(el.dataset.lessonJump))],
+  ['[data-context-choice]', (el) => shell.dispatch('context-choice', el.dataset.contextChoice)],
+];
+const CLICK_SELECTOR = CLICK_HANDLERS.map(([selector]) => selector).join(', ');
 
 appRoot.addEventListener('click', async (event) => {
   const el = event.target?.closest?.(CLICK_SELECTOR);
   if (!el || !appRoot.contains(el)) return;
-  if (el.dataset.action) {
-    await shell.dispatch(el.dataset.action, { ...el.dataset });
-  } else if (el.dataset.nav) {
-    shell.dispatch('nav', el.dataset.nav);
-  } else if (el.classList.contains('brand')) {
-    event.preventDefault();
-    shell.dispatch('nav', 'dashboard');
-  } else if (el.classList.contains('skip-link')) {
-    event.preventDefault();
-    const main = $('#main');
-    main.focus();
-    main.scrollIntoView({ block: 'start' });
-  } else if (el.dataset.filter) {
-    shell.dispatch('set-filter', el.dataset.filter);
-  } else if (el.dataset.page) {
-    const out = await shell.dispatch('library-page', el.dataset.page);
-    if (out.handled && !out.busy) afterRender(() => $('.library-count')?.scrollIntoView({ block: 'nearest' }));
-  } else if (el.dataset.item) {
-    shell.dispatch('view-subject', el.dataset.item);
-  } else if (el.dataset.batch) {
-    shell.dispatch('set-batch-size', Number(el.dataset.batch));
-  } else if (el.dataset.dailyTarget) {
-    shell.dispatch('set-daily-target', Number(el.dataset.dailyTarget));
-  } else if (el.dataset.reviewBatch) {
-    shell.dispatch('set-review-batch-size', Number(el.dataset.reviewBatch));
-  } else if (el.dataset.lessonJump) {
-    shell.dispatch('lesson-jump', Number(el.dataset.lessonJump));
-  } else if (el.dataset.contextChoice) {
-    shell.dispatch('context-choice', el.dataset.contextChoice);
+  for (const [selector, handle] of CLICK_HANDLERS) {
+    if (el.matches(selector)) {
+      await handle(el, event);
+      return;
+    }
   }
 });
 
