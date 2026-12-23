@@ -990,6 +990,10 @@ test('renderCloudAccountModal renders signin, signup, reset, new-password, and r
 });
 
 test('renderReviewReminderPanel renders unavailable, disabled, enabled, pending, and error states with escaping', () => {
+  const emptyHtml = renderReviewReminderPanel();
+  assert.doesNotMatch(emptyHtml, /Checking notification support/);
+  assert.match(emptyHtml, /<p><\/p>/);
+
   const unavailableHtml = renderReviewReminderPanel({
     message: 'Sign in to receive reminders <now>.',
     canEnable: false,

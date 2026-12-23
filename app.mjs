@@ -35,8 +35,7 @@ const profileStore = createProfileStore({
   hooks: {
     onChange: scheduleRender,
     onOwnerChange: ({ reason, notice }) => {
-      shell.resetAllSessions();
-      reviewNotifications.refresh();
+      shell.handleOwnerChange();
       if (reason === 'external-auth' || reason === 'external-guest') {
         const modal = $('#modal');
         if (modal?.open) modal.close();

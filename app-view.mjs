@@ -526,7 +526,7 @@ export function renderGuide() {
 /** Render the Review Reminder status panel for Settings. */
 export function renderReviewReminderPanel(state) {
   const {
-    message = 'Checking notification support…',
+    message = '',
     canEnable = false,
     enabled = false,
     pending = false,

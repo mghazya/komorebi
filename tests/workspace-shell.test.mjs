@@ -13,6 +13,7 @@ import { createCurriculum } from '../curriculum.mjs';
 import { createStudySession } from '../study-session.mjs';
 import { createContextPractice } from '../context.mjs';
 import { createProfileStore, GUEST_STORAGE_KEY, parseBackupDocument } from '../profile.mjs';
+import { createReviewNotifications } from '../notifications.mjs';
 import { newProfile } from '../engine.mjs';
 
 function createFakeBrowser({ hash = '', pathname = '/', search = '' } = {}) {
@@ -2540,4 +2541,88 @@ test('dispatch import-backup delegates to profileStore and toasts failures or cl
   nextOutcome = { ok: true, notice: 'Imported into your cloud account.' };
   assert.deepEqual(await shell.dispatch('import-backup', fileA), { handled: true });
   assert.deepEqual(toasts, ['Invalid backup file.', 'Imported into your cloud account.']);
+});
+
+test('Workspace Shell refreshes Review Reminder on owner change only when on Settings, and refreshes on later Settings entry', () => {
+  let refreshes = 0;
+  const reviewReminder = { refresh() { refreshes++; } };
+  const studySession = createFakeSession({ active: true, mode: 'lesson', phase: 'learn' });
+  const contextPractice = createFakeSession();
+  const shell = createWorkspaceShell({
+    win: createFakeBrowser({ hash: '#dashboard' }).win,
+    studySession,
+    contextPractice,
+    reviewReminder,
+  });
+
+  shell.init();
+  assert.equal(refreshes, 0);
+
+  // Owner change on Dashboard tears down sessions but does not refresh Review Reminder
+  shell.handleOwnerChange();
+  assert.equal(studySession.view().active, false);
+  assert.equal(refreshes, 0);
+
+  // Owner change on Library also does not refresh
+  shell.go('library');
+  shell.handleOwnerChange();
+  assert.equal(refreshes, 0);
+
+  // Entering Settings afterwards refreshes Review Reminder
+  shell.go('settings');
+  assert.equal(refreshes, 1);
+
+  // Owner change while on Settings refreshes Review Reminder
+  shell.handleOwnerChange();
+  assert.equal(refreshes, 2);
+});
+
+test('Owner change while not on Settings makes no service-worker call through real Review Reminder', async () => {
+  let registerCalls = 0;
+  let getRegistrationCalls = 0;
+  const reg = {
+    active: {},
+    pushManager: {
+      async getSubscription() { return null; },
+    },
+  };
+  const fakeWin = {
+    isSecureContext: true,
+    PushManager: function PushManager() {},
+    Notification: { permission: 'default' },
+  };
+  const fakeNav = {
+    serviceWorker: {
+      async register() { registerCalls++; return reg; },
+      async getRegistration() { getRegistrationCalls++; return reg; },
+      ready: Promise.resolve(reg),
+    },
+  };
+  const fakeCloud = {
+    getSession: () => ({ user: { id: 'user-1' } }),
+    listPushSubscriptions: async () => [],
+  };
+
+  const reviewReminder = createReviewNotifications({
+    cloud: fakeCloud,
+    publicKey: 'BMRlYAei4SQEIt6y5WAxmmyNzHVvl-rhnCtpErI8unJefvSiNnd_JZ1vNhwO8CDhLyZFMZZkFQY6vBKF5mkD8kI',
+    win: fakeWin,
+    nav: fakeNav,
+  });
+
+  const shell = createWorkspaceShell({
+    win: createFakeBrowser({ hash: '#dashboard' }).win,
+    reviewReminder,
+  });
+
+  shell.init();
+  shell.handleOwnerChange();
+  await Promise.resolve();
+  assert.equal(registerCalls, 0);
+  assert.equal(getRegistrationCalls, 0);
+
+  // Entering Settings afterwards refreshes and registers the service worker
+  shell.go('settings');
+  await Promise.resolve();
+  assert.equal(registerCalls, 1);
 });

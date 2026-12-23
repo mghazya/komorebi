@@ -211,6 +211,13 @@ export function createWorkspaceShell({
     dashboardLevel = null;
   }
 
+  function handleOwnerChange() {
+    resetAllSessions();
+    if (view === 'settings') {
+      reviewReminder?.refresh?.();
+    }
+  }
+
   function hasUnfinishedSession() {
     const sv = activeStudyView();
     const cv = activeContextView();
@@ -829,6 +836,7 @@ export function createWorkspaceShell({
     activeStudyView,
     activeContextView,
     resetAllSessions,
+    handleOwnerChange,
     leaveSession,
     go,
     startStudySession,
