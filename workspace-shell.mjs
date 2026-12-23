@@ -102,7 +102,7 @@ export function createWorkspaceShell({
   profileStore = null,
   studySession = null,
   contextPractice = null,
-  reviewNotifications = null,
+  reviewReminder = null,
   isReady = () => true,
   onRender = () => {},
   onToast = () => {},
@@ -205,11 +205,12 @@ export function createWorkspaceShell({
     view = startView || 'dashboard';
     const url = startView || !location?.hash ? urlForView(view) : (location?.href || urlForView(view));
     historyCall('replaceState', { view }, url);
-    if (view === 'settings') reviewNotifications?.refresh?.();
+    if (view === 'settings') reviewReminder?.refresh?.();
     return state();
   }
 
-  function setView(next) {
+  function setView(next, { fromSession = false } = {}) {
+    const prevView = view;
     const target = VIEWS.includes(next) ? next : 'dashboard';
     if (view === 'library' && target !== 'library') {
       search = '';
@@ -218,6 +219,9 @@ export function createWorkspaceShell({
     view = target;
     if (view === 'dashboard' && filter === 'all') {
       filter = 'radical';
+    }
+    if (view === 'settings' && (prevView !== 'settings' || fromSession)) {
+      reviewReminder?.refresh?.();
     }
     return state();
   }
@@ -271,14 +275,10 @@ export function createWorkspaceShell({
     const target = VIEWS.includes(next) ? next : 'dashboard';
     if (!leaveSession()) return false;
     const fromSession = Boolean(history?.state?.session);
-    const prevView = view;
     teardownAllSessions();
     if (fromSession) historyCall('replaceState', { view: target }, urlForView(target));
     else if (target !== view) historyCall('pushState', { view: target }, urlForView(target));
-    setView(target);
-    if (target === 'settings' && (prevView !== 'settings' || fromSession)) {
-      reviewNotifications?.refresh?.();
-    }
+    setView(target, { fromSession });
     onRender();
     scrollTo(0, 0);
     return true;
@@ -350,14 +350,10 @@ export function createWorkspaceShell({
       historyCall('pushState', (sv || cv) ? { view, session: true } : { view }, urlForView(view));
       return false;
     }
-    const prevView = view;
     const fromSession = Boolean(sv || cv);
     teardownAllSessions();
     onCloseModal?.();
-    setView(target);
-    if (target === 'settings' && (prevView !== 'settings' || fromSession)) {
-      reviewNotifications?.refresh?.();
-    }
+    setView(target, { fromSession });
     onRender();
     scrollTo(0, 0);
     return true;

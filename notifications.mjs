@@ -48,6 +48,14 @@ export function createReviewNotifications({
     onChange();
   }
 
+  function setUnavailable(message) {
+    setState({ message, canEnable: false, enabled: false, pending: false, error: null });
+  }
+
+  function setError(message) {
+    setState({ message, canEnable: false, enabled: false, pending: false, error: message });
+  }
+
   async function activeRegistration() {
     const reg = await registration();
     if (reg.active) return reg;
@@ -58,25 +66,31 @@ export function createReviewNotifications({
   async function loadStatus(myToken, { markPending = true } = {}) {
     const unsupported = notificationSupport(win, nav);
     if (unsupported) {
-      setState({ message: unsupported, canEnable: false, enabled: false, pending: false, error: null });
+      setUnavailable(unsupported);
       return view();
     }
     const id = currentUser();
     if (!id) {
-      setState({ message: 'Sign in to receive reminders for your own reviews.', canEnable: false, enabled: false, pending: false, error: null });
+      setUnavailable('Sign in to receive reminders for your own reviews.');
       return view();
     }
     if (!publicKey) {
-      setState({ message: NO_KEY_MESSAGE, canEnable: false, enabled: false, pending: false, error: null });
+      setUnavailable(NO_KEY_MESSAGE);
       return view();
     }
     if (win.Notification.permission === 'denied') {
-      setState({ message: 'Notifications are blocked. Allow them in your browser’s site settings to enable reminders.', canEnable: false, enabled: false, pending: false, error: null });
+      setUnavailable('Notifications are blocked. Allow them in your browser’s site settings to enable reminders.');
       return view();
     }
 
     if (markPending) {
-      setState({ ...state, pending: true, error: null });
+      setState({
+        message: CHECKING_MESSAGE,
+        canEnable: false,
+        enabled: false,
+        pending: true,
+        error: null,
+      });
     }
 
     try {
@@ -99,13 +113,7 @@ export function createReviewNotifications({
       });
     } catch {
       if (myToken !== token) return view();
-      setState({
-        enabled: false,
-        canEnable: false,
-        pending: false,
-        error: CONNECT_ERROR_MESSAGE,
-        message: CONNECT_ERROR_MESSAGE,
-      });
+      setError(CONNECT_ERROR_MESSAGE);
     }
     return view();
   }
@@ -216,14 +224,7 @@ export function createReviewNotifications({
       }
     } catch (error) {
       if (myToken !== token) return view();
-      const msg = error?.message || 'Reminders could not be updated. Your study progress is unchanged.';
-      setState({
-        enabled: false,
-        canEnable: false,
-        pending: false,
-        error: msg,
-        message: msg,
-      });
+      setError(error?.message || 'Reminders could not be updated. Your study progress is unchanged.');
       return view();
     }
     if (myToken !== token) return view();

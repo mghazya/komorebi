@@ -532,8 +532,7 @@ export function renderReviewReminderPanel({
   error = null,
 } = {}) {
   if (error) {
-    const errorMessage = typeof error === 'string' ? error : message;
-    return `<div id="notification-settings" aria-live="polite"><p role="alert">${esc(errorMessage)}</p><button type="button" class="text-button" data-action="refresh-reminders">Back to reminder settings</button></div>`;
+    return `<div id="notification-settings" aria-live="polite"><p role="alert">${esc(error)}</p><button type="button" class="text-button" data-action="refresh-reminders">Back to reminder settings</button></div>`;
   }
   const toggleBtn = canEnable
     ? `<button type="button" class="button secondary full-width" data-action="toggle-reminders"${pending ? ' disabled' : ''}>${enabled ? 'Turn off on this device' : 'Enable on this device'}</button>`

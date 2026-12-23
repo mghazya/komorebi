@@ -410,13 +410,21 @@ test('Pending and error views transition cleanly across refresh, toggle enable/d
   assert.equal(reminders.view().canEnable, false);
   assert.match(reminders.view().error, /Reminders could not connect/);
 
-  // 2. Retry via refresh() clears error and loads enabled=false
-  env.setListHandler(null);
-  await reminders.refresh();
+  // 2. Retry via refresh() clears error and resets to checking state while in flight, then loads enabled=false
+  const retryGate = deferred();
+  env.setListHandler(() => retryGate.promise);
+  const retryPromise = reminders.refresh();
+  assert.equal(reminders.view().pending, true);
+  assert.equal(reminders.view().error, null);
+  assert.equal(reminders.view().canEnable, false);
+  assert.match(reminders.view().message, /Checking notification support/);
+  retryGate.resolve([]);
+  await retryPromise;
   assert.equal(reminders.view().pending, false);
   assert.equal(reminders.view().canEnable, true);
   assert.equal(reminders.view().enabled, false);
   assert.equal(reminders.view().error, null);
+  env.setListHandler(null);
 
   // 3. Toggle to enable -> pending while in flight -> enabled=true
   const permGate = deferred();

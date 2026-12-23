@@ -639,11 +639,11 @@ test('Starting a Study Session or Practice in Context is refused with store noti
 test('Workspace Shell refreshes Review Reminder when entering Settings via init, go, or popstate', () => {
   // 1. init() on #settings triggers refresh once
   let refreshes = 0;
-  const reviewNotifications = { refresh() { refreshes++; } };
+  const reviewReminder = { refresh() { refreshes++; } };
   const browserSettings = createFakeBrowser({ hash: '#settings' });
   const shellSettings = createWorkspaceShell({
     win: browserSettings.win,
-    reviewNotifications,
+    reviewReminder,
   });
   shellSettings.init();
   assert.equal(refreshes, 1);
@@ -657,7 +657,7 @@ test('Workspace Shell refreshes Review Reminder when entering Settings via init,
     win: browser.win,
     studySession,
     contextPractice,
-    reviewNotifications,
+    reviewReminder,
   });
   shell.init();
   assert.equal(refreshes, 0);

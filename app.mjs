@@ -78,7 +78,7 @@ const shell = createWorkspaceShell({
   profileStore,
   studySession,
   contextPractice,
-  reviewNotifications,
+  reviewReminder: reviewNotifications,
   isReady: () => ready,
   onRender: scheduleRender,
   onToast: (message) => toast(message),
