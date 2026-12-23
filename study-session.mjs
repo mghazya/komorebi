@@ -2,6 +2,15 @@
  * HTML-free Study Session controller.
  * Owns session state transitions, queue/revealability rules, async-save locking,
  * stale-save/session protection, and resumable Review storage.
+ *
+ * Constructor adapters:
+ * - `getCurriculum`: returns the current Curriculum.
+ * - `getProfile`: returns the active Learner Profile (or null).
+ * - `saveProfile(nextProfile)`: persists the profile and always resolves to the
+ *   four-key Profile Store outcome `{ ok, blocked, stale, notice }`.
+ * - `reviewStore`: storage adapter for resumable Review checkpoints.
+ * - `onChange(view)`: notified on every state transition.
+ * - `now`, `random`: clock and RNG adapters.
  */
 import { createCurriculum } from './curriculum.mjs';
 import {
@@ -110,6 +119,8 @@ function hintBanners(subject, kind, feedback) {
 }
 
 const REVIEW_SESSION_KEY = (profileId) => `komorebi.review-session.${profileId}`;
+const DEFAULT_SAVE_OK = Object.freeze({ ok: true, blocked: false, stale: false, notice: null });
+const THROWN_SAVE_OUTCOME = Object.freeze({ ok: false, blocked: false, stale: false, notice: null });
 
 const defaultReviewStore = () => {
   try {
@@ -167,7 +178,7 @@ export function createStudySession(adapters = {}) {
     ? adapters.getCurriculum
     : () => emptyCurriculum;
   const getProfile = adapters.getProfile || (() => null);
-  const saveProfile = adapters.saveProfile || (async () => ({ ok: true, blocked: false, stale: false, notice: null }));
+  const saveProfile = adapters.saveProfile || (async () => DEFAULT_SAVE_OK);
   const reviewStore = adapters.reviewStore || defaultReviewStore();
   const onChange = typeof adapters.onChange === 'function' ? adapters.onChange : null;
   const now = adapters.now || (() => Date.now());
@@ -445,37 +456,30 @@ export function createStudySession(adapters = {}) {
     try {
       result = await saveProfile(nextProfile);
     } catch {
-      result = { ok: false, blocked: false, stale: false, notice: null };
+      result = THROWN_SAVE_OUTCOME;
     }
-
-    const ok = Boolean(result?.ok);
-    const blocked = !ok && Boolean(result?.blocked);
-    const stale = Boolean(result?.stale);
-    const notice = typeof result?.notice === 'string' && result.notice.trim()
-      ? result.notice
-      : null;
 
     if (mySaveToken === activeSaveToken) {
       busy = false;
     }
 
-    if (stale || sessionToken !== capturedToken) {
+    if (result.stale || sessionToken !== capturedToken) {
       return makeOutcome({ ok: false, stale: true });
     }
 
-    if (!ok) {
+    if (!result.ok) {
       session = snapshot;
       onChange?.(view());
       return makeOutcome({
         ok: false,
-        blocked,
+        blocked: result.blocked,
         saveFailed: true,
-        notice: notice || failNotice,
+        notice: result.notice || failNotice,
       });
     }
 
     const successMeta = onSuccess ? onSuccess(nextProfile) : null;
-    const outcomeNotice = successMeta?.notice || notice || null;
+    const outcomeNotice = successMeta?.notice || result.notice || null;
     onChange?.(view());
     return makeOutcome({
       ok: true,
