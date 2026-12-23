@@ -1,4 +1,4 @@
-/** Scheduled grammar reviews (Packs 1–4). Immutable events live outside core learner profiles. */
+/** Scheduled grammar reviews (Packs 1–7). Immutable events live outside core learner profiles. */
 export const PILOT_PACK = "pack:beginner-1";
 export const SCHEDULED_PACKS = Object.freeze([
   Object.freeze({
@@ -39,6 +39,36 @@ export const SCHEDULED_PACKS = Object.freeze([
       "grammar:ni-destination",
       "grammar:wo-object",
       "grammar:masu-polite",
+    ]),
+  }),
+  Object.freeze({
+    id: "pack:beginner-5",
+    title: "Beginner Pack 5",
+    path: "./data/grammar-review-bank-5.json",
+    patterns: Object.freeze([
+      "grammar:de-action",
+      "grammar:to-accompaniment",
+      "grammar:kara-origin",
+    ]),
+  }),
+  Object.freeze({
+    id: "pack:beginner-6",
+    title: "Beginner Pack 6",
+    path: "./data/grammar-review-bank-6.json",
+    patterns: Object.freeze([
+      "grammar:ni-time",
+      "grammar:kara-made",
+      "grammar:mashita-past",
+    ]),
+  }),
+  Object.freeze({
+    id: "pack:beginner-7",
+    title: "Beginner Pack 7",
+    path: "./data/grammar-review-bank-7.json",
+    patterns: Object.freeze([
+      "grammar:i-adjective",
+      "grammar:adjective-negative",
+      "grammar:ga-contrast",
     ]),
   }),
 ]);
@@ -300,7 +330,7 @@ export function createGrammarSession(
     !packList.every((p) => p && SCHEDULED_PACK_IDS.includes(p.id)) ||
     !["enroll", "review", "practice"].includes(mode)
   )
-    throw Error("Only Packs 1–4 are enabled for scheduled grammar review.");
+    throw Error("Only Packs 1–7 are enabled for scheduled grammar review.");
   const state = grammarState(document);
   const allPatterns = packList.flatMap((p) => p.patterns);
   const patterns = allPatterns.filter(

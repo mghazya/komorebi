@@ -83,7 +83,7 @@ function checkOwner() {
     );
 }
 function top() {
-  return `<a href="./">← Komorebi dashboard</a><p class="eyebrow">PACKS 1–4 · SCHEDULED GRAMMAR REVIEWS</p>`;
+  return `<a href="./">← Komorebi dashboard</a><p class="eyebrow">PACKS 1–7 · SCHEDULED GRAMMAR REVIEWS</p>`;
 }
 function renderWords(words) {
   return words
@@ -140,7 +140,7 @@ function render() {
       .join("");
     root.innerHTML =
       top() +
-      `<h1>A little practice.<br>A lasting understanding.</h1><p>Review familiar grammar in different sentences across Beginner Packs 1–4. Packs 5–10 remain in Practice in context until their review banks are expanded. Your kanji, radical and vocabulary schedules stay separate.</p>${alerts}<p class="muted">${signedIn ? "Signed-in learner · separate cloud grammar progress" : "Guest learner · grammar progress saved on this browser"}</p>
+      `<h1>A little practice.<br>A lasting understanding.</h1><p>Review familiar grammar in different sentences across Beginner Packs 1–7. Packs 8–11 remain in Practice in context until their review banks are expanded. Your kanji, radical and vocabulary schedules stay separate.</p>${alerts}<p class="muted">${signedIn ? "Signed-in learner · separate cloud grammar progress" : "Guest learner · grammar progress saved on this browser"}</p>
   ${saved.length ? `<section class="panel"><h2>Continue where you stopped</h2>${saved.map((s) => `<p>${esc(s.mode)} · question ${s.position + 1} of ${s.questions.length}</p><div class="actions"><button data-action="resume" data-id="${esc(s.id)}">Resume saved session</button><button data-action="abandon" data-id="${esc(s.id)}">End this session</button></div>`).join("")}</section>` : ""}
   ${allDue.length > 0 ? `<section class="panel"><h2>Ready for review</h2><p>${allDue.length} pattern${allDue.length === 1 ? " is" : "s are"} due across your enrolled packs.</p><div class="actions"><button class="primary" data-action="review-all">Review all ${allDue.length} due pattern${allDue.length === 1 ? "" : "s"} · ${allDue.length * 2} questions</button></div></section>` : ""}
   ${packSections}

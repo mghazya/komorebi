@@ -200,12 +200,12 @@ test("invalid, incomplete and non-pilot data fail without mutating core profile"
   assert.throws(
     () =>
       createGrammarSession(
-        { ...bank, id: "pack:beginner-5" },
+        { ...bank, id: "pack:beginner-8" },
         emptyGrammar(),
         "enroll",
         "x",
       ),
-    /Only Packs 1–4/,
+    /Only Packs 1–7/,
   );
   assert.throws(
     () =>
@@ -505,7 +505,7 @@ test("Packs 2–4 review banks have 108 unique sentences, balanced keys, reading
   assert.equal(seen.size, 144);
 });
 
-test("multi-pack scheduled review works across Packs 1–4 and rejects unscheduled Pack 5", () => {
+test("multi-pack scheduled review works across Packs 1–7 and rejects unscheduled Pack 8", () => {
   const bank2 = validateContextPack(
     JSON.parse(
       fs.readFileSync(
@@ -513,17 +513,60 @@ test("multi-pack scheduled review works across Packs 1–4 and rejects unschedul
       ),
     ),
   );
-  const pack5 = validateContextPack(
+  const bank5 = validateContextPack(
     JSON.parse(
       fs.readFileSync(
-        new URL("../data/context-pack-5.json", import.meta.url),
+        new URL("../data/grammar-review-bank-5.json", import.meta.url),
+      ),
+    ),
+  );
+  const pack8 = validateContextPack(
+    JSON.parse(
+      fs.readFileSync(
+        new URL("../data/context-pack-8.json", import.meta.url),
       ),
     ),
   );
   assert.throws(
-    () => createGrammarSession(pack5, emptyGrammar(), "enroll", "guest:test", now),
-    /Only Packs 1–4/,
+    () => createGrammarSession(pack8, emptyGrammar(), "enroll", "guest:test", now),
+    /Only Packs 1–7/,
   );
+
+  // Also verify Packs 5–7 review banks have 108 unique sentences and balanced keys
+  const seen57 = new Set();
+  for (const n of [5, 6, 7]) {
+    const b = validateContextPack(
+      JSON.parse(
+        fs.readFileSync(
+          new URL(`../data/grammar-review-bank-${n}.json`, import.meta.url),
+        ),
+      ),
+    );
+    assert.equal(b.patterns.length, 3);
+    for (const p of b.patterns) {
+      assert.ok(PATTERNS.includes(p.id), `Missing pattern in PATTERNS: ${p.id}`);
+      assert.equal(p.questions.length, 6);
+      for (const kind of ["cloze", "comprehension"]) {
+        assert.equal(p.questions.filter((q) => q.kind === kind).length, 3);
+      }
+      for (const scope of ["primary", "follow"]) {
+        const keys = p.questions.map((q) =>
+          scope === "primary" ? q.correctChoice : q.followUp.correctChoice,
+        );
+        for (const key of "ABC") {
+          assert.equal(keys.filter((k) => k === key).length, 2);
+        }
+      }
+      for (const q of p.questions) {
+        for (const x of [q, q.followUp]) {
+          assert.ok(!seen57.has(x.japanese), `Duplicate sentence: ${x.japanese}`);
+          seen57.add(x.japanese);
+        }
+      }
+    }
+  }
+  assert.equal(seen57.size, 108);
+  assert.ok(bank5.patterns.length === 3);
 
   // Enroll Pack 1 and Pack 2 independently
   let doc = apply(emptyGrammar(), completed(emptyGrammar(), "enroll", now, "p1-enroll"));

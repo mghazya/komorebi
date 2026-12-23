@@ -394,7 +394,7 @@ export function renderDashboard({
     ? `Review ${grammarDue} due grammar pattern${grammarDue === 1 ? '' : 's'}`
     : grammarEnrolled > 0
       ? `Grammar reviews · ${grammarEnrolled} active${grammarNext ? ` · next ${timeUntil(grammarNext, now)}` : ''}`
-      : 'Scheduled grammar reviews · Packs 1–4';
+      : 'Scheduled grammar reviews · Packs 1–7';
   const nextGrammarHtml = recommendedPack
     ? `<div class="context-next-card"><div><span class="eyebrow">NEXT GRAMMAR LESSON</span><strong>${esc(recommendedPack.title)} — ${esc(recommendedPack.subtitle)}</strong>${recommendedPack.patternsSummary ? `<p class="context-pack-patterns" lang="ja">${esc(recommendedPack.patternsSummary)}</p>` : ''}</div><button class="button primary" type="button" data-action="context-practice" data-pack="${esc(recommendedPack.id)}">Start ${esc(recommendedPack.title)} ${icon('arrow')}</button></div>`
     : endOfPublishedMessage
