@@ -551,3 +551,73 @@ test("multi-pack scheduled review works across Packs 1–4 and rejects unschedul
   );
   assert.equal(combined.questions.length, 12);
 });
+
+test("read-only familiarity heuristic prefers familiar kanji/vocab without mutating core progress or breaking unseen rotation", async () => {
+  const { scoreQuestionFamiliarity, selectVariants, summarizeGrammarStatus } = await import("../grammar.mjs");
+  const { recommendNextGrammarPack, CONTEXT_PACKS, ALL_PACKS_PRACTISED_MESSAGE } = await import("../context.mjs");
+
+  const bank2 = validateContextPack(
+    JSON.parse(
+      fs.readFileSync(
+        new URL("../data/grammar-review-bank-2.json", import.meta.url),
+      ),
+    ),
+  );
+  const pat = bank2.patterns[0]; // grammar:ka-question
+  // Variant q3 uses vocabulary:本, q5 uses no Guru subjects unless added
+  const progress = {
+    "vocabulary:本": { stage: 6, availableAt: now },
+    "vocabulary:川": { stage: 2, availableAt: now },
+  };
+  const before = JSON.stringify(progress);
+  const scoreWithGuru = scoreQuestionFamiliarity({ subjectIds: ["vocabulary:本"] }, progress);
+  const scoreWithLearning = scoreQuestionFamiliarity({ subjectIds: ["vocabulary:川"] }, progress);
+  const scoreUnseen = scoreQuestionFamiliarity({ subjectIds: ["vocabulary:山"] }, progress);
+  assert.equal(scoreWithGuru, 2);
+  assert.equal(scoreWithLearning, 1);
+  assert.equal(scoreUnseen, 0);
+  assert.equal(scoreQuestionFamiliarity({ subjectIds: ["vocabulary:本"] }, null), 0);
+
+  // Unseen familiarity tie-breaking chooses the higher-familiarity unseen variant first
+  const emptyRecord = { exposed: [], recent: [] };
+  const chosenWithProgress = selectVariants(pat, emptyRecord, { profileProgress: progress });
+  assert.equal(chosenWithProgress[0].id, "question:ka-question-3"); // has vocabulary:本 (Guru)
+  // Core progress is strictly read-only
+  assert.equal(JSON.stringify(progress), before);
+
+  // Once question:ka-question-3 is exposed, unseen-first still wins over repeating a familiar sentence
+  const afterSeen = selectVariants(
+    pat,
+    { exposed: ["question:ka-question-3"], recent: ["question:ka-question-3"] },
+    { profileProgress: progress },
+  );
+  assert.notEqual(afterSeen[0].id, "question:ka-question-3");
+
+  // Low-kanji learner (empty progress) still receives full kana-supported variants
+  const lowKanji = selectVariants(pat, emptyRecord, { profileProgress: {} });
+  assert.equal(lowKanji.length, 2);
+  assert.ok(lowKanji.every((q) => typeof q.reading === "string" && q.reading.length > 0));
+
+  // summarizeGrammarStatus reports due / enrolled counts cleanly
+  const doc = apply(emptyGrammar(), completed(emptyGrammar(), "enroll", now, "sum-1"));
+  const beforeDue = summarizeGrammarStatus(doc, now);
+  assert.equal(beforeDue.enrolledCount, 3);
+  assert.equal(beforeDue.dueCount, 0);
+  assert.ok(beforeDue.nextReviewAt > now);
+  const whenDue = summarizeGrammarStatus(doc, beforeDue.nextReviewAt);
+  assert.equal(whenDue.dueCount, 3);
+
+  // recommendNextGrammarPack follows prerequisites, ignores draft packs, and returns honest end copy
+  const draftPack11 = { id: "pack:beginner-11", title: "Beginner Pack 11", status: "draft", prerequisites: ["pack:beginner-7"] };
+  const withDraft = [...CONTEXT_PACKS, draftPack11];
+  const freshProfile = { contextPractice: {} };
+  assert.equal(recommendNextGrammarPack(freshProfile, withDraft).recommendedPack.id, "pack:beginner-1");
+
+  const allLiveDone = {
+    contextPractice: Object.fromEntries(CONTEXT_PACKS.map((p) => [p.id, { completedAt: now }])),
+  };
+  const endRec = recommendNextGrammarPack(allLiveDone, withDraft);
+  assert.equal(endRec.recommendedPack, null);
+  assert.equal(endRec.allPractised, true);
+  assert.equal(endRec.endOfPublishedMessage, ALL_PACKS_PRACTISED_MESSAGE);
+});

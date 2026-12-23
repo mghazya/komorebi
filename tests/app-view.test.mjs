@@ -547,6 +547,43 @@ test('renderDashboard renders 24-hour forecast, consistency milestones, Grammar 
   assert.match(vocabHtml, /tile-srs-bar is-apprentice/);
 });
 
+test('renderDashboard renders next grammar recommendation, due grammar reviews CTA, and end-of-published-packs message', () => {
+  const withNextHtml = renderDashboard(makeDashboardInput({
+    grammarStatus: { dueCount: 4, enrolledCount: 6, totalScheduledPatterns: 12, nextReviewAt: null },
+    contextCatalog: {
+      totalPacks: 10,
+      completedCount: 1,
+      allPractised: false,
+      recommendedPack: {
+        id: 'pack:beginner-2',
+        title: 'Beginner Pack 2',
+        subtitle: 'Questions, Shared Topics & Requests',
+        patternsSummary: '…ですか, も, を下さい',
+      },
+      packs: [],
+    },
+  }));
+  assert.match(withNextHtml, /NEXT GRAMMAR LESSON/);
+  assert.match(withNextHtml, /Beginner Pack 2 — Questions, Shared Topics &amp; Requests/);
+  assert.match(withNextHtml, /Review 4 due grammar patterns/);
+
+  const caughtUpHtml = renderDashboard(makeDashboardInput({
+    grammarStatus: { dueCount: 0, enrolledCount: 3, totalScheduledPatterns: 12, nextReviewAt: 1700000000000 + 86400000 },
+    contextCatalog: {
+      totalPacks: 10,
+      completedCount: 10,
+      allPractised: true,
+      recommendedPack: null,
+      endOfPublishedMessage: 'You’ve practised all currently available packs. Keep reviewing; more lessons are being added.',
+      packs: [],
+    },
+    now: 1700000000000,
+  }));
+  assert.match(caughtUpHtml, /You’ve practised all currently available packs\. Keep reviewing; more lessons are being added\./);
+  assert.match(caughtUpHtml, /Grammar reviews · 3 active/);
+  assert.doesNotMatch(caughtUpHtml, /NEXT GRAMMAR LESSON/);
+});
+
 function makeLibraryInput(overrides = {}) {
   return {
     page: 0,

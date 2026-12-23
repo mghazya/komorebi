@@ -28,8 +28,20 @@ const esc = (s) =>
   );
 const cloud = createCloudClient(CLOUD_CONFIG);
 const guestState = () => {
-  const raw = localStorage.getItem("komorebi.study.v1");
-  return raw ? JSON.parse(raw) : null;
+  try {
+    const raw = localStorage.getItem("komorebi.study.v1");
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+const readOnlyCoreProgress = () => {
+  if (signedIn) return null;
+  const st = guestState();
+  const active = st?.profiles?.find((p) => p.id === st.activeProfileId);
+  return active?.progress && typeof active.progress === "object"
+    ? active.progress
+    : null;
 };
 const ownerNow = () =>
   cloud.getSession()?.user?.id
@@ -261,13 +273,31 @@ function bind() {
           doc = await store.load();
           await saveSession(
             rememberExposure(
-              createGrammarSession(targetPack, doc, action, owner),
+              createGrammarSession(
+                targetPack,
+                doc,
+                action,
+                owner,
+                Date.now(),
+                globalThis.crypto.randomUUID(),
+                { profileProgress: readOnlyCoreProgress() },
+              ),
             ),
           );
         } else if (action === "review-all") {
           doc = await store.load();
           await saveSession(
-            rememberExposure(createGrammarSession(packs, doc, "review", owner)),
+            rememberExposure(
+              createGrammarSession(
+                packs,
+                doc,
+                "review",
+                owner,
+                Date.now(),
+                globalThis.crypto.randomUUID(),
+                { profileProgress: readOnlyCoreProgress() },
+              ),
+            ),
           );
         } else if (action === "resume") {
           const s = drafts.list().find((s) => s.id === b.dataset.id);

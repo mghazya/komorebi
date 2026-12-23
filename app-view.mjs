@@ -356,6 +356,7 @@ export function renderDashboard({
   subjects = [],
   resumableReview = null,
   contextCatalog = { totalPacks: 0, completedCount: 0, packs: [] },
+  grammarStatus = null,
   now = Date.now(),
 }, { resolveImage, resolveStatus } = {}) {
   const minLevel = availableLevels[0] || 1;
@@ -382,6 +383,23 @@ export function renderDashboard({
     : `<button class="action-card reviews-card" data-action="reviews" ${stats.reviews ? '' : 'disabled'}><div class="action-icon">${icon('clock')}</div><div class="action-text"><span>Your reviews</span><strong>${stats.reviews || 0}<small>${stats.reviews ? 'ready to remember' : next ? `next ${timeUntil(next, now)}` : 'start with a lesson'}</small></strong></div><span class="round-arrow">${icon('arrow')}</span></button>`;
 
   const packs = contextCatalog.packs || [];
+  const recommendedPack = contextCatalog.recommendedPack || null;
+  const endOfPublishedMessage = contextCatalog.allPractised
+    ? (contextCatalog.endOfPublishedMessage || 'You’ve practised all currently available packs. Keep reviewing; more lessons are being added.')
+    : null;
+  const grammarDue = grammarStatus?.dueCount || 0;
+  const grammarEnrolled = grammarStatus?.enrolledCount || 0;
+  const grammarNext = grammarStatus?.nextReviewAt || null;
+  const grammarReviewCta = grammarDue > 0
+    ? `Review ${grammarDue} due grammar pattern${grammarDue === 1 ? '' : 's'}`
+    : grammarEnrolled > 0
+      ? `Grammar reviews · ${grammarEnrolled} active${grammarNext ? ` · next ${timeUntil(grammarNext, now)}` : ''}`
+      : 'Scheduled grammar reviews · Packs 1–4';
+  const nextGrammarHtml = recommendedPack
+    ? `<div class="context-next-card"><div><span class="eyebrow">NEXT GRAMMAR LESSON</span><strong>${esc(recommendedPack.title)} — ${esc(recommendedPack.subtitle)}</strong>${recommendedPack.patternsSummary ? `<p class="context-pack-patterns" lang="ja">${esc(recommendedPack.patternsSummary)}</p>` : ''}</div><button class="button primary" type="button" data-action="context-practice" data-pack="${esc(recommendedPack.id)}">Start ${esc(recommendedPack.title)} ${icon('arrow')}</button></div>`
+    : endOfPublishedMessage
+      ? `<div class="context-next-card is-caught-up" role="status"><p>${esc(endOfPublishedMessage)}</p></div>`
+      : '';
   const contextCardsHtml = packs.map((meta) => {
     const rec = meta.record || null;
     return `<div class="context-pack-card ${rec ? 'is-completed' : ''}"><div class="context-pack-card-head"><div><strong>${esc(meta.title)}</strong>${meta.subtitle ? `<small>${esc(meta.subtitle)}</small>` : ''}</div><span class="context-pack-badge">${esc(meta.label)}</span></div>${meta.patternsSummary ? `<p class="context-pack-patterns" lang="ja">${esc(meta.patternsSummary)}</p>` : ''}${rec ? `<div class="context-pack-status"><span class="context-status-pill is-done">${icon('check')} Completed · ${rec.lastScore.correct}/${rec.lastScore.total} first try${rec.followUp?.attempted ? ` · ${rec.followUp.correct}/${rec.followUp.attempted} follow-up` : ''}</span></div>` : ''}<button class="button secondary full-width" type="button" data-action="context-practice" data-pack="${esc(meta.id)}">${rec ? `Practice ${esc(meta.title)} again` : `Open ${esc(meta.title)}`} · ${esc(meta.label)} ${icon('arrow')}</button></div>`;
@@ -415,7 +433,7 @@ export function renderDashboard({
   return `<section class="page-intro"><div><div class="eyebrow">THE EVERYDAY PRACTICE</div><h1>Your Japanese journey</h1><p>One character at a time. One step closer.</p></div><span class="date-label">${esc(dateLabel)}</span></section>
  <section class="hero"><div class="hero-copy"><span class="hero-tag"><span></span> A GOOD DAY TO BEGIN</span><h2>Small steps.<br><em>Lasting knowledge.</em></h2><p>Build your foundation with radicals, bring kanji<br class="desktop-br"> to life, and make new words your own.</p><button class="button primary" data-action="lessons" ${stats.lessons ? '' : 'disabled'}>${heroBtnText} ${icon('arrow')}</button><span class="hero-caption">${heroCaptionText}</span></div><div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div><span class="art-word word-one">日</span><span class="art-word word-two">山</span><span class="art-word word-three">人</span><span class="tree-tile">木</span><svg class="botanical" viewBox="0 0 180 220"><path d="M88 215C111 161 78 92 114 19"/><path d="M96 172C34 168 37 124 88 130C103 151 96 172 96 172Z"/><path d="M98 130C162 128 158 84 114 91C97 110 98 130 98 130Z"/><path d="M97 85C58 77 65 40 102 54C109 71 97 85 97 85Z"/><path d="M113 41C155 36 146 9 122 15C113 26 113 41 113 41Z"/></svg><span class="vertical-japanese">毎日、少しずつ。</span><span class="art-note">a little growth, every day</span></div></section>
  <section class="action-grid" aria-label="Study actions"><button class="action-card lessons-card" data-action="lessons" ${stats.lessons ? '' : 'disabled'}><div class="action-icon">${icon('book')}</div><div class="action-text"><span>Today’s lessons</span><strong>${dailyTarget > 0 ? (targetMet ? `${doneToday}/${dailyTarget}` : `${displayLessons}`) : stats.lessons}<small>${dailyTarget > 0 ? (targetMet ? 'goal met · study more' : `left today · ${reserveCount} in reserve`) : 'ready to discover'}</small></strong></div><span class="round-arrow">${icon('arrow')}</span></button>${reviewCardHtml}</section>
- <section class="panel context-panel"><div class="panel-heading"><div><span class="eyebrow">PRACTICE IN CONTEXT · PREVIEW</span><h2>Beginner Grammar Packs</h2></div><div class="context-panel-badges"><span class="context-pack-badge">${contextCatalog.totalPacks} packs</span>${contextCatalog.completedCount > 0 ? `<span class="context-status-pill is-done">${icon('check')} ${contextCatalog.completedCount}/${contextCatalog.totalPacks} completed</span>` : ''}</div></div><p>Use familiar Level 1 words in everyday sentences across ${contextCatalog.totalPacks} progressive packs. Loaded on demand and separate from spaced reviews—never changes your kanji stages or review dates.</p><div class="context-pack-grid">${contextCardsHtml}</div><p><a class="button secondary" href="./grammar.html">Try Pack 1 grammar reviews · Pilot</a></p></section>
+ <section class="panel context-panel"><div class="panel-heading"><div><span class="eyebrow">PRACTICE IN CONTEXT · GRAMMAR</span><h2>Beginner Grammar Packs</h2></div><div class="context-panel-badges"><span class="context-pack-badge">${contextCatalog.totalPacks} packs</span>${contextCatalog.completedCount > 0 ? `<span class="context-status-pill is-done">${icon('check')} ${contextCatalog.completedCount}/${contextCatalog.totalPacks} practised</span>` : ''}</div></div><p>Use familiar words in everyday sentences across ${contextCatalog.totalPacks} progressive packs, with full kana support and word help. Loaded on demand and separate from spaced reviews—never changes your kanji stages or review dates.</p>${nextGrammarHtml}<p class="context-review-link"><a class="button ${grammarDue > 0 ? 'primary' : 'secondary'}" href="./grammar.html">${esc(grammarReviewCta)} ${icon('arrow')}</a></p><div class="context-pack-grid">${contextCardsHtml}</div></section>
  <section class="panel placement-panel"><div class="panel-heading"><div><span class="eyebrow">ALREADY KNOW JAPANESE?</span><h2>Placement check</h2></div></div><p>A short meaning (and reading) quiz. Score ≥90% or a strong streak marks those subjects Guru I so you skip the early waits—without burning them.</p><button class="button secondary" data-action="placement">Start placement ${icon('arrow')}</button></section>
  <div class="dashboard-grid"><div class="dashboard-primary"><section class="panel level-panel">
   <div class="panel-heading">

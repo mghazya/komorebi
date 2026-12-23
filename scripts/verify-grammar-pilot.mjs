@@ -212,7 +212,11 @@ try {
     `import('./grammar.mjs?v=20261116-grammar-pilot').then(m=>JSON.stringify(Object.fromEntries(Object.entries(m.grammarState(JSON.parse(localStorage.getItem('komorebi.grammar.v1:guest:browser-test')))).map(([id,r])=>[id,[r.step,r.nextReviewAt]])))===${JSON.stringify(JSON.stringify(schedule))})`,
     "free practice preserves all schedules",
   );
-  const earliest = Math.min(...Object.values(schedule).map((x) => x[1]));
+  const earliest = Math.min(
+    ...Object.values(schedule)
+      .filter((x) => x[0] > 0)
+      .map((x) => x[1]),
+  );
   await evaluate(`Date.now=()=>${earliest + 1}`);
   await click('[data-action="retry"]');
   await assertUI(
