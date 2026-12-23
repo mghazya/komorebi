@@ -174,8 +174,8 @@ export function createWorkspaceShell({
 
   function busy() {
     const pv = profileStore?.view?.();
-    const sv = studySession?.view?.();
-    const cv = contextPractice?.view?.();
+    const sv = activeStudyView();
+    const cv = activeContextView();
     if (!pv?.busy && !sv?.busy && !cv?.busy) return null;
     const message = (pv?.busy && pv.busyMessage)
       || (cv?.busy && cv.busyMessage)

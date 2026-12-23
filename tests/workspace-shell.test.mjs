@@ -636,7 +636,7 @@ test('createRenderScheduler coalesces multiple notifications per microtask and r
   assert.deepEqual(events, ['render', 'after-1', 'after-2', 'immediate', 'render', 'after-3', 'render', 'reschedule', 'render']);
 });
 
-test('busy() aggregates Profile Store, Study Session, and Practice in Context with message precedence', () => {
+test('busy() aggregates Profile Store and active sessions only, with message precedence', async () => {
   const profileStore = createFakeProfileStore();
   const studySession = createFakeSession();
   const contextPractice = createFakeSession();
@@ -650,30 +650,42 @@ test('busy() aggregates Profile Store, Study Session, and Practice in Context wi
   // Idle -> null
   assert.equal(shell.busy(), null);
 
-  // Study Session busy -> default message
+  // Active Study Session busy -> default message
   studySession.setView({ active: true, mode: 'review', phase: 'saving', busy: true });
   assert.deepEqual(shell.busy(), { message: 'Saving your progress…' });
 
-  // Study Session busy while inactive (e.g. markKnown from dashboard) -> still busy
+  // Inactive Study Session reporting busy does not make the workspace busy
   studySession.setView({ active: false, busy: true });
-  assert.deepEqual(shell.busy(), { message: 'Saving your progress…' });
-  studySession.setView({ active: false, busy: false });
   assert.equal(shell.busy(), null);
+  studySession.setView({ active: false, busy: false });
 
-  // Practice in Context busy with message (e.g. loading Grammar Pack) -> uses its message
+  // Inactive Practice in Context reporting busy (e.g. loading Grammar Pack from dashboard)
+  // -> busy() is null and other commands dispatch normally
   contextPractice.setView({ active: false, busy: true, busyMessage: 'Opening practice pack…' });
+  assert.equal(shell.busy(), null);
+  const dispatched = await shell.dispatch('set-filter', 'kanji');
+  assert.deepEqual(dispatched, { handled: true });
+  assert.equal(shell.state().filter, 'kanji');
+
+  // Profile Store busy without message ignores inactive Practice in Context's busyMessage
+  profileStore.setView({ busy: true, busyMessage: null });
+  assert.deepEqual(shell.busy(), { message: 'Saving your progress…' });
+  profileStore.setView({ busy: false, busyMessage: null });
+
+  // Active Practice in Context busy with message -> returns its message
+  contextPractice.setView({ active: true, phase: 'quiz', busy: true, busyMessage: 'Opening practice pack…' });
   assert.deepEqual(shell.busy(), { message: 'Opening practice pack…' });
 
-  // Practice in Context busy without message (e.g. saving completion) -> falls back to default
+  // Active Practice in Context busy without message (e.g. saving completion) -> falls back to default
   contextPractice.setView({ active: true, phase: 'saving', busy: true, busyMessage: null });
   assert.deepEqual(shell.busy(), { message: 'Saving your progress…' });
 
-  // Profile Store busyMessage takes precedence over Practice in Context busyMessage
+  // Profile Store busyMessage takes precedence over active Practice in Context busyMessage
   contextPractice.setView({ active: true, phase: 'quiz', busy: true, busyMessage: 'Opening practice pack…' });
   profileStore.setView({ busy: true, busyMessage: 'Signing in…' });
   assert.deepEqual(shell.busy(), { message: 'Signing in…' });
 
-  // Profile Store busy without message falls through to Practice in Context busyMessage
+  // Profile Store busy without message falls through to active Practice in Context busyMessage
   profileStore.setView({ busy: true, busyMessage: null });
   assert.deepEqual(shell.busy(), { message: 'Opening practice pack…' });
 
