@@ -440,6 +440,23 @@ export function createWorkspaceShell({
     }
   }
 
+  function stepDashboardLevel(delta) {
+    const activeCurriculum = currentCurriculum();
+    const profile = profileStore?.view?.()?.profile;
+    if (!activeCurriculum || !profile) return;
+    const learnerLevel = activeCurriculum.learnerLevel(profile);
+    const availableLevels = (activeCurriculum.availableLevels.length ? activeCurriculum.availableLevels : [learnerLevel])
+      .filter((level) => level <= learnerLevel);
+    const minLevel = availableLevels[0] || 1;
+    const currentLevel = dashboardLevel == null || dashboardLevel > learnerLevel || dashboardLevel < minLevel
+      ? learnerLevel
+      : dashboardLevel;
+    const nextLevel = currentLevel + delta;
+    if (nextLevel >= minLevel && nextLevel <= learnerLevel) {
+      setDashboardLevel(nextLevel);
+    }
+  }
+
   function parseNumberPayload(payload, key) {
     const raw = (payload && typeof payload === 'object')
       ? (payload.value ?? (key ? payload[key] : undefined))
@@ -750,24 +767,10 @@ export function createWorkspaceShell({
       await reviewReminder?.refresh?.();
     },
     'prev-dashboard-level'() {
-      const curr = currentCurriculum();
-      const p = profileStore?.view?.()?.profile;
-      if (!curr || !p) return;
-      const userLvl = curr.learnerLevel(p);
-      const avail = (curr.availableLevels.length ? curr.availableLevels : [userLvl]).filter((l) => l <= userLvl);
-      const minLvl = avail[0] || 1;
-      const cur = dashboardLevel == null || dashboardLevel > userLvl || dashboardLevel < minLvl ? userLvl : dashboardLevel;
-      if (cur > minLvl) setDashboardLevel(cur - 1);
+      stepDashboardLevel(-1);
     },
     'next-dashboard-level'() {
-      const curr = currentCurriculum();
-      const p = profileStore?.view?.()?.profile;
-      if (!curr || !p) return;
-      const userLvl = curr.learnerLevel(p);
-      const avail = (curr.availableLevels.length ? curr.availableLevels : [userLvl]).filter((l) => l <= userLvl);
-      const minLvl = avail[0] || 1;
-      const cur = dashboardLevel == null || dashboardLevel > userLvl || dashboardLevel < minLvl ? userLvl : dashboardLevel;
-      if (cur < userLvl) setDashboardLevel(cur + 1);
+      stepDashboardLevel(1);
     },
   };
 
