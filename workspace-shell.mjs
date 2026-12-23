@@ -1,3 +1,10 @@
+import {
+  BATCH_SIZES,
+  DAILY_LESSON_TARGETS,
+  REVIEW_BATCH_SIZES,
+  serializeBackup,
+} from './profile.mjs';
+
 /**
  * DOM-free Workspace Shell coordinator.
  * Owns URL hash routing, workspace view/filter/pagination state,
@@ -138,10 +145,8 @@ export function createWorkspaceShell({
   const currentCurriculum = () => (typeof getCurriculum === 'function' ? getCurriculum() : curriculum);
   const requestFocus = (selector, options) => afterRender(() => focus(selector, options));
   const requestScrollTop = () => afterRender(() => scrollTop());
-  // Keep unused-for-now ports referenced so the constructor contract is wired cleanly for tickets 11-14.
+  // Keep unused-for-now port referenced so the constructor contract is wired cleanly for ticket 14.
   void openModal;
-  void download;
-  void reloadPage;
   let milestoneTimer = null;
   let view = 'dashboard';
   let filter = 'radical';
@@ -437,6 +442,35 @@ export function createWorkspaceShell({
     }
   }
 
+  function parseNumberPayload(payload, keys = []) {
+    let raw = payload;
+    if (payload && typeof payload === 'object') {
+      raw = payload.value;
+      if (raw === undefined) {
+        for (const key of keys) {
+          if (payload[key] !== undefined) {
+            raw = payload[key];
+            break;
+          }
+        }
+      }
+    }
+    if (typeof raw === 'number') return raw;
+    if (typeof raw === 'string' && raw.trim() !== '') return Number(raw);
+    return NaN;
+  }
+
+  async function saveSettingsUpdate(updater, successMessage) {
+    const out = await profileStore?.save?.(updater);
+    if (!out || out.stale) return;
+    if (out.ok) {
+      if (out.notice) toast(out.notice);
+      else if (successMessage) toast(successMessage);
+    } else if (out.notice) {
+      toast(out.notice);
+    }
+  }
+
   async function submitStudyAnswer({ answer = '', unknown = false } = {}) {
     dismissRetry();
     clearMilestoneTimer();
@@ -649,6 +683,45 @@ export function createWorkspaceShell({
       if (!out || out.stale) return;
       if (out.notice) toast(out.notice);
       if (out.advanced || out.completed) requestScrollTop();
+    },
+    async 'set-batch-size'(payload) {
+      const value = parseNumberPayload(payload, ['batch', 'batchSize']);
+      if (!BATCH_SIZES.includes(value)) return;
+      await saveSettingsUpdate((p) => ({ ...p, settings: { ...p.settings, batchSize: value } }));
+    },
+    async 'set-daily-target'(payload) {
+      const value = parseNumberPayload(payload, ['dailyTarget', 'dailyLessonTarget']);
+      if (!DAILY_LESSON_TARGETS.includes(value)) return;
+      await saveSettingsUpdate((p) => ({ ...p, settings: { ...p.settings, dailyLessonTarget: value } }));
+    },
+    async 'set-review-batch-size'(payload) {
+      const value = parseNumberPayload(payload, ['reviewBatch', 'reviewBatchSize']);
+      if (!REVIEW_BATCH_SIZES.includes(value)) return;
+      await saveSettingsUpdate((p) => ({ ...p, settings: { ...p.settings, reviewBatchSize: value } }));
+    },
+    async rename(payload) {
+      const raw = (payload && typeof payload === 'object') ? (payload.name ?? payload.value) : payload;
+      const name = typeof raw === 'string' ? raw.trim() : '';
+      if (!name) return;
+      await saveSettingsUpdate((p) => ({ ...p, name }), 'Your name has been updated.');
+    },
+    async 'set-days-studied'(payload) {
+      const days = parseNumberPayload(payload, ['days', 'daysStudied']);
+      if (!Number.isInteger(days) || days < 0) return;
+      await saveSettingsUpdate((p) => ({ ...p, daysStudied: days }), 'Total days studied has been updated.');
+    },
+    export() {
+      const p = profileStore?.view?.()?.profile;
+      if (!p) return;
+      const exportedAt = new Date(clock.now()).toISOString();
+      const safeName = String(p.name || 'learner').replace(/[^a-z0-9_-]/gi, '-');
+      download(`komorebi-${safeName}-${exportedAt.slice(0, 10)}.json`, serializeBackup(p, { exportedAt }));
+      toast('Your progress backup is ready.');
+    },
+    'reload-page'() {
+      if (!leaveSession()) return;
+      teardownAllSessions();
+      reloadPage();
     },
   };
 

@@ -11,7 +11,7 @@ import {
 import { createCurriculum } from '../curriculum.mjs';
 import { createStudySession } from '../study-session.mjs';
 import { createContextPractice } from '../context.mjs';
-import { createProfileStore } from '../profile.mjs';
+import { createProfileStore, parseBackupDocument } from '../profile.mjs';
 import { newProfile } from '../engine.mjs';
 
 function createFakeBrowser({ hash = '', pathname = '/', search = '' } = {}) {
@@ -1906,4 +1906,182 @@ test('dispatch next-context-question stays silent when completion save is stale'
   assert.deepEqual(fakePorts.toasts, []);
   assert.equal(fakePorts.scrollTops, scrollsBefore);
   assert.equal(contextPractice.view().phase, 'saving');
+});
+
+test('dispatch set-batch-size, set-daily-target, and set-review-batch-size accept only allowed Profile values', async () => {
+  const { shell, profile, fakePorts, flushRender } = await createRealWorkspaceHarness({ subjects: [] });
+
+  // Allowed values save to the real Profile Store (including 0 for unlimited/all and stringified/object payloads)
+  assert.deepEqual(await shell.dispatch('set-batch-size', 10), { handled: true });
+  assert.deepEqual(await shell.dispatch('set-daily-target', 0), { handled: true });
+  assert.deepEqual(await shell.dispatch('set-review-batch-size', { value: 20 }), { handled: true });
+  await flushRender();
+  assert.equal(profile().settings.batchSize, 10);
+  assert.equal(profile().settings.dailyLessonTarget, 0);
+  assert.equal(profile().settings.reviewBatchSize, 20);
+  assert.deepEqual(fakePorts.toasts, []);
+
+  // Disallowed values (out-of-list numbers, floats, strings, empty string, null, booleans) are rejected without saving
+  for (const bad of [0, 4, 99, -5, 3.5, '', '   ', null, undefined, false, 'abc']) {
+    assert.deepEqual(await shell.dispatch('set-batch-size', bad), { handled: true });
+  }
+  for (const bad of [1, 12, -1, 10.5, '', '   ', null, undefined, false, 'abc']) {
+    assert.deepEqual(await shell.dispatch('set-daily-target', bad), { handled: true });
+  }
+  for (const bad of [5, 15, -10, 20.5, '', '   ', null, undefined, false, 'abc']) {
+    assert.deepEqual(await shell.dispatch('set-review-batch-size', bad), { handled: true });
+  }
+  await flushRender();
+  assert.equal(profile().settings.batchSize, 10);
+  assert.equal(profile().settings.dailyLessonTarget, 0);
+  assert.equal(profile().settings.reviewBatchSize, 20);
+});
+
+test('dispatch rename and set-days-studied validate input, save to Profile Store, and toast on success', async () => {
+  const { shell, profile, fakePorts, flushRender } = await createRealWorkspaceHarness({ subjects: [] });
+  const initialName = profile().name;
+
+  // Blank, whitespace, or non-string names are rejected without saving or toasting
+  for (const bad of ['', '   ', null, undefined, 123]) {
+    assert.deepEqual(await shell.dispatch('rename', bad), { handled: true });
+  }
+  await flushRender();
+  assert.equal(profile().name, initialName);
+  assert.deepEqual(fakePorts.toasts, []);
+
+  // Trimmed non-empty name saves and toasts
+  assert.deepEqual(await shell.dispatch('rename', '  Hana  '), { handled: true });
+  await flushRender();
+  assert.equal(profile().name, 'Hana');
+  assert.deepEqual(fakePorts.toasts, ['Your name has been updated.']);
+
+  // Negative, fractional, non-numeric, or blank days-studied values are rejected
+  fakePorts.toasts.length = 0;
+  for (const bad of [-1, 2.5, '3.5', '12abc', '', '   ', null, undefined, false, NaN, Infinity]) {
+    assert.deepEqual(await shell.dispatch('set-days-studied', bad), { handled: true });
+  }
+  await flushRender();
+  assert.equal(profile().daysStudied, undefined);
+  assert.deepEqual(fakePorts.toasts, []);
+
+  // Non-negative integer (0 or positive, number or numeric string) saves and toasts
+  assert.deepEqual(await shell.dispatch('set-days-studied', '0'), { handled: true });
+  await flushRender();
+  assert.equal(profile().daysStudied, 0);
+  assert.deepEqual(fakePorts.toasts, ['Total days studied has been updated.']);
+
+  assert.deepEqual(await shell.dispatch('set-days-studied', 42), { handled: true });
+  await flushRender();
+  assert.equal(profile().daysStudied, 42);
+  assert.deepEqual(fakePorts.toasts, [
+    'Total days studied has been updated.',
+    'Total days studied has been updated.',
+  ]);
+});
+
+test('settings commands apply uniform save outcomes (stale, ok notice, failure notice) and reject silently while busy', async () => {
+  const browser = createFakeBrowser();
+  const fakePorts = createFakePorts();
+  let saveCalls = 0;
+  let nextSaveOutcome = { ok: true, blocked: false, stale: false, notice: null };
+  const profileStore = {
+    ...createFakeProfileStore({ profile: newProfile('Learner') }),
+    async save() {
+      saveCalls++;
+      return nextSaveOutcome;
+    },
+  };
+  const shell = createWorkspaceShell({
+    win: browser.win,
+    profileStore,
+    ports: fakePorts.ports,
+  });
+
+  // 1. Stale save -> silent even if a notice was attached
+  nextSaveOutcome = { ok: false, blocked: false, stale: true, notice: 'Ignored stale notice' };
+  assert.deepEqual(await shell.dispatch('rename', 'Sora'), { handled: true });
+  assert.deepEqual(fakePorts.toasts, []);
+
+  // 2. Success with store notice -> toasts store notice instead of default success message
+  nextSaveOutcome = { ok: true, blocked: false, stale: false, notice: 'Saved locally while offline.' };
+  assert.deepEqual(await shell.dispatch('rename', 'Sora'), { handled: true });
+  assert.deepEqual(fakePorts.toasts, ['Saved locally while offline.']);
+
+  // 3. Failure with notice -> toasts notice
+  fakePorts.toasts.length = 0;
+  nextSaveOutcome = { ok: false, blocked: true, stale: false, notice: 'Resolve cloud sync first.' };
+  assert.deepEqual(await shell.dispatch('set-batch-size', 10), { handled: true });
+  assert.deepEqual(fakePorts.toasts, ['Resolve cloud sync first.']);
+
+  // 4. Failure without notice -> silent
+  fakePorts.toasts.length = 0;
+  nextSaveOutcome = { ok: false, blocked: false, stale: false, notice: null };
+  assert.deepEqual(await shell.dispatch('set-days-studied', 5), { handled: true });
+  assert.deepEqual(fakePorts.toasts, []);
+
+  // 5. While busy, all settings commands are silently rejected without calling save or toasting
+  const callsBeforeBusy = saveCalls;
+  profileStore.setView({ busy: true, busyMessage: 'Syncing…' });
+  assert.deepEqual(await shell.dispatch('set-batch-size', 3), { handled: true, busy: true });
+  assert.deepEqual(await shell.dispatch('set-daily-target', 10), { handled: true, busy: true });
+  assert.deepEqual(await shell.dispatch('set-review-batch-size', 50), { handled: true, busy: true });
+  assert.deepEqual(await shell.dispatch('rename', 'Kai'), { handled: true, busy: true });
+  assert.deepEqual(await shell.dispatch('set-days-studied', 12), { handled: true, busy: true });
+  assert.equal(saveCalls, callsBeforeBusy);
+  assert.deepEqual(fakePorts.toasts, []);
+});
+
+test('dispatch export serializes a parseable Progress Backup, calls download with filename, and toasts', async () => {
+  const { shell, profile, fakePorts, flushRender } = await createRealWorkspaceHarness({
+    subjects: [
+      { id: 'r1', type: 'radical', level: 1, character: '一', meaning: 'Ground', meanings: ['Ground'] },
+    ],
+    progress: { r1: { stage: 2, availableAt: 1_500_000 } },
+  });
+
+  await shell.dispatch('rename', 'Aoi Tanaka!');
+  await shell.dispatch('set-batch-size', 10);
+  await flushRender();
+  fakePorts.toasts.length = 0;
+
+  assert.deepEqual(await shell.dispatch('export'), { handled: true });
+  assert.equal(fakePorts.downloads.length, 1);
+
+  const { filename, text } = fakePorts.downloads[0];
+  const expectedDate = new Date(fakePorts.ports.clock.now()).toISOString().slice(0, 10);
+  assert.equal(filename, `komorebi-Aoi-Tanaka--${expectedDate}.json`);
+
+  const parsedDoc = JSON.parse(text);
+  const restored = parseBackupDocument(parsedDoc);
+  assert.deepEqual(restored, profile());
+  assert.deepEqual(fakePorts.toasts, ['Your progress backup is ready.']);
+});
+
+test('dispatch reload-page leaves active session through the shell before calling reloadPage', async () => {
+  const subjects = [
+    { id: 'r1', type: 'radical', level: 1, character: '一', meaning: 'Ground', meanings: ['Ground'] },
+  ];
+  const { shell, studySession, fakePorts, flushRender } = await createRealWorkspaceHarness({ subjects });
+
+  // 1. Idle -> reloads directly without confirmation
+  assert.deepEqual(await shell.dispatch('reload-page'), { handled: true });
+  assert.deepEqual(fakePorts.confirms, []);
+  assert.equal(fakePorts.reloads, 1);
+
+  // 2. Active unfinished Lesson + declined confirmation -> keeps session and does not reload
+  await shell.dispatch('lessons');
+  await flushRender();
+  assert.equal(studySession.view().active, true);
+
+  fakePorts.setConfirm(false);
+  assert.deepEqual(await shell.dispatch('reload-page'), { handled: true });
+  assert.equal(fakePorts.confirms.length, 1);
+  assert.equal(studySession.view().active, true);
+  assert.equal(fakePorts.reloads, 1);
+
+  // 3. Active unfinished Lesson + confirmed leave -> leaves session before calling reloadPage
+  fakePorts.setConfirm(true);
+  assert.deepEqual(await shell.dispatch('reload-page'), { handled: true });
+  assert.equal(studySession.view().active, false);
+  assert.equal(fakePorts.reloads, 2);
 });

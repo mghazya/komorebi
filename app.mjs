@@ -2,7 +2,7 @@ import { createReviewNotifications } from './notifications.mjs';
 import { PUSH_PUBLIC_KEY } from './push-config.mjs';
 import { newProfile, stats, toHiragana, matchesSearch, levelProgress, hasPassed, daysStudiedOf, reviewForecast, studyHabitMilestones, dailyLessonPacing, srsTiers } from './engine.mjs';
 import { createWorkspaceShell, createRenderScheduler, installQuizViewport } from './workspace-shell.mjs';
-import { createProfileStore, batchSizeOf, reviewBatchSizeOf, dailyLessonTargetOf, unknownProgressIds, serializeBackup } from './profile.mjs';
+import { createProfileStore, batchSizeOf, reviewBatchSizeOf, dailyLessonTargetOf, unknownProgressIds } from './profile.mjs';
 import { createCurriculum, loadCurriculum } from './curriculum.mjs';
 import { createStudySession } from './study-session.mjs';
 import {
@@ -135,16 +135,6 @@ function syncBusyCover() {
     el.setAttribute('role', 'status');
     el.innerHTML = `<span>${esc(active.message)}</span>`;
     document.body.appendChild(el);
-  }
-}
-async function saveSettingsUpdate(updater, successMessage) {
-  const out = await profileStore.save(updater);
-  if (out.stale) return;
-  if (out.ok) {
-    if (out.notice) toast(out.notice);
-    else if (successMessage) toast(successMessage);
-  } else if (out.notice) {
-    toast(out.notice);
   }
 }
 function render() {
@@ -334,7 +324,6 @@ function dismissRetryTooltip() {
   }
 }
 
-function exportProgress(){ports.download(`komorebi-${profile().name.replace(/[^a-z0-9_-]/gi,'-')}-${new Date().toISOString().slice(0,10)}.json`,serializeBackup(profile()));toast('Your progress backup is ready.');}
 async function importProgress(file) {
   if (!file) return;
   const out = await profileStore.importBackup(file);
@@ -355,10 +344,8 @@ async function handleLegacyAction(action, button) {
     if (id) openSubject(id);
     return;
   }
-  if (action === 'export') exportProgress();
   if (action === 'toggle-reminders') { await reviewNotifications.toggle(); return; }
   if (action === 'refresh-reminders') { await reviewNotifications.refresh(); return; }
-  if (action === 'reload-page' && shell.leaveSession()) location.reload();
   if (action === 'prev-dashboard-level') {
     const userLvl = curriculum.learnerLevel(profile());
     const avail = (curriculum.availableLevels.length ? curriculum.availableLevels : [userLvl]).filter((l) => l <= userLvl);
@@ -391,9 +378,9 @@ function bind(){
  document.querySelectorAll('[data-page]').forEach(b=>b.onclick=async()=>{const out=await shell.dispatch('library-page',b.dataset.page);if(out.handled&&!out.busy)afterRender(()=>$('.library-count')?.scrollIntoView({block:'nearest'}));});
  if($('#library-level'))$('#library-level').onchange=e=>{shell.dispatch('library-level',e.target.value==='all'?'all':Number(e.target.value));};
  document.querySelectorAll('[data-item]:not([data-action])').forEach(b=>b.onclick=()=>openSubject(b.dataset.item));
- document.querySelectorAll('[data-batch]').forEach(b=>b.onclick=()=>saveSettingsUpdate(p=>({...p,settings:{...p.settings,batchSize:Number(b.dataset.batch)}})));
- document.querySelectorAll('[data-daily-target]').forEach(b=>b.onclick=()=>saveSettingsUpdate(p=>({...p,settings:{...p.settings,dailyLessonTarget:Number(b.dataset.dailyTarget)}})));
- document.querySelectorAll('[data-review-batch]').forEach(b=>b.onclick=()=>saveSettingsUpdate(p=>({...p,settings:{...p.settings,reviewBatchSize:Number(b.dataset.reviewBatch)}})));
+ document.querySelectorAll('[data-batch]').forEach(b=>b.onclick=()=>shell.dispatch('set-batch-size',Number(b.dataset.batch)));
+ document.querySelectorAll('[data-daily-target]').forEach(b=>b.onclick=()=>shell.dispatch('set-daily-target',Number(b.dataset.dailyTarget)));
+ document.querySelectorAll('[data-review-batch]').forEach(b=>b.onclick=()=>shell.dispatch('set-review-batch-size',Number(b.dataset.reviewBatch)));
  if($('#dashboard-level-select'))$('#dashboard-level-select').onchange=e=>{
   const val=Number(e.target.value);
   if(!Number.isNaN(val))shell.setDashboardLevel(val);
@@ -429,8 +416,8 @@ function bind(){
   inputEl.addEventListener('blur',()=>convertAndApply(true));
  }
  if($('#search'))$('#search').oninput=e=>{const pos=e.target.selectionStart,end=e.target.selectionEnd;shell.dispatch('search',e.target.value);afterRender(()=>{const input=$('#search');if(!input)return;try{input.setSelectionRange(pos,end??pos);}catch{}});};
- if($('#rename-form'))$('#rename-form').onsubmit=async e=>{e.preventDefault();const name=$('#profile-name').value.trim();if(name)await saveSettingsUpdate(p=>({...p,name}),'Your name has been updated.');};
- if($('#days-studied-form'))$('#days-studied-form').onsubmit=async e=>{e.preventDefault();const days=parseInt($('#days-studied-input').value,10);if(!isNaN(days)&&days>=0)await saveSettingsUpdate(p=>({...p,daysStudied:days}),'Total days studied has been updated.');};
+ if($('#rename-form'))$('#rename-form').onsubmit=e=>{e.preventDefault();shell.dispatch('rename',$('#profile-name').value);};
+ if($('#days-studied-form'))$('#days-studied-form').onsubmit=e=>{e.preventDefault();shell.dispatch('set-days-studied',$('#days-studied-input').value);};
  if($('#import-file'))$('#import-file').onchange=e=>importProgress(e.target.files[0]);
 }
 async function confirmAndReloadCloud(){
@@ -449,7 +436,7 @@ function openAccount(mode='signin'){
  if((mode==='new-password'||mode==='recovery')&&!pv.cloud.signedIn){toast('Sign in to change your password.');mode='signin';}
  if(pv.cloud.signedIn&&mode!=='new-password'&&mode!=='recovery'){
   modal.innerHTML=renderCloudAccountModal({mode,configured:true,signedIn:true,profileName:pv.profile.name,email:pv.cloud.email||'',error:pv.cloud.error||''});
-  modal.showModal();$('[data-close]',modal).onclick=()=>modal.close();$('#cloud-export').onclick=exportProgress;$('#change-password').onclick=()=>openAccount('new-password');$('#refresh-cloud').onclick=async()=>{if(!shell.leaveSession())return;modal.close();await confirmAndReloadCloud();};
+  modal.showModal();$('[data-close]',modal).onclick=()=>modal.close();$('#cloud-export').onclick=()=>shell.dispatch('export');$('#change-password').onclick=()=>openAccount('new-password');$('#refresh-cloud').onclick=async()=>{if(!shell.leaveSession())return;modal.close();await confirmAndReloadCloud();};
   $('#signout').onclick=async()=>{if(!shell.leaveSession())return;$('#signout').disabled=true;const out=await profileStore.signOut();if(!out.ok){$('#auth-error').textContent=out.notice||out.error||'Sign-out failed.';$('#signout').disabled=false;return;}modal.close();};return;
  }
  // 'new-password' = signed-in change (current password required, no email). 'recovery' = arriving from a
