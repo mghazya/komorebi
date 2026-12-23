@@ -206,13 +206,9 @@ export function createWorkspaceShell({
     contextPractice?.leave?.({ force: true });
   }
 
-  function resetAllSessions() {
+  function handleOwnerChange() {
     teardownAllSessions();
     dashboardLevel = null;
-  }
-
-  function handleOwnerChange() {
-    resetAllSessions();
     if (view === 'settings') {
       reviewReminder?.refresh?.();
     }
@@ -835,7 +831,6 @@ export function createWorkspaceShell({
     stepLibraryPage,
     activeStudyView,
     activeContextView,
-    resetAllSessions,
     handleOwnerChange,
     leaveSession,
     go,
