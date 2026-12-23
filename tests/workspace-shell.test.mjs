@@ -10,6 +10,7 @@ import {
 } from '../workspace-shell.mjs';
 import { createCurriculum } from '../curriculum.mjs';
 import { createStudySession } from '../study-session.mjs';
+import { createContextPractice } from '../context.mjs';
 import { createProfileStore } from '../profile.mjs';
 import { newProfile } from '../engine.mjs';
 
@@ -1595,4 +1596,314 @@ test('dispatch graduate-level handles declined and confirmed Placement graduatio
     'Marked 2 more Level 1 subjects Guru I.',
     'Level 2 is unlocked. New lessons are ready to grow.',
   ]);
+});
+
+const FIXTURE_GRAMMAR_PACK = Object.freeze({
+  schemaVersion: 1,
+  id: 'pack:beginner-1',
+  title: 'Fixture Pack',
+  label: '1 pattern · 2 questions',
+  patterns: [
+    {
+      id: 'grammar:fixture-copula',
+      pattern: 'は…です',
+      gloss: 'X is Y',
+      summary: 'Connects a topic to a noun.',
+      examples: [
+        {
+          id: 'ex:1',
+          japanese: 'これは本です。',
+          reading: 'これはほんです。',
+          english: 'This is a book.',
+        },
+      ],
+      questions: [
+        {
+          id: 'question:fixture-1',
+          prompt: 'Choose the right meaning.',
+          japanese: 'これは本です。',
+          reading: 'これはほんです。',
+          words: [
+            { text: 'これ', kana: 'これ', romaji: 'kore', meaning: 'this' },
+            { text: 'は', kana: 'は', romaji: 'wa', meaning: 'topic marker' },
+            { text: '本', kana: 'ほん', romaji: 'hon', meaning: 'book' },
+            { text: 'です', kana: 'です', romaji: 'desu', meaning: 'is' },
+            { text: '。', punctuation: true },
+          ],
+          choices: [
+            { id: 'A', text: 'This is a book.', explanation: '本 means book.' },
+            { id: 'B', text: 'This is a pen.', explanation: '本 means book, not pen.' },
+          ],
+          correctChoice: 'A',
+          followUp: {
+            id: 'followup:fixture-1',
+            prompt: 'Try another sentence.',
+            japanese: 'それは本です。',
+            reading: 'それはほんです。',
+            words: [
+              { text: 'それ', kana: 'それ', romaji: 'sore', meaning: 'that' },
+              { text: 'は', kana: 'は', romaji: 'wa', meaning: 'topic marker' },
+              { text: '本', kana: 'ほん', romaji: 'hon', meaning: 'book' },
+              { text: 'です', kana: 'です', romaji: 'desu', meaning: 'is' },
+              { text: '。', punctuation: true },
+            ],
+            choices: [
+              { id: 'A', text: 'That is a book.', explanation: 'それ is that, 本 is book.' },
+              { id: 'B', text: 'That is a dog.', explanation: '本 means book, not dog.' },
+            ],
+            correctChoice: 'A',
+            workedExample: {
+              japanese: 'あれは本です。',
+              reading: 'あれはほんです。',
+              english: 'That over there is a book.',
+              breakdown: 'あれ (that over there) + は + 本 (book) + です.',
+            },
+          },
+        },
+        {
+          id: 'question:fixture-2',
+          prompt: 'Choose the right meaning for the second sentence.',
+          japanese: 'あれは本です。',
+          reading: 'あれはほんです。',
+          words: [
+            { text: 'あれ', kana: 'あれ', romaji: 'are', meaning: 'that over there' },
+            { text: 'は', kana: 'は', romaji: 'wa', meaning: 'topic marker' },
+            { text: '本', kana: 'ほん', romaji: 'hon', meaning: 'book' },
+            { text: 'です', kana: 'です', romaji: 'desu', meaning: 'is' },
+            { text: '。', punctuation: true },
+          ],
+          choices: [
+            { id: 'A', text: 'That over there is a book.', explanation: 'あれ means that over there.' },
+            { id: 'B', text: 'Here is a book.', explanation: 'あれ means that over there, not here.' },
+          ],
+          correctChoice: 'A',
+          followUp: {
+            id: 'followup:fixture-2',
+            prompt: 'Follow-up for second sentence.',
+            japanese: 'これは山です。',
+            reading: 'これはやまです。',
+            choices: [
+              { id: 'A', text: 'This is a mountain.', explanation: '山 means mountain.' },
+              { id: 'B', text: 'This is a river.', explanation: '山 means mountain, not river.' },
+            ],
+            correctChoice: 'A',
+            workedExample: {
+              japanese: 'それは山です。',
+              reading: 'それはやまです。',
+              english: 'That is a mountain.',
+              breakdown: 'それ (that) + は + 山 (mountain) + です.',
+            },
+          },
+        },
+      ],
+    },
+  ],
+});
+
+function createRealContextHarness({ pack = FIXTURE_GRAMMAR_PACK, saveOutcome = null } = {}) {
+  const browser = createFakeBrowser();
+  const events = [];
+  const fakePorts = createFakePorts({
+    onEvent(name, value) {
+      events.push(value === undefined ? name : `${name}:${value}`);
+    },
+  });
+  const curriculum = createCurriculum({ subjects: [], availableLevels: [1], loadedLevels: [1] });
+  let profile = newProfile('Learner');
+  const profileStore = createFakeProfileStore({ profile });
+  let nextSaveOutcome = saveOutcome;
+  const scheduler = createRenderScheduler(() => {
+    events.push('render');
+  });
+  const contextPractice = createContextPractice({
+    fetch: async () => ({ ok: true, json: async () => structuredClone(pack) }),
+    getCurriculum: () => curriculum,
+    getProfile: () => profile,
+    saveProfile: async (nextProfile) => {
+      if (nextSaveOutcome) {
+        const out = typeof nextSaveOutcome === 'function' ? nextSaveOutcome(nextProfile) : nextSaveOutcome;
+        if (out.ok) {
+          profile = nextProfile;
+          profileStore.setView({ profile });
+        }
+        return out;
+      }
+      profile = nextProfile;
+      profileStore.setView({ profile });
+      return { ok: true, blocked: false, stale: false, notice: null };
+    },
+    onChange: scheduler.schedule,
+    now: () => fakePorts.ports.clock.now(),
+  });
+  const studySession = createFakeSession();
+  const shell = createWorkspaceShell({
+    win: browser.win,
+    profileStore,
+    studySession,
+    contextPractice,
+    getCurriculum: () => curriculum,
+    ports: fakePorts.ports,
+    onRender: scheduler.schedule,
+    afterRender: scheduler.afterRender,
+  });
+
+  return {
+    browser,
+    events,
+    fakePorts,
+    profileStore,
+    contextPractice,
+    shell,
+    getProfile: () => profile,
+    setSaveOutcome: (out) => { nextSaveOutcome = out; },
+    flushRender: () => Promise.resolve(),
+  };
+}
+
+test('dispatch handles Practice in Context choose -> Follow-up -> Worked Example with focus and scroll', async () => {
+  const { shell, contextPractice, fakePorts, events, flushRender } = createRealContextHarness();
+
+  await shell.dispatch('context-practice', { pack: 'pack:beginner-1' });
+  await flushRender();
+  assert.equal(contextPractice.view().active, true);
+  assert.equal(contextPractice.view().phase, 'quiz');
+  assert.equal(contextPractice.view().position, 0);
+
+  // 1. Wrong primary choice -> awaiting Follow-up, focuses start-context-followup after render
+  events.length = 0;
+  fakePorts.focuses.length = 0;
+  assert.deepEqual(await shell.dispatch('context-choice', 'B'), { handled: true });
+  await flushRender();
+  assert.equal(contextPractice.view().canStartFollowUp, true);
+  assert.equal(contextPractice.view().feedback.correct, false);
+  assert.deepEqual(fakePorts.focuses, ['[data-action="start-context-followup"]']);
+  assert.ok(events.indexOf('focus:[data-action="start-context-followup"]') > events.indexOf('render'));
+
+  // 2. Start Follow-up -> enters Follow-up and scrolls to top after render
+  events.length = 0;
+  assert.deepEqual(await shell.dispatch('start-context-followup'), { handled: true });
+  await flushRender();
+  assert.equal(contextPractice.view().inFollowUp, true);
+  assert.equal(contextPractice.view().feedback, null);
+  assert.deepEqual(events, ['render', 'scrollTop']);
+
+  // 3. Wrong Follow-up choice -> shows Worked Example and focuses next-context-question after render
+  events.length = 0;
+  fakePorts.focuses.length = 0;
+  assert.deepEqual(await shell.dispatch('context-choice', { choice: 'B' }), { handled: true });
+  await flushRender();
+  assert.equal(contextPractice.view().canAdvance, true);
+  assert.ok(contextPractice.view().feedback.workedExample);
+  assert.equal(contextPractice.view().feedback.workedExample.japanese, 'あれは本です。');
+  assert.deepEqual(fakePorts.focuses, ['[data-action="next-context-question"]']);
+  assert.ok(events.indexOf('focus:[data-action="next-context-question"]') > events.indexOf('render'));
+});
+
+test('dispatch handles Practice in Context Word Help open/close and reading toggle', async () => {
+  const { shell, contextPractice, flushRender } = createRealContextHarness();
+
+  await shell.dispatch('context-practice', { pack: 'pack:beginner-1' });
+  await flushRender();
+  assert.equal(contextPractice.view().activeWordHelp, null);
+  assert.equal(contextPractice.view().showReading, false);
+
+  // Open Word Help via dataset shape ({ wordIndex: '2' })
+  assert.deepEqual(await shell.dispatch('context-word-help', { wordIndex: '2' }), { handled: true });
+  await flushRender();
+  assert.equal(contextPractice.view().activeWordHelp, 2);
+  assert.equal(contextPractice.view().wordHelp.activeWord.text, '本');
+
+  // Close Word Help via close-context-word-help
+  assert.deepEqual(await shell.dispatch('close-context-word-help'), { handled: true });
+  await flushRender();
+  assert.equal(contextPractice.view().activeWordHelp, null);
+  assert.equal(contextPractice.view().wordHelp.activeWord, null);
+
+  // Open Word Help via numeric payload (0) and ignore empty/invalid payloads
+  assert.deepEqual(await shell.dispatch('context-word-help', 0), { handled: true });
+  await flushRender();
+  assert.equal(contextPractice.view().activeWordHelp, 0);
+  assert.deepEqual(await shell.dispatch('context-word-help', ''), { handled: true });
+  assert.deepEqual(await shell.dispatch('context-word-help', { wordIndex: 'abc' }), { handled: true });
+  await flushRender();
+  assert.equal(contextPractice.view().activeWordHelp, 0);
+
+  // Toggle reading on and off
+  assert.deepEqual(await shell.dispatch('toggle-context-reading'), { handled: true });
+  await flushRender();
+  assert.equal(contextPractice.view().showReading, true);
+  assert.equal(contextPractice.view().reading, 'これはほんです。');
+
+  assert.deepEqual(await shell.dispatch('toggle-context-reading'), { handled: true });
+  await flushRender();
+  assert.equal(contextPractice.view().showReading, false);
+  assert.equal(contextPractice.view().reading, null);
+});
+
+test('dispatch next-context-question scrolls to top on advance/complete and toasts notices', async () => {
+  const { shell, contextPractice, fakePorts, events, getProfile, setSaveOutcome, flushRender } = createRealContextHarness();
+
+  await shell.dispatch('context-practice', { pack: 'pack:beginner-1' });
+  await flushRender();
+
+  // Advancing before choosing an answer toasts notice and does not scroll
+  events.length = 0;
+  fakePorts.toasts.length = 0;
+  const scrollsBefore = fakePorts.scrollTops;
+  assert.deepEqual(await shell.dispatch('next-context-question'), { handled: true });
+  await flushRender();
+  assert.equal(contextPractice.view().position, 0);
+  assert.equal(fakePorts.toasts.length, 1);
+  assert.match(fakePorts.toasts[0], /Choose an answer/);
+  assert.equal(fakePorts.scrollTops, scrollsBefore);
+
+  // Answer Q1 correctly and advance to Q2 -> scrolls to top after render
+  await shell.dispatch('context-choice', 'A');
+  await flushRender();
+  events.length = 0;
+  fakePorts.toasts.length = 0;
+  assert.deepEqual(await shell.dispatch('next-context-question'), { handled: true });
+  await flushRender();
+  assert.equal(contextPractice.view().position, 1);
+  assert.deepEqual(fakePorts.toasts, []);
+  assert.deepEqual(events, ['render', 'scrollTop']);
+
+  // Answer Q2 correctly and complete -> saves, toasts any save notice, and scrolls to top after render
+  setSaveOutcome({ ok: true, blocked: false, stale: false, notice: 'Saved to cloud.' });
+  await shell.dispatch('context-choice', 'A');
+  await flushRender();
+  events.length = 0;
+  fakePorts.toasts.length = 0;
+  assert.deepEqual(await shell.dispatch('next-context-question'), { handled: true });
+  await flushRender();
+  assert.equal(contextPractice.view().phase, 'done');
+  assert.ok(getProfile().contextPractice['pack:beginner-1']);
+  assert.deepEqual(fakePorts.toasts, ['Saved to cloud.']);
+  assert.equal(events.at(-1), 'scrollTop');
+  assert.ok(events.includes('render'));
+});
+
+test('dispatch next-context-question stays silent when completion save is stale', async () => {
+  const { shell, contextPractice, fakePorts, setSaveOutcome, flushRender } = createRealContextHarness();
+
+  await shell.dispatch('context-practice', { pack: 'pack:beginner-1' });
+  await flushRender();
+
+  // Complete Q1 and advance to Q2
+  await shell.dispatch('context-choice', 'A');
+  await shell.dispatch('next-context-question');
+  await flushRender();
+
+  // Answer Q2 and return a stale save outcome
+  await shell.dispatch('context-choice', 'A');
+  await flushRender();
+  setSaveOutcome({ ok: false, blocked: false, stale: true, notice: 'Ignored stale notice' });
+  fakePorts.toasts.length = 0;
+  const scrollsBefore = fakePorts.scrollTops;
+
+  assert.deepEqual(await shell.dispatch('next-context-question'), { handled: true });
+  await flushRender();
+  assert.deepEqual(fakePorts.toasts, []);
+  assert.equal(fakePorts.scrollTops, scrollsBefore);
+  assert.equal(contextPractice.view().phase, 'saving');
 });

@@ -610,6 +610,46 @@ export function createWorkspaceShell({
       if (out.notice) toast(out.notice);
       notifyLevelUnlocked(out.levelUnlocked);
     },
+    'context-choice'(payload) {
+      const choiceId = typeof payload === 'string'
+        ? payload
+        : (payload?.choice ?? payload?.contextChoice ?? payload?.value);
+      if (!choiceId) return;
+      const out = contextPractice?.choose?.(choiceId);
+      if (out?.ok) {
+        const cv = activeContextView();
+        if (cv?.canAdvance) {
+          requestFocus('[data-action="next-context-question"]', { preventScroll: true });
+        } else if (cv?.canStartFollowUp) {
+          requestFocus('[data-action="start-context-followup"]', { preventScroll: true });
+        }
+      }
+    },
+    'start-context-followup'() {
+      if (contextPractice?.startFollowUp?.()?.ok) {
+        requestScrollTop();
+      }
+    },
+    'toggle-context-reading'() {
+      contextPractice?.toggleReading?.();
+    },
+    'context-word-help'(payload) {
+      const raw = (payload && typeof payload === 'object')
+        ? (payload.wordIndex ?? payload.index ?? payload.value)
+        : payload;
+      if (raw === '' || raw == null) return;
+      const idx = Number(raw);
+      if (!Number.isNaN(idx)) contextPractice?.setWordHelp?.(idx);
+    },
+    'close-context-word-help'() {
+      contextPractice?.setWordHelp?.(null);
+    },
+    async 'next-context-question'() {
+      const out = await contextPractice?.next?.();
+      if (!out || out.stale) return;
+      if (out.notice) toast(out.notice);
+      if (out.advanced || out.completed) requestScrollTop();
+    },
   };
 
   async function dispatch(command, payload) {

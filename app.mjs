@@ -355,24 +355,6 @@ async function handleLegacyAction(action, button) {
     if (id) openSubject(id);
     return;
   }
-  if (action === 'start-context-followup') { if (contextPractice.startFollowUp().ok) afterRender(() => window.scrollTo(0, 0)); return; }
-  if (action === 'toggle-context-reading') { contextPractice.toggleReading(); return; }
-  if (action === 'context-word-help') {
-    const idx = Number(button.dataset.wordIndex);
-    if (!Number.isNaN(idx)) contextPractice.setWordHelp(idx);
-    return;
-  }
-  if (action === 'close-context-word-help') {
-    contextPractice.setWordHelp(null);
-    return;
-  }
-  if (action === 'next-context-question') {
-    const out = await contextPractice.next();
-    if (out.stale) return;
-    if (out.notice) toast(out.notice);
-    if (out.advanced || out.completed) afterRender(() => window.scrollTo(0, 0));
-    return;
-  }
   if (action === 'export') exportProgress();
   if (action === 'toggle-reminders') { await reviewNotifications.toggle(); return; }
   if (action === 'refresh-reminders') { await reviewNotifications.refresh(); return; }
@@ -424,18 +406,7 @@ function bind(){
  document.querySelectorAll('[data-context-choice]').forEach(b=>{
   b.onclick=()=>{
    const choiceId=b.dataset.contextChoice;
-   if(!choiceId)return;
-   const out=contextPractice.choose(choiceId);
-   if(out.ok){
-    afterRender(()=>{
-     const cv=activeContextView();
-     if(cv?.canAdvance){
-      $('[data-action="next-context-question"]')?.focus({preventScroll:true});
-     }else if(cv?.canStartFollowUp){
-      $('[data-action="start-context-followup"]')?.focus({preventScroll:true});
-     }
-    });
-   }
+   if(choiceId)shell.dispatch('context-choice', choiceId);
   };
  });
  if($('#answer-form'))$('#answer-form').onsubmit=e=>{e.preventDefault();const inputEl=$('#answer');shell.dispatch('submit-answer',inputEl?inputEl.value:'');};
@@ -523,7 +494,7 @@ window.addEventListener('keydown',e=>{
  const cv = activeContextView();
  if(e.key === 'Escape' && cv && cv.activeWordHelp !== null) {
   e.preventDefault();
-  contextPractice.setWordHelp(null);
+  shell.dispatch('close-context-word-help');
   return;
  }
  const sv = activeStudyView();
