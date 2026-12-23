@@ -85,9 +85,11 @@ const ports = {
       if (id) openSubject(id);
     }
   },
-  closeModal: () => {
+  closeModal: (name) => {
     const modal = $('#modal');
-    if (modal?.open) modal.close();
+    if (!modal?.open) return;
+    if (name === 'subject' && !modal.classList.contains('subject-dialog')) return;
+    modal.close();
   },
   download: (filename, text) => {
     const blob = new Blob([text], { type: 'application/json' });
@@ -120,11 +122,6 @@ const shell = createWorkspaceShell({
 });
 const activeStudyView = () => shell.activeStudyView();
 const activeContextView = () => shell.activeContextView();
-function notifyLevelUnlocked(level) {
-  if (level) {
-    setTimeout(() => toast(`Level ${level} is unlocked. New lessons are ready to grow.`), 0);
-  }
-}
 const glyph = (item, alt = 'radical image') => renderSubjectGlyph(item, alt, { resolveImage: curriculum.resolveImage });
 const prettyDate = timestamp => new Date(timestamp).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 function toast(message) { $('#toast').textContent = message; $('#toast').classList.add('visible'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),4500); }
@@ -295,7 +292,7 @@ function subjectDetails(item, context='detail') {
 function openSubject(id) {
   const item=curriculum.get(id); if(!item)return;
   const modal=$('#modal');modal.className='subject-dialog';modal.innerHTML=`<button class="modal-close" data-close aria-label="Close subject">${icon('close')}</button><span id="modal-title" class="sr-only">${esc(item.meaning)} details</span>${subjectDetails(item)}`;modal.showModal(); $('[data-close]',modal).onclick=()=>modal.close();
-  modal.querySelectorAll('[data-action="mark-known"]').forEach(b=>b.onclick=async()=>{const id=b.dataset.item;if(id)await markKnown(id);});
+  modal.querySelectorAll('[data-action="mark-known"]').forEach(b=>b.onclick=()=>{const id=b.dataset.item;if(id)shell.dispatch('mark-known',id);});
   modal.querySelectorAll('[data-action="view-subject"]').forEach(b=>b.onclick=()=>{const id=b.dataset.item;if(id)openSubject(id);});
 }
 function openProfiles() {
@@ -305,40 +302,6 @@ function openProfiles() {
  $('#guest-signin').onclick=()=>{modal.close();openAccount();};
  modal.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{if(!shell.leaveSession())return;const out=profileStore.selectGuest(b.dataset.profile);if(out.ok){modal.close();}else if(out.notice){toast(out.notice);}});
  $('#add-profile',modal).onsubmit=e=>{e.preventDefault();if(!shell.leaveSession())return;const name=$('#new-name').value.trim();if(!name)return;const out=profileStore.createGuest(name);if(out.ok){modal.close();toast(out.notice||`Welcome, ${name}. Your journey starts here.`);}else if(out.notice){toast(out.notice);}};
-}
-
-async function markKnown(itemId) {
-  const item = curriculum.get(itemId);
-  if (!item) return;
-  if (hasPassed(profile().progress[item.id])) { toast('Already at Guru or higher.'); return; }
-  const ok = window.confirm(`Mark “${item.meaning}” as Guru I? You’ll skip early Apprentice waits. Dependents can unlock. Later reviews stay on the light schedule (not burned).`);
-  if (!ok) return;
-  const outcome = await studySession.markKnown(itemId);
-  if (outcome.stale) return;
-  if (!outcome.ok) {
-    if (outcome.notice) toast(outcome.notice);
-    return;
-  }
-  notifyLevelUnlocked(outcome.levelUnlocked);
-  if (outcome.sessionEmptied) {
-    if ($('#modal').open) $('#modal').close();
-    shell.go('dashboard');
-    if (outcome.notice) toast(outcome.notice);
-    return;
-  }
-  if ($('#modal').open && $('#modal').classList.contains('subject-dialog')) $('#modal').close();
-  if (outcome.notice) toast(outcome.notice);
-}
-
-async function graduatePlacementLevel() {
-  const sv = activeStudyView();
-  const candidates = sv?.completion?.graduateCandidates;
-  const level = sv?.completion?.graduateLevel;
-  if (!candidates?.length) return;
-  if (!window.confirm(`Also mark ${candidates.length} more unlocked subject${candidates.length === 1 ? '' : 's'} on Level ${level} as Guru I?`)) return;
-  const out = await studySession.graduatePlacement();
-  notifyLevelUnlocked(out.levelUnlocked);
-  if (out.notice) toast(out.notice);
 }
 
 function showRetryTooltip(message) {
@@ -410,8 +373,6 @@ async function handleLegacyAction(action, button) {
     if (out.advanced || out.completed) afterRender(() => window.scrollTo(0, 0));
     return;
   }
-  if (action === 'mark-known') { const id = button.dataset.item; if (id) await markKnown(id); }
-  if (action === 'graduate-level') await graduatePlacementLevel();
   if (action === 'export') exportProgress();
   if (action === 'toggle-reminders') { await reviewNotifications.toggle(); return; }
   if (action === 'refresh-reminders') { await reviewNotifications.refresh(); return; }

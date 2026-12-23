@@ -10,6 +10,7 @@ import {
 } from '../workspace-shell.mjs';
 import { createCurriculum } from '../curriculum.mjs';
 import { createStudySession } from '../study-session.mjs';
+import { createProfileStore } from '../profile.mjs';
 import { newProfile } from '../engine.mjs';
 
 function createFakeBrowser({ hash = '', pathname = '/', search = '' } = {}) {
@@ -70,6 +71,7 @@ function createFakePorts({ onEvent } = {}) {
   const retryPrompts = [];
   let retryDismissals = 0;
   const modals = [];
+  const closedModals = [];
   const downloads = [];
   let scrollTops = 0;
   let modalCloses = 0;
@@ -111,9 +113,10 @@ function createFakePorts({ onEvent } = {}) {
       modals.push({ name, payload });
       record('openModal', { name, payload });
     },
-    closeModal() {
+    closeModal(name) {
       modalCloses++;
-      record('closeModal');
+      closedModals.push(name ?? null);
+      record('closeModal', name ?? null);
     },
     download(filename, text) {
       downloads.push({ filename, text });
@@ -143,6 +146,7 @@ function createFakePorts({ onEvent } = {}) {
     focuses,
     retryPrompts,
     modals,
+    closedModals,
     downloads,
     get retryDismissals() { return retryDismissals; },
     get scrollTops() { return scrollTops; },
@@ -1330,4 +1334,260 @@ test('dispatch auto-dismisses milestone after 3s on clock port and cancels timer
   await flushRender();
   assert.equal(studySession.view().active, false);
   assert.equal(fakePorts.pendingTimerCount, 0);
+});
+
+function createMemoryStorage() {
+  const map = new Map();
+  return {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k),
+  };
+}
+
+async function createRealWorkspaceHarness({ subjects, progress = {}, hash = '#dashboard' } = {}) {
+  const browser = createFakeBrowser({ hash });
+  const events = [];
+  const fakePorts = createFakePorts({
+    onEvent(name, value) {
+      events.push(value === undefined ? name : `${name}:${value}`);
+    },
+  });
+  const levels = [...new Set(subjects.map((s) => s.level))].sort((a, b) => a - b);
+  const curriculum = createCurriculum({
+    subjects,
+    availableLevels: levels,
+    loadedLevels: levels,
+  });
+  const storage = createMemoryStorage();
+  const scheduler = createRenderScheduler(() => {
+    events.push('render');
+  });
+  const profileStore = createProfileStore({
+    storage,
+    events: null,
+    newProfile,
+    hooks: { onChange: scheduler.schedule },
+  });
+  await profileStore.start();
+  if (Object.keys(progress).length) {
+    const out = await profileStore.save((p) => ({ ...p, progress: structuredClone(progress) }));
+    assert.equal(out.ok, true);
+  }
+  const reviewStore = createMemoryStorage();
+  const studySession = createStudySession({
+    getCurriculum: () => curriculum,
+    getProfile: () => profileStore.view().profile,
+    saveProfile: profileStore.save,
+    reviewStore,
+    onChange: scheduler.schedule,
+    now: () => fakePorts.ports.clock.now(),
+    random: () => 0,
+  });
+  const contextPractice = createFakeSession();
+  const shell = createWorkspaceShell({
+    win: browser.win,
+    profileStore,
+    studySession,
+    contextPractice,
+    getCurriculum: () => curriculum,
+    ports: fakePorts.ports,
+    onRender: scheduler.schedule,
+    afterRender: scheduler.afterRender,
+  });
+  shell.init();
+  await Promise.resolve();
+  events.length = 0;
+
+  return {
+    browser,
+    events,
+    fakePorts,
+    curriculum,
+    profileStore,
+    studySession,
+    shell,
+    profile: () => profileStore.view().profile,
+    flushRender: () => Promise.resolve(),
+  };
+}
+
+test('dispatch mark-known enforces Guru guard, respects declined confirmation, and closes Subject modal on success', async () => {
+  const subjects = [
+    { id: 'r1', type: 'radical', level: 1, character: '一', meaning: 'Ground', meanings: ['Ground'] },
+    { id: 'r2', type: 'radical', level: 1, character: '丨', meaning: 'Stick', meanings: ['Stick'] },
+  ];
+  const { shell, profile, fakePorts, flushRender } = await createRealWorkspaceHarness({
+    subjects,
+    progress: { r1: { stage: 5, passedAt: 500_000, availableAt: 2_000_000 } },
+  });
+
+  // 1. Guru guard refuses without asking confirmation
+  assert.deepEqual(await shell.dispatch('mark-known', { item: 'r1' }), { handled: true });
+  await flushRender();
+  assert.deepEqual(fakePorts.confirms, []);
+  assert.deepEqual(fakePorts.toasts, ['Already at Guru or higher.']);
+  assert.equal(fakePorts.modalCloses, 0);
+
+  // 2. Declined confirmation changes nothing
+  fakePorts.toasts.length = 0;
+  fakePorts.setConfirm(false);
+  assert.deepEqual(await shell.dispatch('mark-known', 'r2'), { handled: true });
+  await flushRender();
+  assert.equal(fakePorts.confirms.length, 1);
+  assert.match(fakePorts.confirms[0], /Mark “Stick” as Guru I\?/);
+  assert.equal(profile().progress.r2, undefined);
+  assert.deepEqual(fakePorts.toasts, []);
+  assert.equal(fakePorts.modalCloses, 0);
+
+  // 3. Confirmed mark-known saves Guru I, closes Subject modal, and toasts
+  fakePorts.setConfirm(true);
+  assert.deepEqual(await shell.dispatch('mark-known', { item: 'r2' }), { handled: true });
+  await flushRender();
+  assert.equal(profile().progress.r2.stage, 5);
+  assert.deepEqual(fakePorts.closedModals, ['subject']);
+  assert.deepEqual(fakePorts.toasts, ['“Stick” is Guru I. Dependents can unlock.']);
+});
+
+test('dispatch mark-known on the last Lesson Subject closes modal, routes to dashboard, and toasts', async () => {
+  const subjects = [
+    { id: 'r1', type: 'radical', level: 1, character: '一', meaning: 'Ground', meanings: ['Ground'] },
+  ];
+  const { shell, studySession, profile, fakePorts, flushRender } = await createRealWorkspaceHarness({
+    subjects,
+    hash: '#library',
+  });
+
+  await shell.dispatch('lessons');
+  await flushRender();
+  assert.equal(studySession.view().active, true);
+  assert.equal(studySession.view().mode, 'lesson');
+  assert.equal(studySession.view().phase, 'learn');
+
+  fakePorts.toasts.length = 0;
+  fakePorts.closedModals.length = 0;
+  fakePorts.setConfirm(true);
+  assert.deepEqual(await shell.dispatch('mark-known', { item: 'r1' }), { handled: true });
+  await flushRender();
+
+  assert.equal(profile().progress.r1.stage, 5);
+  assert.equal(studySession.view().active, false);
+  assert.equal(shell.state().view, 'dashboard');
+  assert.deepEqual(fakePorts.closedModals, [null]);
+  assert.deepEqual(fakePorts.toasts, ['“Ground” is Guru I. No lessons left in this batch.']);
+});
+
+test('dispatch mark-known toasts level unlock when marking a Subject known unlocks the next level', async () => {
+  const subjects = [
+    {
+      id: 'k1',
+      type: 'kanji',
+      level: 1,
+      character: '一',
+      meaning: 'One',
+      meanings: ['One'],
+      readingType: 'onyomi',
+      onyomi: ['いち'],
+      readings: ['いち'],
+    },
+    { id: 'r2', type: 'radical', level: 2, character: '二', meaning: 'Two', meanings: ['Two'] },
+  ];
+  const { shell, profile, fakePorts, flushRender } = await createRealWorkspaceHarness({ subjects });
+
+  fakePorts.setConfirm(true);
+  assert.deepEqual(await shell.dispatch('mark-known', 'k1'), { handled: true });
+  await flushRender();
+
+  assert.equal(profile().progress.k1.stage, 5);
+  assert.deepEqual(fakePorts.toasts, [
+    'Level 2 is unlocked. New lessons are ready to grow.',
+    '“One” is Guru I. Dependents can unlock.',
+  ]);
+});
+
+test('dispatch mark-known stays silent on stale save and toasts notice on save failure', async () => {
+  const subjects = [
+    { id: 'r1', type: 'radical', level: 1, character: '一', meaning: 'Ground', meanings: ['Ground'] },
+  ];
+  const { shell, fakePorts, setSaveOutcome, flushRender } = createRealStudyHarness({ subjects });
+  fakePorts.setConfirm(true);
+
+  // Stale save -> silent, does not close modal
+  setSaveOutcome({ ok: false, blocked: false, stale: true, notice: 'Ignored stale notice' });
+  assert.deepEqual(await shell.dispatch('mark-known', 'r1'), { handled: true });
+  await flushRender();
+  assert.deepEqual(fakePorts.toasts, []);
+  assert.equal(fakePorts.modalCloses, 0);
+
+  // Failed save -> toasts notice, does not close modal
+  setSaveOutcome({ ok: false, blocked: false, stale: false, notice: 'Cloud is offline.' });
+  assert.deepEqual(await shell.dispatch('mark-known', 'r1'), { handled: true });
+  await flushRender();
+  assert.deepEqual(fakePorts.toasts, ['Cloud is offline.']);
+  assert.equal(fakePorts.modalCloses, 0);
+});
+
+test('dispatch graduate-level handles declined and confirmed Placement graduation with level unlock', async () => {
+  const subjects = [
+    ...Array.from({ length: 12 }, (_, idx) => ({
+      id: `k${idx + 1}`,
+      type: 'kanji',
+      level: 1,
+      character: String.fromCodePoint(0x4e00 + idx),
+      meaning: `Kanji ${idx + 1}`,
+      meanings: [`Kanji ${idx + 1}`],
+      readingType: 'onyomi',
+      onyomi: ['いち'],
+      readings: ['いち'],
+    })),
+    { id: 'r2', type: 'radical', level: 2, character: '二', meaning: 'Two', meanings: ['Two'] },
+  ];
+  const { shell, studySession, profile, fakePorts, flushRender } = await createRealWorkspaceHarness({ subjects });
+
+  // Start Placement and answer all 10 sampled kanji correctly
+  await shell.dispatch('placement');
+  await flushRender();
+  assert.equal(studySession.view().mode, 'placement');
+  assert.equal(studySession.view().phase, 'quiz');
+
+  while (studySession.view().phase === 'quiz') {
+    const v = studySession.view();
+    const ans = v.kind === 'reading' ? v.item.readings[0] : v.item.meaning;
+    await shell.dispatch('submit-answer', ans);
+    await shell.dispatch('continue-answer');
+    await flushRender();
+  }
+
+  assert.equal(studySession.view().phase, 'done');
+  assert.equal(studySession.view().completion.graduateCandidates.length, 2);
+  assert.equal(studySession.view().completion.graduateLevel, 1);
+  const candidateIds = studySession.view().completion.graduateCandidates.map((s) => s.id);
+
+  // 1. Declined confirmation changes nothing
+  fakePorts.toasts.length = 0;
+  fakePorts.confirms.length = 0;
+  fakePorts.setConfirm(false);
+  assert.deepEqual(await shell.dispatch('graduate-level'), { handled: true });
+  await flushRender();
+  assert.deepEqual(fakePorts.confirms, [
+    'Also mark 2 more unlocked subjects on Level 1 as Guru I?',
+  ]);
+  assert.deepEqual(fakePorts.toasts, []);
+  assert.equal(studySession.view().completion.graduateCandidates.length, 2);
+  for (const id of candidateIds) {
+    assert.equal(profile().progress[id], undefined);
+  }
+
+  // 2. Confirmed graduation marks remaining candidates Guru I, unlocks Level 2, and toasts both
+  fakePorts.setConfirm(true);
+  assert.deepEqual(await shell.dispatch('graduate-level'), { handled: true });
+  await flushRender();
+  assert.equal(studySession.view().completion.graduateCandidates.length, 0);
+  for (const id of candidateIds) {
+    assert.equal(profile().progress[id].stage, 5);
+  }
+  assert.deepEqual(fakePorts.toasts, [
+    'Level 2 is unlocked. New lessons are ready to grow.',
+    'Marked 2 more Level 1 subjects Guru I.',
+  ]);
 });
