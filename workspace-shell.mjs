@@ -145,8 +145,6 @@ export function createWorkspaceShell({
   const currentCurriculum = () => (typeof getCurriculum === 'function' ? getCurriculum() : curriculum);
   const requestFocus = (selector, options) => afterRender(() => focus(selector, options));
   const requestScrollTop = () => afterRender(() => scrollTop());
-  // Keep unused-for-now port referenced so the constructor contract is wired cleanly for ticket 14.
-  void openModal;
   let milestoneTimer = null;
   let view = 'dashboard';
   let filter = 'radical';
@@ -713,6 +711,63 @@ export function createWorkspaceShell({
       if (!leaveSession()) return;
       teardownAllSessions();
       reloadPage();
+    },
+    async 'retry-cloud'() {
+      const out = await profileStore?.retry?.();
+      if (!out) return;
+      if (out.needsAuth) openModal('account');
+      else if (out.notice) toast(out.notice);
+    },
+    async 'reload-cloud'() {
+      const hasPending = Boolean(profileStore?.view?.()?.cloud?.hasPending);
+      if (hasPending && !confirm('Load the latest cloud copy and discard this device’s unsynced changes? Export a backup first if you want to keep both.')) {
+        return;
+      }
+      const out = await profileStore?.reload?.();
+      if (out?.notice) toast(out.notice);
+    },
+    async 'upload-guest'() {
+      const out = await profileStore?.transferGuestToCloud?.();
+      if (out?.notice) toast(out.notice);
+    },
+    account() {
+      openModal('account');
+    },
+    'change-password'() {
+      openModal('account', { mode: 'new-password' });
+    },
+    profiles() {
+      openModal('profiles');
+    },
+    'view-subject'(payload) {
+      const id = typeof payload === 'string' ? payload : (payload?.item ?? payload?.id);
+      if (id) openModal('subject', { id });
+    },
+    async 'toggle-reminders'() {
+      await reviewReminder?.toggle?.();
+    },
+    async 'refresh-reminders'() {
+      await reviewReminder?.refresh?.();
+    },
+    'prev-dashboard-level'() {
+      const curr = currentCurriculum();
+      const p = profileStore?.view?.()?.profile;
+      if (!curr || !p) return;
+      const userLvl = curr.learnerLevel(p);
+      const avail = (curr.availableLevels.length ? curr.availableLevels : [userLvl]).filter((l) => l <= userLvl);
+      const minLvl = avail[0] || 1;
+      const cur = dashboardLevel == null || dashboardLevel > userLvl || dashboardLevel < minLvl ? userLvl : dashboardLevel;
+      if (cur > minLvl) setDashboardLevel(cur - 1);
+    },
+    'next-dashboard-level'() {
+      const curr = currentCurriculum();
+      const p = profileStore?.view?.()?.profile;
+      if (!curr || !p) return;
+      const userLvl = curr.learnerLevel(p);
+      const avail = (curr.availableLevels.length ? curr.availableLevels : [userLvl]).filter((l) => l <= userLvl);
+      const minLvl = avail[0] || 1;
+      const cur = dashboardLevel == null || dashboardLevel > userLvl || dashboardLevel < minLvl ? userLvl : dashboardLevel;
+      if (cur < userLvl) setDashboardLevel(cur + 1);
     },
   };
 

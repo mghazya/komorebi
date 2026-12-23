@@ -283,7 +283,7 @@ function openSubject(id) {
   const item=curriculum.get(id); if(!item)return;
   const modal=$('#modal');modal.className='subject-dialog';modal.innerHTML=`<button class="modal-close" data-close aria-label="Close subject">${icon('close')}</button><span id="modal-title" class="sr-only">${esc(item.meaning)} details</span>${subjectDetails(item)}`;modal.showModal(); $('[data-close]',modal).onclick=()=>modal.close();
   modal.querySelectorAll('[data-action="mark-known"]').forEach(b=>b.onclick=()=>{const id=b.dataset.item;if(id)shell.dispatch('mark-known',id);});
-  modal.querySelectorAll('[data-action="view-subject"]').forEach(b=>b.onclick=()=>{const id=b.dataset.item;if(id)openSubject(id);});
+  modal.querySelectorAll('[data-action="view-subject"]').forEach(b=>b.onclick=()=>{const id=b.dataset.item;if(id)shell.dispatch('view-subject',id);});
 }
 function openProfiles() {
  const pv = profileStore.view();
@@ -331,44 +331,12 @@ async function importProgress(file) {
     toast(out.notice);
   }
 }
-async function handleLegacyAction(action, button) {
-  if (shell.busy()) return;
-  if (action === 'account') openAccount();
-  if (action === 'change-password') openAccount('new-password');
-  if (action === 'retry-cloud') { const out = await profileStore.retry(); if (out.needsAuth) openAccount(); else if (out.notice) toast(out.notice); }
-  if (action === 'reload-cloud') await confirmAndReloadCloud();
-  if (action === 'upload-guest') { const out = await profileStore.transferGuestToCloud(); if (out.notice) toast(out.notice); }
-  if (action === 'profiles') openProfiles();
-  if (action === 'view-subject') {
-    const id = button.dataset.item;
-    if (id) openSubject(id);
-    return;
-  }
-  if (action === 'toggle-reminders') { await reviewNotifications.toggle(); return; }
-  if (action === 'refresh-reminders') { await reviewNotifications.refresh(); return; }
-  if (action === 'prev-dashboard-level') {
-    const userLvl = curriculum.learnerLevel(profile());
-    const avail = (curriculum.availableLevels.length ? curriculum.availableLevels : [userLvl]).filter((l) => l <= userLvl);
-    const minLvl = avail[0] || 1;
-    const cur = shell.state().dashboardLevel || userLvl;
-    if (cur > minLvl) shell.setDashboardLevel(cur - 1);
-    return;
-  }
-  if (action === 'next-dashboard-level') {
-    const userLvl = curriculum.learnerLevel(profile());
-    const cur = shell.state().dashboardLevel || userLvl;
-    if (cur < userLvl) shell.setDashboardLevel(cur + 1);
-    return;
-  }
-}
 $('#app').addEventListener('click', async (event) => {
   const button = event.target?.closest?.('[data-action]');
   if (!button || !$('#app').contains(button)) return;
   const action = button.dataset.action;
   if (!action) return;
-  const out = await shell.dispatch(action, { ...button.dataset });
-  if (out.handled) return;
-  await handleLegacyAction(action, button);
+  await shell.dispatch(action, { ...button.dataset });
 });
 function bind(){
  document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>shell.dispatch('nav',b.dataset.nav));
@@ -377,7 +345,7 @@ function bind(){
  document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{shell.dispatch('set-filter',b.dataset.filter);});
  document.querySelectorAll('[data-page]').forEach(b=>b.onclick=async()=>{const out=await shell.dispatch('library-page',b.dataset.page);if(out.handled&&!out.busy)afterRender(()=>$('.library-count')?.scrollIntoView({block:'nearest'}));});
  if($('#library-level'))$('#library-level').onchange=e=>{shell.dispatch('library-level',e.target.value==='all'?'all':Number(e.target.value));};
- document.querySelectorAll('[data-item]:not([data-action])').forEach(b=>b.onclick=()=>openSubject(b.dataset.item));
+ document.querySelectorAll('[data-item]:not([data-action])').forEach(b=>b.onclick=()=>shell.dispatch('view-subject',b.dataset.item));
  document.querySelectorAll('[data-batch]').forEach(b=>b.onclick=()=>shell.dispatch('set-batch-size',Number(b.dataset.batch)));
  document.querySelectorAll('[data-daily-target]').forEach(b=>b.onclick=()=>shell.dispatch('set-daily-target',Number(b.dataset.dailyTarget)));
  document.querySelectorAll('[data-review-batch]').forEach(b=>b.onclick=()=>shell.dispatch('set-review-batch-size',Number(b.dataset.reviewBatch)));
@@ -420,12 +388,6 @@ function bind(){
  if($('#days-studied-form'))$('#days-studied-form').onsubmit=e=>{e.preventDefault();shell.dispatch('set-days-studied',$('#days-studied-input').value);};
  if($('#import-file'))$('#import-file').onchange=e=>importProgress(e.target.files[0]);
 }
-async function confirmAndReloadCloud(){
- const c=profileStore.view().cloud;
- if(c.hasPending&&!window.confirm('Load the latest cloud copy and discard this device’s unsynced changes? Export a backup first if you want to keep both.'))return;
- const out=await profileStore.reload();
- if(out.notice)toast(out.notice);
-}
 function openAccount(mode='signin'){
  const modal=$('#modal');if(modal.open)modal.close();modal.className='auth-dialog';
  const pv=profileStore.view();
@@ -436,7 +398,7 @@ function openAccount(mode='signin'){
  if((mode==='new-password'||mode==='recovery')&&!pv.cloud.signedIn){toast('Sign in to change your password.');mode='signin';}
  if(pv.cloud.signedIn&&mode!=='new-password'&&mode!=='recovery'){
   modal.innerHTML=renderCloudAccountModal({mode,configured:true,signedIn:true,profileName:pv.profile.name,email:pv.cloud.email||'',error:pv.cloud.error||''});
-  modal.showModal();$('[data-close]',modal).onclick=()=>modal.close();$('#cloud-export').onclick=()=>shell.dispatch('export');$('#change-password').onclick=()=>openAccount('new-password');$('#refresh-cloud').onclick=async()=>{if(!shell.leaveSession())return;modal.close();await confirmAndReloadCloud();};
+  modal.showModal();$('[data-close]',modal).onclick=()=>modal.close();$('#cloud-export').onclick=()=>shell.dispatch('export');$('#change-password').onclick=()=>openAccount('new-password');$('#refresh-cloud').onclick=async()=>{if(!shell.leaveSession())return;modal.close();await shell.dispatch('reload-cloud');};
   $('#signout').onclick=async()=>{if(!shell.leaveSession())return;$('#signout').disabled=true;const out=await profileStore.signOut();if(!out.ok){$('#auth-error').textContent=out.notice||out.error||'Sign-out failed.';$('#signout').disabled=false;return;}modal.close();};return;
  }
  // 'new-password' = signed-in change (current password required, no email). 'recovery' = arriving from a

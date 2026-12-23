@@ -2174,3 +2174,200 @@ test('dispatch reload-page leaves active session through the shell before callin
   assert.equal(studySession.view().active, false);
   assert.equal(fakePorts.reloads, 2);
 });
+
+test('dispatch handles Cloud Account recovery commands: retry-cloud, reload-cloud, upload-guest', async () => {
+  const browser = createFakeBrowser();
+  const fakePorts = createFakePorts();
+  let retryOutcome = { ok: false, needsAuth: true, notice: 'Sign in again.' };
+  let reloadOutcome = { ok: true, notice: null };
+  let uploadOutcome = { ok: true, notice: 'Your guest progress is now saved to your account.' };
+  let retryCalls = 0;
+  let reloadCalls = 0;
+  let uploadCalls = 0;
+
+  const profileStore = createFakeProfileStore({
+    cloud: { hasPending: false },
+  });
+  profileStore.retry = async () => {
+    retryCalls++;
+    return retryOutcome;
+  };
+  profileStore.reload = async () => {
+    reloadCalls++;
+    return reloadOutcome;
+  };
+  profileStore.transferGuestToCloud = async () => {
+    uploadCalls++;
+    return uploadOutcome;
+  };
+
+  const shell = createWorkspaceShell({
+    win: browser.win,
+    profileStore,
+    ports: fakePorts.ports,
+  });
+
+  // retry-cloud with needsAuth opens the account modal instead of toasting
+  assert.deepEqual(await shell.dispatch('retry-cloud'), { handled: true });
+  assert.equal(retryCalls, 1);
+  assert.deepEqual(fakePorts.modals, [{ name: 'account', payload: undefined }]);
+  assert.deepEqual(fakePorts.toasts, []);
+
+  // retry-cloud without needsAuth toasts the notice when present
+  retryOutcome = { ok: false, needsAuth: false, notice: 'Could not reach cloud.' };
+  assert.deepEqual(await shell.dispatch('retry-cloud'), { handled: true });
+  assert.equal(retryCalls, 2);
+  assert.equal(fakePorts.modals.length, 1);
+  assert.deepEqual(fakePorts.toasts, ['Could not reach cloud.']);
+
+  // retry-cloud with no notice neither opens modal nor toasts
+  retryOutcome = { ok: true, needsAuth: false, notice: null };
+  assert.deepEqual(await shell.dispatch('retry-cloud'), { handled: true });
+  assert.equal(retryCalls, 3);
+  assert.equal(fakePorts.modals.length, 1);
+  assert.equal(fakePorts.toasts.length, 1);
+
+  // reload-cloud without pending changes skips confirmation, reloads, and toasts notice
+  reloadOutcome = { ok: false, notice: 'Cloud reload failed.' };
+  assert.deepEqual(await shell.dispatch('reload-cloud'), { handled: true });
+  assert.deepEqual(fakePorts.confirms, []);
+  assert.equal(reloadCalls, 1);
+  assert.equal(fakePorts.toasts.at(-1), 'Cloud reload failed.');
+
+  // reload-cloud with pending changes and declined confirmation does not reload or toast
+  profileStore.setView({ cloud: { hasPending: true } });
+  fakePorts.setConfirm(false);
+  const toastsBeforeDecline = fakePorts.toasts.length;
+  assert.deepEqual(await shell.dispatch('reload-cloud'), { handled: true });
+  assert.equal(fakePorts.confirms.length, 1);
+  assert.match(fakePorts.confirms[0], /discard this device’s unsynced changes/);
+  assert.equal(reloadCalls, 1);
+  assert.equal(fakePorts.toasts.length, toastsBeforeDecline);
+
+  // reload-cloud with pending changes and accepted confirmation reloads and toasts notice
+  fakePorts.setConfirm(true);
+  reloadOutcome = { ok: true, notice: 'Cloud copy loaded.' };
+  assert.deepEqual(await shell.dispatch('reload-cloud'), { handled: true });
+  assert.equal(fakePorts.confirms.length, 2);
+  assert.equal(reloadCalls, 2);
+  assert.equal(fakePorts.toasts.at(-1), 'Cloud copy loaded.');
+
+  // upload-guest calls transferGuestToCloud and toasts notice
+  assert.deepEqual(await shell.dispatch('upload-guest'), { handled: true });
+  assert.equal(uploadCalls, 1);
+  assert.equal(fakePorts.toasts.at(-1), 'Your guest progress is now saved to your account.');
+});
+
+test('dispatch routes modal commands through the openModal port: account, change-password, profiles, view-subject', async () => {
+  const browser = createFakeBrowser();
+  const fakePorts = createFakePorts();
+
+  const shell = createWorkspaceShell({
+    win: browser.win,
+    ports: fakePorts.ports,
+  });
+
+  assert.deepEqual(await shell.dispatch('account'), { handled: true });
+  assert.deepEqual(await shell.dispatch('change-password'), { handled: true });
+  assert.deepEqual(await shell.dispatch('profiles'), { handled: true });
+  assert.deepEqual(await shell.dispatch('view-subject', 'k-1'), { handled: true });
+  assert.deepEqual(await shell.dispatch('view-subject', { item: 'r-ground' }), { handled: true });
+  assert.deepEqual(await shell.dispatch('view-subject', { id: 'v-one' }), { handled: true });
+  // Empty or missing subject id is ignored
+  assert.deepEqual(await shell.dispatch('view-subject', {}), { handled: true });
+  assert.deepEqual(await shell.dispatch('view-subject', ''), { handled: true });
+
+  assert.deepEqual(fakePorts.modals, [
+    { name: 'account', payload: undefined },
+    { name: 'account', payload: { mode: 'new-password' } },
+    { name: 'profiles', payload: undefined },
+    { name: 'subject', payload: { id: 'k-1' } },
+    { name: 'subject', payload: { id: 'r-ground' } },
+    { name: 'subject', payload: { id: 'v-one' } },
+  ]);
+});
+
+test('dispatch routes Review Reminder commands to reviewReminder.toggle() and refresh()', async () => {
+  const browser = createFakeBrowser();
+  const profileStore = createFakeProfileStore();
+  const fakePorts = createFakePorts();
+  const calls = [];
+  const reviewReminder = {
+    async toggle() { calls.push('toggle'); },
+    async refresh() { calls.push('refresh'); },
+  };
+
+  const shell = createWorkspaceShell({
+    win: browser.win,
+    profileStore,
+    reviewReminder,
+    ports: fakePorts.ports,
+  });
+
+  assert.deepEqual(await shell.dispatch('toggle-reminders'), { handled: true });
+  assert.deepEqual(await shell.dispatch('refresh-reminders'), { handled: true });
+  assert.deepEqual(calls, ['toggle', 'refresh']);
+
+  // While busy, reminder commands are silently rejected
+  profileStore.setView({ busy: true, busyMessage: 'Syncing…' });
+  assert.deepEqual(await shell.dispatch('toggle-reminders'), { handled: true, busy: true });
+  assert.deepEqual(await shell.dispatch('refresh-reminders'), { handled: true, busy: true });
+  assert.deepEqual(calls, ['toggle', 'refresh']);
+});
+
+test('dispatch handles prev-dashboard-level and next-dashboard-level within learner bounds', async () => {
+  const subjects = [
+    { id: 'k1', type: 'kanji', level: 1, character: '一', meaning: 'One', meanings: ['One'] },
+    { id: 'k2', type: 'kanji', level: 2, character: '二', meaning: 'Two', meanings: ['Two'] },
+    { id: 'k3', type: 'kanji', level: 3, character: '三', meaning: 'Three', meanings: ['Three'] },
+  ];
+  // Learner has passed level 1 and level 2 kanji -> learnerLevel is 3
+  const curriculum = createCurriculum({ subjects, availableLevels: [1, 2, 3], loadedLevels: [1, 2, 3] });
+  const profileStore = createFakeProfileStore({
+    profile: {
+      progress: {
+        k1: { stage: 5 },
+        k2: { stage: 5 },
+      },
+    },
+  });
+  let renders = 0;
+
+  const shell = createWorkspaceShell({
+    win: createFakeBrowser().win,
+    profileStore,
+    getCurriculum: () => curriculum,
+    onRender: () => { renders++; },
+  });
+
+  // Starts at default (null -> learnerLevel 3); next-dashboard-level is a no-op
+  assert.deepEqual(await shell.dispatch('next-dashboard-level'), { handled: true });
+  assert.equal(shell.state().dashboardLevel, null);
+  assert.equal(renders, 0);
+
+  // Step down from 3 -> 2 -> 1, then stop at minLevel (1)
+  assert.deepEqual(await shell.dispatch('prev-dashboard-level'), { handled: true });
+  assert.equal(shell.state().dashboardLevel, 2);
+  assert.equal(renders, 1);
+
+  assert.deepEqual(await shell.dispatch('prev-dashboard-level'), { handled: true });
+  assert.equal(shell.state().dashboardLevel, 1);
+  assert.equal(renders, 2);
+
+  assert.deepEqual(await shell.dispatch('prev-dashboard-level'), { handled: true });
+  assert.equal(shell.state().dashboardLevel, 1);
+  assert.equal(renders, 2);
+
+  // Step back up 1 -> 2 -> 3, then stop at learnerLevel (3)
+  assert.deepEqual(await shell.dispatch('next-dashboard-level'), { handled: true });
+  assert.equal(shell.state().dashboardLevel, 2);
+  assert.equal(renders, 3);
+
+  assert.deepEqual(await shell.dispatch('next-dashboard-level'), { handled: true });
+  assert.equal(shell.state().dashboardLevel, 3);
+  assert.equal(renders, 4);
+
+  assert.deepEqual(await shell.dispatch('next-dashboard-level'), { handled: true });
+  assert.equal(shell.state().dashboardLevel, 3);
+  assert.equal(renders, 4);
+});
