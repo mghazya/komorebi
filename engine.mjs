@@ -80,6 +80,7 @@ export function statusFor(item, profile, now = Date.now(), ctx = {}) {
   return {
     state,
     stage,
+    passed: hasPassed(record),
     stageName: STAGE_NAMES[stage] || STAGE_NAMES[0],
     availableAt: stage > 0 && stage < 9 ? record.availableAt : null,
     unmetDependencies,

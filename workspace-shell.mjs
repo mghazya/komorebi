@@ -572,32 +572,31 @@ export function createWorkspaceShell({
       if (activeStudyView()) studySession?.dismissMilestone?.();
     },
     async 'mark-known'(payload) {
-      const itemId = typeof payload === 'string' ? payload : (payload?.item ?? payload?.id);
+      const subjectId = typeof payload === 'string' ? payload : (payload?.item ?? payload?.id);
       const curr = currentCurriculum();
-      const item = itemId ? curr?.get?.(itemId) : null;
+      const subject = subjectId ? curr?.get?.(subjectId) : null;
       const p = profileStore?.view?.()?.profile;
-      if (!item || !p) return;
-      if (curr.statusOf(item, p, clock.now()).stage >= 5) {
+      if (!subject || !p) return;
+      if (curr.statusOf(subject, p, clock.now()).passed) {
         toast('Already at Guru or higher.');
         return;
       }
-      const ok = confirm(`Mark “${item.meaning}” as Guru I? You’ll skip early Apprentice waits. Dependents can unlock. Later reviews stay on the light schedule (not burned).`);
+      const ok = confirm(`Mark “${subject.meaning}” as Guru I? You’ll skip early Apprentice waits. Dependents can unlock. Later reviews stay on the light schedule (not burned).`);
       if (!ok) return;
-      const outcome = await studySession?.markKnown?.(itemId);
+      const outcome = await studySession?.markKnown?.(subjectId);
       if (!outcome || outcome.stale) return;
       if (!outcome.ok) {
         if (outcome.notice) toast(outcome.notice);
         return;
       }
-      notifyLevelUnlocked(outcome.levelUnlocked);
       if (outcome.sessionEmptied) {
         closeModal();
         go('dashboard');
-        if (outcome.notice) toast(outcome.notice);
-        return;
+      } else {
+        closeModal('subject');
       }
-      closeModal('subject');
       if (outcome.notice) toast(outcome.notice);
+      notifyLevelUnlocked(outcome.levelUnlocked);
     },
     async 'graduate-level'() {
       const sv = activeStudyView();
@@ -608,8 +607,8 @@ export function createWorkspaceShell({
       if (!ok) return;
       const out = await studySession?.graduatePlacement?.();
       if (!out || out.stale) return;
-      notifyLevelUnlocked(out.levelUnlocked);
       if (out.notice) toast(out.notice);
+      notifyLevelUnlocked(out.levelUnlocked);
     },
   };
 

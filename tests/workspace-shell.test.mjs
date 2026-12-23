@@ -1416,17 +1416,22 @@ test('dispatch mark-known enforces Guru guard, respects declined confirmation, a
   const subjects = [
     { id: 'r1', type: 'radical', level: 1, character: '一', meaning: 'Ground', meanings: ['Ground'] },
     { id: 'r2', type: 'radical', level: 1, character: '丨', meaning: 'Stick', meanings: ['Stick'] },
+    { id: 'r3', type: 'radical', level: 1, character: '丶', meaning: 'Drop', meanings: ['Drop'] },
   ];
   const { shell, profile, fakePorts, flushRender } = await createRealWorkspaceHarness({
     subjects,
-    progress: { r1: { stage: 5, passedAt: 500_000, availableAt: 2_000_000 } },
+    progress: {
+      r1: { stage: 5, passedAt: 500_000, availableAt: 2_000_000 },
+      r3: { stage: 4, passedAt: 500_000, availableAt: 2_000_000 },
+    },
   });
 
-  // 1. Guru guard refuses without asking confirmation
+  // 1. Guru guard refuses Subjects at Guru+ and previously-passed demoted Subjects without confirmation
   assert.deepEqual(await shell.dispatch('mark-known', { item: 'r1' }), { handled: true });
+  assert.deepEqual(await shell.dispatch('mark-known', { item: 'r3' }), { handled: true });
   await flushRender();
   assert.deepEqual(fakePorts.confirms, []);
-  assert.deepEqual(fakePorts.toasts, ['Already at Guru or higher.']);
+  assert.deepEqual(fakePorts.toasts, ['Already at Guru or higher.', 'Already at Guru or higher.']);
   assert.equal(fakePorts.modalCloses, 0);
 
   // 2. Declined confirmation changes nothing
@@ -1500,8 +1505,8 @@ test('dispatch mark-known toasts level unlock when marking a Subject known unloc
 
   assert.equal(profile().progress.k1.stage, 5);
   assert.deepEqual(fakePorts.toasts, [
-    'Level 2 is unlocked. New lessons are ready to grow.',
     '“One” is Guru I. Dependents can unlock.',
+    'Level 2 is unlocked. New lessons are ready to grow.',
   ]);
 });
 
@@ -1587,7 +1592,7 @@ test('dispatch graduate-level handles declined and confirmed Placement graduatio
     assert.equal(profile().progress[id].stage, 5);
   }
   assert.deepEqual(fakePorts.toasts, [
-    'Level 2 is unlocked. New lessons are ready to grow.',
     'Marked 2 more Level 1 subjects Guru I.',
+    'Level 2 is unlocked. New lessons are ready to grow.',
   ]);
 });
