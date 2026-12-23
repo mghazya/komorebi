@@ -59,7 +59,7 @@ test('projectWorkspace projects dashboard, clamps dashboardLevel to learnerLevel
   };
   const snapshot = deepFreeze({
     curriculum,
-    profile: { mode: 'guest', profile },
+    profileView: { mode: 'guest', profile },
     shell: {
       view: 'dashboard',
       filter: 'radical',
@@ -128,7 +128,7 @@ test('projectWorkspace projects Study Library with level clamping, page clamping
   // 1. Unavailable level (99) falls back to learnerLevel (2), page (10) clamps to last page (1) with pageSize 2
   const outOfRangeSnap = deepFreeze({
     curriculum,
-    profile: { mode: 'guest', profile },
+    profileView: { mode: 'guest', profile },
     shell: {
       view: 'library',
       filter: 'all',

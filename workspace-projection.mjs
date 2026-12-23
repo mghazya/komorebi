@@ -23,7 +23,7 @@ export function clampDashboardLevel(requestedLevel, curriculum, learnerLevel) {
 
 function projectDashboard(snapshot) {
   const { curriculum, now } = snapshot;
-  const profile = snapshot.profile?.profile;
+  const profile = snapshot.profileView?.profile;
   const shellState = snapshot.shell || {};
   const learnerLevel = curriculum.learnerLevel(profile);
   const { availableLevels, selectedLevel } = clampDashboardLevel(
@@ -32,7 +32,7 @@ function projectDashboard(snapshot) {
     learnerLevel,
   );
   const filter = shellState.filter === 'all' ? 'radical' : (shellState.filter || 'radical');
-  const s = stats(curriculum.subjects, profile, now, { maxLevel: learnerLevel });
+  const summaryStats = stats(curriculum.subjects, profile, now, { maxLevel: learnerLevel });
   const subjects = curriculum.subjects
     .filter((subject) => subject.level === selectedLevel && subject.type === filter)
     .map((subject) => ({ subject, status: curriculum.statusOf(subject, profile, now) }));
@@ -46,10 +46,10 @@ function projectDashboard(snapshot) {
       nextLevel: curriculum.nextLevelAfter(selectedLevel) ?? null,
       failedLevels: curriculum.failedLevels,
       filter,
-      stats: s,
+      stats: summaryStats,
       levelProgress: levelProgress(curriculum.subjects, profile, selectedLevel),
-      dailyPacing: dailyLessonPacing(profile, s, now),
-      srsTiers: srsTiers(s),
+      dailyPacing: dailyLessonPacing(profile, summaryStats, now),
+      srsTiers: srsTiers(summaryStats),
       forecast: reviewForecast(profile, now),
       milestones: studyHabitMilestones(profile, now),
       subjects,
@@ -62,7 +62,7 @@ function projectDashboard(snapshot) {
 
 function projectStudyLibrary(snapshot) {
   const { curriculum, now } = snapshot;
-  const profile = snapshot.profile?.profile;
+  const profile = snapshot.profileView?.profile;
   const shellState = snapshot.shell || {};
   const learnerLevel = curriculum.learnerLevel(profile);
   const availableLevels = curriculum.availableLevels;
@@ -83,7 +83,7 @@ function projectStudyLibrary(snapshot) {
     && (filter === 'all' || subject.type === filter)
     && matchesSearch(subject, search)
   ));
-  const rawPageSize = shellState.libraryPageSize ?? snapshot.libraryPageSize ?? DEFAULT_LIBRARY_PAGE_SIZE;
+  const rawPageSize = shellState.libraryPageSize ?? DEFAULT_LIBRARY_PAGE_SIZE;
   const pageSize = Number.isInteger(rawPageSize) && rawPageSize > 0 ? rawPageSize : DEFAULT_LIBRARY_PAGE_SIZE;
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const rawPage = Number.isFinite(shellState.libraryPage) ? Math.trunc(shellState.libraryPage) : 0;

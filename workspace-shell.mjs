@@ -251,7 +251,7 @@ export function createWorkspaceShell({
     const profile = profileView?.profile || null;
     return {
       curriculum: currentCurriculum(),
-      profile: profileView,
+      profileView,
       shell: { ...state(), libraryPageSize },
       studySession: studySession?.view?.() || null,
       contextPractice: contextPractice?.view?.() || null,
@@ -456,14 +456,19 @@ export function createWorkspaceShell({
     }
   }
 
-  function stepDashboardLevel(delta) {
+  function dashboardBoundsFor(requestedLevel = dashboardLevel) {
     const activeCurriculum = currentCurriculum();
     const profile = profileStore?.view?.()?.profile;
-    if (!activeCurriculum || !profile) return;
+    if (!activeCurriculum || !profile) return null;
     const learnerLevel = activeCurriculum.learnerLevel(profile);
-    const { minLevel, selectedLevel } = clampDashboardLevel(dashboardLevel, activeCurriculum, learnerLevel);
-    const nextLevel = selectedLevel + delta;
-    if (nextLevel >= minLevel && nextLevel <= learnerLevel) {
+    return { learnerLevel, ...clampDashboardLevel(requestedLevel, activeCurriculum, learnerLevel) };
+  }
+
+  function stepDashboardLevel(delta) {
+    const bounds = dashboardBoundsFor();
+    if (!bounds) return;
+    const nextLevel = bounds.selectedLevel + delta;
+    if (nextLevel >= bounds.minLevel && nextLevel <= bounds.learnerLevel) {
       setDashboardLevel(nextLevel);
     }
   }
@@ -786,12 +791,8 @@ export function createWorkspaceShell({
     'dashboard-level'(payload) {
       const requested = parseNumberPayload(payload, 'level');
       if (!Number.isInteger(requested)) return;
-      const activeCurriculum = currentCurriculum();
-      const profile = profileStore?.view?.()?.profile;
-      if (!activeCurriculum || !profile) return;
-      const learnerLevel = activeCurriculum.learnerLevel(profile);
-      const { selectedLevel } = clampDashboardLevel(requested, activeCurriculum, learnerLevel);
-      setDashboardLevel(selectedLevel);
+      const bounds = dashboardBoundsFor(requested);
+      if (bounds) setDashboardLevel(bounds.selectedLevel);
     },
   };
 

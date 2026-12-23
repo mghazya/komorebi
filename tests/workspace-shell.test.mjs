@@ -2449,8 +2449,8 @@ test('shell.snapshot returns plain data without store or session handles and fee
 
   const snap = shell.snapshot({ now, draftAnswer: 'いち' });
   assert.equal(snap.curriculum, curriculum);
-  assert.deepEqual(snap.profile, profileStore.view());
-  assert.equal(typeof snap.profile.setView, 'undefined');
+  assert.deepEqual(snap.profileView, profileStore.view());
+  assert.equal(typeof snap.profileView.setView, 'undefined');
   assert.equal(typeof snap.studySession.start, 'undefined');
   assert.equal(typeof snap.studySession.view, 'undefined');
   assert.equal(typeof snap.contextPractice.open, 'undefined');

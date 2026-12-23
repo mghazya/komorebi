@@ -162,12 +162,11 @@ function render() {
     mainContent = renderStudySession(sv, { draftAnswer, nextGrammarPack, resolveSubject: curriculum.get, resolveImage: curriculum.resolveImage, canMarkKnown: sv.phase === 'learn' ? !hasPassed(p.progress[sv.item.id]) : false });
   } else if (cv) {
     mainContent = renderContextSession(cv, { resolveImage: curriculum.resolveImage });
-  } else if (view === 'dashboard') {
+  } else if (view === 'dashboard' || view === 'library') {
     const projected = projectWorkspace(shell.snapshot({ now, draftAnswer }));
-    mainContent = renderDashboard(projected.props, { resolveImage: curriculum.resolveImage });
-  } else if (view === 'library') {
-    const projected = projectWorkspace(shell.snapshot({ now, draftAnswer }));
-    mainContent = renderStudyLibrary(projected.props, { resolveImage: curriculum.resolveImage });
+    mainContent = projected.screen === 'dashboard'
+      ? renderDashboard(projected.props, { resolveImage: curriculum.resolveImage })
+      : renderStudyLibrary(projected.props, { resolveImage: curriculum.resolveImage });
   } else if (view === 'guide') {
     mainContent = renderGuide();
   } else {
