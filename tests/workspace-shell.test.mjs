@@ -12,6 +12,7 @@ import { projectWorkspace } from '../workspace-projection.mjs';
 import { createCurriculum } from '../curriculum.mjs';
 import { createStudySession } from '../study-session.mjs';
 import { createContextPractice } from '../context.mjs';
+import { AUTH_STORAGE_KEY } from '../cloud.mjs';
 import { createProfileStore, GUEST_STORAGE_KEY, parseBackupDocument } from '../profile.mjs';
 import { createReviewNotifications } from '../notifications.mjs';
 import { newProfile } from '../engine.mjs';
@@ -1354,6 +1355,153 @@ test('dispatch auto-dismisses milestone after 3s on clock port and cancels timer
   await flushRender();
   assert.equal(studySession.view().active, false);
   assert.equal(fakePorts.pendingTimerCount, 0);
+});
+
+test('owner change mid-save during Study Session dispatch ends stale, silent, without rolling back new owner, and tears down session', async () => {
+  const subjects = [
+    { id: 'r1', type: 'radical', level: 1, character: '一', meaning: 'Ground', meanings: ['Ground'] },
+    { id: 'r2', type: 'radical', level: 1, character: '丨', meaning: 'Stick', meanings: ['Stick'] },
+  ];
+  const curriculum = createCurriculum({
+    subjects,
+    availableLevels: [1],
+    loadedLevels: [1],
+  });
+  const browser = createFakeBrowser();
+  const fakePorts = createFakePorts();
+  const storage = createMemoryStorage();
+  const reviewStore = createMemoryStorage();
+  const eventsListeners = new Map();
+  const events = {
+    addEventListener(type, fn) {
+      if (!eventsListeners.has(type)) eventsListeners.set(type, new Set());
+      eventsListeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      eventsListeners.get(type)?.delete(fn);
+    },
+    async dispatch(type, event = {}) {
+      for (const fn of [...(eventsListeners.get(type) || [])]) await fn(event);
+    },
+  };
+
+  const user1Profile = {
+    id: 'u1',
+    name: 'Aki',
+    unlockedLevel: 1,
+    progress: { r1: { stage: 1, availableAt: 500_000 } },
+    settings: { batchSize: 5, reviewBatchSize: 0, dailyLessonTarget: 15 },
+  };
+  const user2Profile = {
+    id: 'u2',
+    name: 'Mika',
+    unlockedLevel: 1,
+    progress: { r2: { stage: 5, passedAt: 400_000, availableAt: 2_000_000 } },
+    settings: { batchSize: 5, reviewBatchSize: 0, dailyLessonTarget: 15 },
+  };
+
+  let currentSession = { user: { id: 'u1', email: 'aki@example.com' } };
+  let resolveInFlightSave;
+  const cloud = {
+    isConfigured: true,
+    getSession: () => currentSession,
+    setSession(next) { currentSession = next; },
+    async loadProfile() {
+      const id = currentSession?.user?.id;
+      if (id === 'u2') return { profile: structuredClone(user2Profile), revision: 1 };
+      return { profile: structuredClone(user1Profile), revision: 1 };
+    },
+    saveProfile() {
+      return new Promise((resolve) => {
+        resolveInFlightSave = resolve;
+      });
+    },
+  };
+
+  const scheduler = createRenderScheduler(() => {});
+  const ownerChanges = [];
+  let shell;
+  const profileStore = createProfileStore({
+    cloud,
+    storage,
+    events,
+    newProfile,
+    hooks: {
+      onChange: scheduler.schedule,
+      onOwnerChange: ({ reason, notice }) => {
+        ownerChanges.push({ reason, notice });
+        shell.handleOwnerChange();
+        scheduler.schedule();
+        if (notice) fakePorts.ports.toast(notice);
+      },
+    },
+  });
+  await profileStore.start();
+
+  const saveOutcomes = [];
+  const studySession = createStudySession({
+    getCurriculum: () => curriculum,
+    getProfile: () => profileStore.view().profile,
+    saveProfile: async (next) => {
+      const out = await profileStore.save(next);
+      saveOutcomes.push(out);
+      return out;
+    },
+    reviewStore,
+    onChange: scheduler.schedule,
+    now: () => fakePorts.ports.clock.now(),
+    random: () => 0,
+  });
+
+  shell = createWorkspaceShell({
+    win: browser.win,
+    profileStore,
+    studySession,
+    contextPractice: createFakeSession(),
+    getCurriculum: () => curriculum,
+    ports: fakePorts.ports,
+    onRender: scheduler.schedule,
+    afterRender: scheduler.afterRender,
+  });
+  shell.init();
+
+  // 1. Start a Review session for u1 and submit the final answer for r1, kicking off an in-flight cloud save
+  await shell.dispatch('reviews');
+  await Promise.resolve();
+  assert.equal(studySession.view().active, true);
+  assert.equal(studySession.view().mode, 'review');
+
+  fakePorts.toasts.length = 0;
+  fakePorts.focuses.length = 0;
+  const submitPromise = shell.dispatch('submit-answer', { value: 'Ground' });
+  assert.equal(typeof resolveInFlightSave, 'function', 'cloud save should be in flight');
+  assert.ok(shell.busy(), 'workspace shell should report busy while save is in flight');
+
+  // 2. While the save is in flight, another tab signs in u2 (moving the store epoch and owner)
+  cloud.setSession({ user: { id: 'u2', email: 'mika@example.com' } });
+  await events.dispatch('storage', { key: AUTH_STORAGE_KEY });
+
+  // 3. The in-flight save for u1 resolves after the owner changed
+  resolveInFlightSave({
+    profile: { ...user1Profile, progress: { r1: { stage: 2, availableAt: 1_500_000 } } },
+    revision: 2,
+  });
+  assert.deepEqual(await submitPromise, { handled: true });
+  await Promise.resolve();
+
+  // Expected: save ended stale, no toast, new owner's state intact, session torn down by owner-change hook
+  assert.deepEqual(saveOutcomes, [{ ok: false, blocked: false, stale: true, notice: null }]);
+  assert.deepEqual(fakePorts.toasts, []);
+  assert.deepEqual(fakePorts.focuses, []);
+  assert.equal(ownerChanges.length, 1);
+  assert.equal(ownerChanges[0].reason, 'external-auth');
+  assert.equal(studySession.view().active, false);
+  assert.equal(shell.busy(), null);
+  assert.equal(profileStore.view().ownerId, 'u2');
+  assert.equal(profileStore.view().profile.name, 'Mika');
+  assert.deepEqual(profileStore.view().profile.progress, user2Profile.progress);
+
+  profileStore.dispose();
 });
 
 function createMemoryStorage() {
