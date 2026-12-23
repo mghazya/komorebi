@@ -431,6 +431,12 @@ export function createWorkspaceShell({
     return curr.subjects.filter((subject) => lvl === 'all' || lvl == null || subject.level === lvl);
   }
 
+  function stepLesson(target) {
+    if (activeStudyView() && studySession?.stepLesson?.(target)?.ok) {
+      requestScrollTop();
+    }
+  }
+
   async function submitStudyAnswer({ answer = '', unknown = false } = {}) {
     dismissRetry();
     clearMilestoneTimer();
@@ -528,14 +534,10 @@ export function createWorkspaceShell({
       if (out?.ok && out.notice) toast(out.notice);
     },
     'next-lesson'() {
-      if (activeStudyView() && studySession?.stepLesson?.('next')?.ok) {
-        requestScrollTop();
-      }
+      stepLesson('next');
     },
     'previous-lesson'() {
-      if (activeStudyView() && studySession?.stepLesson?.('prev')?.ok) {
-        requestScrollTop();
-      }
+      stepLesson('prev');
     },
     'lesson-jump'(payload) {
       const raw = (payload && typeof payload === 'object')
@@ -543,9 +545,7 @@ export function createWorkspaceShell({
         : payload;
       if (raw === '' || raw == null) return;
       const idx = Number(raw);
-      if (!Number.isNaN(idx) && activeStudyView() && studySession?.stepLesson?.(idx)?.ok) {
-        requestScrollTop();
-      }
+      if (!Number.isNaN(idx)) stepLesson(idx);
     },
     'toggle-info'() {
       if (activeStudyView()) studySession?.toggleInfo?.();
