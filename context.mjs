@@ -18,6 +18,7 @@ export const CONTEXT_PACK_7_PATH = './data/context-pack-7.json';
 export const CONTEXT_PACK_8_PATH = './data/context-pack-8.json';
 export const CONTEXT_PACK_9_PATH = './data/context-pack-9.json';
 export const CONTEXT_PACK_10_PATH = './data/context-pack-10.json';
+export const CONTEXT_PACK_11_PATH = './data/context-pack-11.json';
 
 export const ALL_PACKS_PRACTISED_MESSAGE =
   'You’ve practised all currently available packs. Keep reviewing; more lessons are being added.';
@@ -141,6 +142,18 @@ export const CONTEXT_PACKS = Object.freeze([
     questionsCount: 6,
     prerequisites: Object.freeze(['pack:beginner-5', 'pack:beginner-8']),
     path: CONTEXT_PACK_10_PATH,
+    status: 'live',
+  }),
+  Object.freeze({
+    id: 'pack:beginner-11',
+    title: 'Beginner Pack 11',
+    subtitle: 'Past Negative States, Linked Descriptions & Degree',
+    label: '3 patterns · 6 questions',
+    patternsSummary: 'ではありませんでした, 〜くて / 〜で, あまり 〜ないです / 〜ません',
+    patternsCount: 3,
+    questionsCount: 6,
+    prerequisites: Object.freeze(['pack:beginner-3', 'pack:beginner-7', 'pack:beginner-9']),
+    path: CONTEXT_PACK_11_PATH,
     status: 'live',
   }),
 ]);
