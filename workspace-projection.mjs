@@ -6,7 +6,15 @@ import {
   srsTiers,
   reviewForecast,
   studyHabitMilestones,
+  hasPassed,
+  daysStudiedOf,
 } from './engine.mjs';
+import {
+  batchSizeOf,
+  dailyLessonTargetOf,
+  reviewBatchSizeOf,
+  unknownProgressIds,
+} from './profile.mjs';
 
 const DEFAULT_LIBRARY_PAGE_SIZE = 48;
 const EMPTY_CONTEXT_CATALOG = Object.freeze({ totalPacks: 0, completedCount: 0, packs: [] });
@@ -21,18 +29,37 @@ export function clampDashboardLevel(requestedLevel, curriculum, learnerLevel) {
   return { availableLevels, minLevel, selectedLevel };
 }
 
-function projectDashboard(snapshot) {
+function projectStudySession(snapshot, activeStudy) {
+  const profile = snapshot.profileView?.profile;
+  const preserveDraft = !activeStudy.feedback || Boolean(activeStudy.feedback.retry);
+  const draftAnswer = preserveDraft ? String(snapshot.draftAnswer ?? '') : '';
+  const canMarkKnown = activeStudy.phase === 'learn'
+    ? !hasPassed(profile?.progress?.[activeStudy.item?.id])
+    : false;
+  const nextGrammarPack = activeStudy.phase === 'done' && activeStudy.mode === 'review'
+    ? (snapshot.contextCatalog?.nextPack ?? null)
+    : null;
+  return {
+    screen: 'study-session',
+    props: {
+      studyView: activeStudy,
+      draftAnswer,
+      canMarkKnown,
+      nextGrammarPack,
+    },
+  };
+}
+
+function projectDashboard(snapshot, learnerLevel, summaryStats) {
   const { curriculum, now } = snapshot;
   const profile = snapshot.profileView?.profile;
   const shellState = snapshot.shell || {};
-  const learnerLevel = curriculum.learnerLevel(profile);
   const { availableLevels, selectedLevel } = clampDashboardLevel(
     shellState.dashboardLevel,
     curriculum,
     learnerLevel,
   );
   const filter = shellState.filter === 'all' ? 'radical' : (shellState.filter || 'radical');
-  const summaryStats = stats(curriculum.subjects, profile, now, { maxLevel: learnerLevel });
   const subjects = curriculum.subjects
     .filter((subject) => subject.level === selectedLevel && subject.type === filter)
     .map((subject) => ({ subject, status: curriculum.statusOf(subject, profile, now) }));
@@ -60,11 +87,10 @@ function projectDashboard(snapshot) {
   };
 }
 
-function projectStudyLibrary(snapshot) {
+function projectStudyLibrary(snapshot, learnerLevel) {
   const { curriculum, now } = snapshot;
   const profile = snapshot.profileView?.profile;
   const shellState = snapshot.shell || {};
-  const learnerLevel = curriculum.learnerLevel(profile);
   const availableLevels = curriculum.availableLevels;
   const requestedLevel = shellState.libraryLevel;
   let selectedLevel = requestedLevel ?? learnerLevel;
@@ -110,13 +136,71 @@ function projectStudyLibrary(snapshot) {
   };
 }
 
+function projectSettings(snapshot) {
+  const { curriculum } = snapshot;
+  const profileView = snapshot.profileView;
+  const profile = profileView?.profile;
+  return {
+    screen: 'settings',
+    props: {
+      profileName: profile?.name || '',
+      daysStudied: daysStudiedOf(profile),
+      batchSize: batchSizeOf(profile),
+      dailyLessonTarget: dailyLessonTargetOf(profile),
+      reviewBatchSize: reviewBatchSizeOf(profile),
+      inCloud: profileView?.mode === 'cloud',
+      cloudEmail: profileView?.cloud?.email || '',
+      cloudError: Boolean(profileView?.cloud?.error),
+      unknownCount: unknownProgressIds(profile, curriculum.knownIds).length,
+      counts: curriculum.counts,
+      loadedLevels: curriculum.loadedLevels,
+      reviewReminder: snapshot.reviewReminder ?? undefined,
+    },
+  };
+}
+
 export function projectWorkspace(snapshot) {
+  const { curriculum, now } = snapshot;
+  const profileView = snapshot.profileView;
+  const profile = profileView?.profile;
   const view = snapshot?.shell?.view || 'dashboard';
-  if (view === 'dashboard') {
-    return projectDashboard(snapshot);
+  const activeStudy = snapshot?.studySession?.active ? snapshot.studySession : null;
+  const activeContext = !activeStudy && snapshot?.contextPractice?.active ? snapshot.contextPractice : null;
+  const learnerLevel = curriculum.learnerLevel(profile);
+  const summaryStats = stats(curriculum.subjects, profile, now, { maxLevel: learnerLevel });
+
+  let projected;
+  if (activeStudy) {
+    projected = projectStudySession(snapshot, activeStudy);
+  } else if (activeContext) {
+    projected = { screen: 'context-practice', props: { contextView: activeContext } };
+  } else if (view === 'dashboard') {
+    projected = projectDashboard(snapshot, learnerLevel, summaryStats);
+  } else if (view === 'library') {
+    projected = projectStudyLibrary(snapshot, learnerLevel);
+  } else if (view === 'guide') {
+    projected = { screen: 'guide', props: {} };
+  } else {
+    projected = projectSettings(snapshot);
   }
-  if (view === 'library') {
-    return projectStudyLibrary(snapshot);
-  }
-  return { screen: view, props: null };
+
+  return {
+    ...projected,
+    chrome: {
+      view,
+      studyMode: activeStudy?.mode || null,
+      contextActive: Boolean(activeContext),
+      dueReviews: summaryStats.reviews,
+      level: learnerLevel,
+      profileName: profile?.name || '',
+      account: profileView || {},
+      failedLevels: curriculum.failedLevels,
+    },
+    bodyClasses: {
+      'quiz-active': Boolean(activeStudy && activeStudy.phase === 'quiz'),
+      'review-active': Boolean(activeStudy && activeStudy.mode === 'review' && activeStudy.phase === 'quiz'),
+      'lesson-active': Boolean(activeStudy && activeStudy.mode === 'lesson' && activeStudy.phase !== 'done'),
+    },
+    busy: snapshot?.busy ? { message: String(snapshot.busy.message) } : null,
+  };
 }

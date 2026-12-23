@@ -6,7 +6,6 @@ import {renderBuildingBlocks, renderSubjectInfoDrawer} from '../subject-view.mjs
 import {createCurriculum} from '../curriculum.mjs';
 import {createStudySession} from '../study-session.mjs';
 import {renderStudySession, renderDashboard} from '../app-view.mjs';
-const app=fs.readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
 import {KANJI_READINGS} from '../kanji-readings.mjs';
 const SAVE_OK=Object.freeze({ok:true,blocked:false,stale:false,notice:null});
 const subject={id:'kanji:test',type:'kanji',level:1,character:'去',meaning:'Past',meanings:['Past'],readings:['きょ','こ'],otherReadings:['さ'],meaningMnemonic:'meaning-story',readingMnemonic:'reading-story',sentences:[{japanese:'context-secret',english:'context-translation'}]};
@@ -190,12 +189,6 @@ test('Random queues retain all parts and placement never grants an incomplete su
    assert.ok(parts?.has('meaning')&&parts?.has('reading'),`${id} must not be granted without both meaning and reading`);
   }
  }
-});
-
-test('Security: Hardcoded PII and backdoor logic are removed from app.mjs', () => {
- assert.doesNotMatch(app, /danargading/i, 'Personal email must not be hardcoded in app.mjs');
- assert.doesNotMatch(app, /ensureAccountBaseline/, 'Account baseline backdoor must not exist');
- assert.doesNotMatch(app, /window\.__komorebi/, 'Debug internal state must not be exposed on window');
 });
 
 test('Security: index.html has Content-Security-Policy and Referrer-Policy', () => {

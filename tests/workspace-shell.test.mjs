@@ -2438,11 +2438,25 @@ test('shell.snapshot returns plain data without store or session handles and fee
     catalog: () => contextCatalog,
   };
 
+  const reminderView = {
+    message: 'Reminders are on for this device.',
+    canEnable: true,
+    enabled: true,
+    pending: false,
+    error: null,
+  };
+  const reviewReminder = {
+    view: () => ({ ...reminderView }),
+    refresh: () => {},
+    toggle: () => {},
+  };
+
   const shell = createWorkspaceShell({
     win: createFakeBrowser().win,
     profileStore,
     studySession,
     contextPractice,
+    reviewReminder,
     getCurriculum: () => curriculum,
     libraryPageSize: 24,
   });
@@ -2455,13 +2469,19 @@ test('shell.snapshot returns plain data without store or session handles and fee
   assert.equal(typeof snap.studySession.view, 'undefined');
   assert.equal(typeof snap.contextPractice.open, 'undefined');
   assert.equal(typeof snap.contextPractice.catalog, 'undefined');
+  assert.equal(typeof snap.reviewReminder.toggle, 'undefined');
   assert.deepEqual(snap.studySession, { active: false, resumableReview: { remainingCount: 2 } });
   assert.deepEqual(snap.contextPractice, { active: false });
   assert.deepEqual(snap.contextCatalog, contextCatalog);
+  assert.deepEqual(snap.reviewReminder, reminderView);
+  assert.equal(snap.busy, null);
   assert.equal(snap.shell.view, 'dashboard');
   assert.equal(snap.shell.libraryPageSize, 24);
   assert.equal(snap.now, now);
   assert.equal(snap.draftAnswer, 'いち');
+
+  studySession.setView({ active: true, busy: true });
+  assert.deepEqual(shell.snapshot({ now }).busy, { message: 'Saving your progress…' });
 
   const projected = projectWorkspace(snap);
   assert.equal(projected.screen, 'dashboard');

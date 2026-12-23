@@ -231,3 +231,301 @@ test('projectWorkspace projects Study Library with level clamping, page clamping
   assert.match(dashHtml, /Level 2/);
   assert.match(dashHtml, /Two/);
 });
+
+test('projectWorkspace projects active Study Session with draftAnswer, canMarkKnown, nextGrammarPack, chrome, and bodyClasses', () => {
+  const now = Date.UTC(2026, 11, 23, 12, 0, 0);
+  const curriculum = makeFixtureCurriculum();
+  const profile = newProfile('Aki');
+  profile.progress = {
+    r1: { stage: 5, availableAt: now + 3600_000 },
+    k1: { stage: 2, availableAt: now - 1000 }, // 1 due review
+  };
+
+  // 1. Active Lesson (learn phase): unpassed subject -> canMarkKnown=true, lesson-active=true
+  const lessonLearn = projectWorkspace(deepFreeze({
+    curriculum,
+    profileView: { mode: 'guest', profile, guest: { storageOK: true } },
+    shell: { view: 'dashboard', filter: 'radical', search: '' },
+    studySession: {
+      active: true,
+      mode: 'lesson',
+      phase: 'learn',
+      item: curriculum.get('k1'),
+      position: 0,
+      progress: { selectedCount: 1, finishedCount: 0 },
+      tray: [],
+    },
+    contextPractice: { active: false },
+    contextCatalog: { totalPacks: 1, completedCount: 0, packs: [], nextPack: { id: 'pack:a', title: 'Pack A', label: 'L1' } },
+    reviewReminder: null,
+    busy: null,
+    now,
+    draftAnswer: 'いち',
+  }));
+  assert.equal(lessonLearn.screen, 'study-session');
+  assert.equal(lessonLearn.props.canMarkKnown, true);
+  assert.equal(lessonLearn.props.nextGrammarPack, null);
+  assert.equal(lessonLearn.chrome.studyMode, 'lesson');
+  assert.equal(lessonLearn.chrome.contextActive, false);
+  assert.equal(lessonLearn.chrome.dueReviews, 1);
+  assert.equal(lessonLearn.chrome.level, 1);
+  assert.equal(lessonLearn.chrome.profileName, 'Aki');
+  assert.deepEqual(lessonLearn.bodyClasses, {
+    'quiz-active': false,
+    'review-active': false,
+    'lesson-active': true,
+  });
+  assert.equal(lessonLearn.busy, null);
+
+  // Already Guru subject in learn phase -> canMarkKnown=false
+  const lessonPassed = projectWorkspace(deepFreeze({
+    curriculum,
+    profileView: { mode: 'guest', profile },
+    shell: { view: 'dashboard' },
+    studySession: {
+      active: true,
+      mode: 'lesson',
+      phase: 'learn',
+      item: curriculum.get('r1'),
+    },
+    contextPractice: { active: false },
+    now,
+    draftAnswer: '',
+  }));
+  assert.equal(lessonPassed.props.canMarkKnown, false);
+
+  // 2. Active Review quiz: preserves draftAnswer when no feedback or retry, clears on graded feedback
+  const reviewQuiz = projectWorkspace(deepFreeze({
+    curriculum,
+    profileView: { mode: 'guest', profile },
+    shell: { view: 'dashboard' },
+    studySession: {
+      active: true,
+      mode: 'review',
+      phase: 'quiz',
+      item: curriculum.get('k1'),
+      kind: 'reading',
+      feedback: null,
+    },
+    contextPractice: { active: false },
+    now,
+    draftAnswer: 'い',
+  }));
+  assert.equal(reviewQuiz.screen, 'study-session');
+  assert.equal(reviewQuiz.props.draftAnswer, 'い');
+  assert.equal(reviewQuiz.props.canMarkKnown, false);
+  assert.deepEqual(reviewQuiz.bodyClasses, {
+    'quiz-active': true,
+    'review-active': true,
+    'lesson-active': false,
+  });
+
+  const reviewGraded = projectWorkspace(deepFreeze({
+    curriculum,
+    profileView: { mode: 'guest', profile },
+    shell: { view: 'dashboard' },
+    studySession: {
+      active: true,
+      mode: 'review',
+      phase: 'quiz',
+      item: curriculum.get('k1'),
+      kind: 'reading',
+      feedback: { correct: true, retry: false, answer: 'いち' },
+    },
+    contextPractice: { active: false },
+    now,
+    draftAnswer: 'い',
+  }));
+  assert.equal(reviewGraded.props.draftAnswer, '');
+
+  // 3. Completed Review offers nextGrammarPack from catalog, and a different catalog offers a different pack
+  const pack1 = { id: 'pack:beginner-1', title: 'Pack 1', label: 'Level 1' };
+  const pack2 = { id: 'pack:beginner-2', title: 'Pack 2', label: 'Level 1' };
+  const reviewDoneA = projectWorkspace(deepFreeze({
+    curriculum,
+    profileView: { mode: 'guest', profile },
+    shell: { view: 'dashboard' },
+    studySession: {
+      active: true,
+      mode: 'review',
+      phase: 'done',
+      completion: { finishedCount: 1, accuracy: 100 },
+    },
+    contextPractice: { active: false },
+    contextCatalog: { totalPacks: 2, completedCount: 0, packs: [pack1, pack2], nextPack: pack1 },
+    now,
+    draftAnswer: '',
+  }));
+  assert.equal(reviewDoneA.screen, 'study-session');
+  assert.deepEqual(reviewDoneA.props.nextGrammarPack, pack1);
+  assert.deepEqual(reviewDoneA.bodyClasses, {
+    'quiz-active': false,
+    'review-active': false,
+    'lesson-active': false,
+  });
+
+  const reviewDoneB = projectWorkspace(deepFreeze({
+    curriculum,
+    profileView: { mode: 'guest', profile },
+    shell: { view: 'dashboard' },
+    studySession: {
+      active: true,
+      mode: 'review',
+      phase: 'done',
+      completion: { finishedCount: 1, accuracy: 100 },
+    },
+    contextPractice: { active: false },
+    contextCatalog: { totalPacks: 2, completedCount: 1, packs: [pack1, pack2], nextPack: pack2 },
+    now,
+    draftAnswer: '',
+  }));
+  assert.deepEqual(reviewDoneB.props.nextGrammarPack, pack2);
+
+  // Completed Lesson does NOT offer nextGrammarPack
+  const lessonDone = projectWorkspace(deepFreeze({
+    curriculum,
+    profileView: { mode: 'guest', profile },
+    shell: { view: 'dashboard' },
+    studySession: {
+      active: true,
+      mode: 'lesson',
+      phase: 'done',
+      selected: [curriculum.get('k1')],
+      completion: { firstReviewIntervalMs: 7200_000, accuracy: 100 },
+    },
+    contextPractice: { active: false },
+    contextCatalog: { totalPacks: 2, completedCount: 0, packs: [pack1], nextPack: pack1 },
+    now,
+    draftAnswer: '',
+  }));
+  assert.equal(lessonDone.props.nextGrammarPack, null);
+  assert.deepEqual(lessonDone.bodyClasses, {
+    'quiz-active': false,
+    'review-active': false,
+    'lesson-active': false,
+  });
+
+  // Lesson quiz sets both quiz-active and lesson-active
+  const lessonQuiz = projectWorkspace(deepFreeze({
+    curriculum,
+    profileView: { mode: 'guest', profile },
+    shell: { view: 'dashboard' },
+    studySession: {
+      active: true,
+      mode: 'lesson',
+      phase: 'quiz',
+      item: curriculum.get('k1'),
+      kind: 'meaning',
+    },
+    contextPractice: { active: false },
+    now,
+    draftAnswer: '',
+  }));
+  assert.deepEqual(lessonQuiz.bodyClasses, {
+    'quiz-active': true,
+    'review-active': false,
+    'lesson-active': true,
+  });
+});
+
+test('projectWorkspace projects active Practice in Context, Guide, Settings (unknownCount & Review Reminder), chrome, and busy', () => {
+  const now = Date.UTC(2026, 11, 23, 12, 0, 0);
+  const curriculum = createCurriculum({
+    subjects: [
+      { id: 'r1', type: 'radical', level: 1, character: '一', meaning: 'Ground', meanings: ['Ground'] },
+      { id: 'k1', type: 'kanji', level: 1, character: '一', meaning: 'One', meanings: ['One'], readings: ['いち'] },
+    ],
+    availableLevels: [1, 2],
+    loadedLevels: [1],
+    failedLevels: [2],
+  });
+  const profile = newProfile('Hana');
+  profile.daysStudied = 12;
+  profile.settings = { batchSize: 10, dailyLessonTarget: 20, reviewBatchSize: 50 };
+  profile.progress = {
+    r1: { stage: 2, availableAt: now - 5000 }, // 1 due review
+    'unknown:999': { stage: 3, availableAt: now + 3600_000 },
+    'unknown:1000': { stage: 5, availableAt: now + 3600_000 },
+  };
+  const profileView = {
+    mode: 'cloud',
+    profile,
+    cloud: { configured: true, signedIn: true, email: 'hana@example.com', error: 'Sync offline' },
+    guest: { storageOK: true },
+    capabilities: { canSave: false },
+  };
+
+  // 1. Active Practice in Context
+  const contextView = { active: true, phase: 'question', position: 0, totalQuestions: 6 };
+  const ctxProjected = projectWorkspace(deepFreeze({
+    curriculum,
+    profileView,
+    shell: { view: 'library' },
+    studySession: { active: false },
+    contextPractice: contextView,
+    busy: { message: 'Opening practice pack…' },
+    now,
+  }));
+  assert.equal(ctxProjected.screen, 'context-practice');
+  assert.deepEqual(ctxProjected.props, { contextView });
+  assert.equal(ctxProjected.chrome.contextActive, true);
+  assert.equal(ctxProjected.chrome.studyMode, null);
+  assert.equal(ctxProjected.chrome.dueReviews, 1);
+  assert.deepEqual(ctxProjected.chrome.failedLevels, [2]);
+  assert.deepEqual(ctxProjected.busy, { message: 'Opening practice pack…' });
+  assert.deepEqual(ctxProjected.bodyClasses, {
+    'quiz-active': false,
+    'review-active': false,
+    'lesson-active': false,
+  });
+
+  // 2. Guide
+  const guideProjected = projectWorkspace(deepFreeze({
+    curriculum,
+    profileView,
+    shell: { view: 'guide' },
+    studySession: { active: false },
+    contextPractice: { active: false },
+    busy: null,
+    now,
+  }));
+  assert.equal(guideProjected.screen, 'guide');
+  assert.deepEqual(guideProjected.props, {});
+  assert.equal(guideProjected.chrome.view, 'guide');
+  assert.equal(guideProjected.busy, null);
+
+  // 3. Settings with unknownCount and Review Reminder states
+  const reminderStates = [
+    { message: 'Reminders are on for this device.', canEnable: true, enabled: true, pending: false, error: null },
+    { message: 'Sign in to enable reminders.', canEnable: false, enabled: false, pending: false, error: null },
+    { message: 'Enabling reminders…', canEnable: true, enabled: false, pending: true, error: null },
+    { message: 'Unavailable', canEnable: false, enabled: false, pending: false, error: 'Permission denied' },
+  ];
+  for (const reviewReminder of reminderStates) {
+    const settingsProjected = projectWorkspace(deepFreeze({
+      curriculum,
+      profileView,
+      shell: { view: 'settings' },
+      studySession: { active: false },
+      contextPractice: { active: false },
+      reviewReminder,
+      busy: null,
+      now,
+    }));
+    assert.equal(settingsProjected.screen, 'settings');
+    assert.equal(settingsProjected.props.profileName, 'Hana');
+    assert.equal(settingsProjected.props.daysStudied, 12);
+    assert.equal(settingsProjected.props.batchSize, 10);
+    assert.equal(settingsProjected.props.dailyLessonTarget, 20);
+    assert.equal(settingsProjected.props.reviewBatchSize, 50);
+    assert.equal(settingsProjected.props.inCloud, true);
+    assert.equal(settingsProjected.props.cloudEmail, 'hana@example.com');
+    assert.equal(settingsProjected.props.cloudError, true);
+    assert.equal(settingsProjected.props.unknownCount, 2);
+    assert.deepEqual(settingsProjected.props.counts, curriculum.counts);
+    assert.deepEqual(settingsProjected.props.loadedLevels, [1]);
+    assert.deepEqual(settingsProjected.props.reviewReminder, reviewReminder);
+    assert.equal(settingsProjected.chrome.view, 'settings');
+    assert.equal(settingsProjected.chrome.account, profileView);
+  }
+});

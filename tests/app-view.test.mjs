@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { icon, glyph, renderContextSession, renderLevelUpTooltip, renderStudySession, renderDashboard, renderStudyLibrary, renderGuide, renderSettings, renderReviewReminderPanel, renderAccountBanner, renderDataBanner, renderWorkspaceShell, renderGuestProfilesModal, renderCloudAccountModal } from '../app-view.mjs';
+import { icon, glyph, renderBusyCover, renderPage, renderContextSession, renderLevelUpTooltip, renderStudySession, renderDashboard, renderStudyLibrary, renderGuide, renderSettings, renderReviewReminderPanel, renderAccountBanner, renderDataBanner, renderWorkspaceShell, renderGuestProfilesModal, renderCloudAccountModal } from '../app-view.mjs';
 
 test('icon renders known SVG icons with extra classes and falls back to leaf', () => {
   const checkHtml = icon('check', 'status-icon');
@@ -1050,4 +1050,118 @@ test('renderReviewReminderPanel renders unavailable, disabled, enabled, pending,
     },
   });
   assert.match(settingsHtml, /data-action="toggle-reminders">Turn off on this device<\/button>/);
+});
+
+test('renderBusyCover renders escaped status overlay if and only if busy is set', () => {
+  assert.equal(renderBusyCover(null), '');
+  assert.equal(renderBusyCover(undefined), '');
+  assert.equal(
+    renderBusyCover({ message: 'Saving <progress>…' }),
+    '<div class="busy-cover" role="status"><span>Saving &lt;progress&gt;…</span></div>',
+  );
+});
+
+test('renderPage picks each screen renderer, wraps in workspace chrome, forwards resolvers, and includes busy cover only when busy', () => {
+  const baseChrome = {
+    view: 'dashboard',
+    studyMode: null,
+    contextActive: false,
+    dueReviews: 3,
+    level: 2,
+    profileName: 'Aki',
+    account: { mode: 'guest', guest: { storageOK: true } },
+    failedLevels: [],
+  };
+  const safeSvg = 'data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C/svg%3E';
+  const resolveImage = (path) => (path === './data/radicals/stick.svg' ? safeSvg : null);
+
+  // 1. Dashboard with resolveStatus & resolveImage, not busy
+  const dashHtml = renderPage({
+    screen: 'dashboard',
+    props: {
+      selectedLevel: 2,
+      learnerLevel: 2,
+      availableLevels: [1, 2],
+      filter: 'radical',
+      subjects: [{ id: 'r1', type: 'radical', level: 2, character: '', characterImage: './data/radicals/stick.svg', meaning: 'Stick' }],
+      now: Date.UTC(2026, 11, 23, 12, 0),
+    },
+    chrome: baseChrome,
+    busy: null,
+  }, {
+    resolveImage,
+    resolveStatus: () => ({ state: 'active', stage: 5, stageName: 'Guru I' }),
+  });
+  assert.match(dashHtml, /class="sidebar"/);
+  assert.match(dashHtml, /class="nav-count">3<\/span>/);
+  assert.match(dashHtml, /LEVEL <b>02<\/b>/);
+  assert.match(dashHtml, /Your Japanese journey/);
+  assert.match(dashHtml, /is-guru/);
+  assert.match(dashHtml, /data:image\/svg\+xml/);
+  assert.doesNotMatch(dashHtml, /class="busy-cover"/);
+
+  // 2. Active Study Session with resolveSubject and busy cover
+  const studyHtml = renderPage({
+    screen: 'study-session',
+    props: {
+      studyView: {
+        active: true,
+        mode: 'review',
+        phase: 'done',
+        completion: { finishedCount: 2, accuracy: 100 },
+      },
+      draftAnswer: '',
+      canMarkKnown: false,
+      nextGrammarPack: { id: 'pack:next', title: 'Pack Next', label: 'L1' },
+    },
+    chrome: { ...baseChrome, studyMode: 'review' },
+    busy: { message: 'Saving your progress…' },
+  });
+  assert.match(studyHtml, /Nicely remembered\./);
+  assert.match(studyHtml, /data-pack="pack:next"/);
+  assert.match(studyHtml, /<strong>Reviews<\/strong>/);
+  assert.match(studyHtml, /<div class="busy-cover" role="status"><span>Saving your progress…<\/span><\/div>/);
+
+  // 3. Active Practice in Context
+  const contextHtml = renderPage({
+    screen: 'context-practice',
+    props: { contextView: { active: true, phase: 'saving' } },
+    chrome: { ...baseChrome, contextActive: true },
+    busy: null,
+  });
+  assert.match(contextHtml, /Saving your practice completion/);
+  assert.match(contextHtml, /<strong>Practice in context<\/strong>/);
+  assert.doesNotMatch(contextHtml, /class="busy-cover"/);
+
+  // 4. Study Library
+  const libraryHtml = renderPage({
+    screen: 'library',
+    props: { page: 0, pageSize: 48, totalSubjects: 10, filteredCount: 0, availableLevels: [1], selectedLevel: 1, learnerLevel: 1, filter: 'all', search: '', subjects: [] },
+    chrome: { ...baseChrome, view: 'library' },
+    busy: null,
+  });
+  assert.match(libraryHtml, /Study library/);
+
+  // 5. Guide
+  const guideHtml = renderPage({
+    screen: 'guide',
+    props: {},
+    chrome: { ...baseChrome, view: 'guide' },
+    busy: null,
+  });
+  assert.match(guideHtml, /The review rhythm/);
+
+  // 6. Settings
+  const settingsHtml = renderPage({
+    screen: 'settings',
+    props: {
+      profileName: 'Aki',
+      daysStudied: 5,
+      reviewReminder: { message: 'Ready', canEnable: true, enabled: false, pending: false, error: null },
+    },
+    chrome: { ...baseChrome, view: 'settings' },
+    busy: null,
+  });
+  assert.match(settingsHtml, /Your study space/);
+  assert.match(settingsHtml, /Enable on this device/);
 });

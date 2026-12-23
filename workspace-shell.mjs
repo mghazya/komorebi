@@ -256,6 +256,8 @@ export function createWorkspaceShell({
       studySession: studySession?.view?.() || null,
       contextPractice: contextPractice?.view?.() || null,
       contextCatalog: profile && contextPractice?.catalog ? contextPractice.catalog(profile) : null,
+      reviewReminder: reviewReminder?.view?.() || null,
+      busy: busy(),
       now,
       draftAnswer: String(draftAnswer ?? ''),
     };

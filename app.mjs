@@ -1,9 +1,9 @@
 import { createReviewNotifications } from './notifications.mjs';
 import { PUSH_PUBLIC_KEY } from './push-config.mjs';
-import { newProfile, stats, toHiragana, hasPassed, daysStudiedOf } from './engine.mjs';
+import { newProfile, toHiragana, hasPassed } from './engine.mjs';
 import { createWorkspaceShell, createRenderScheduler, installQuizViewport } from './workspace-shell.mjs';
 import { projectWorkspace } from './workspace-projection.mjs';
-import { createProfileStore, batchSizeOf, reviewBatchSizeOf, dailyLessonTargetOf, unknownProgressIds } from './profile.mjs';
+import { createProfileStore } from './profile.mjs';
 import { createCurriculum, loadCurriculum } from './curriculum.mjs';
 import { createStudySession } from './study-session.mjs';
 import {
@@ -11,13 +11,12 @@ import {
   renderSubjectDetails,
 } from './subject-view.mjs';
 import { createContextPractice } from './context.mjs';
-import { icon, glyph as renderSubjectGlyph, renderContextSession, renderStudySession, renderDashboard, renderStudyLibrary, renderGuide, renderSettings, renderWorkspaceShell, renderGuestProfilesModal, renderCloudAccountModal } from './app-view.mjs';
+import { icon, glyph as renderSubjectGlyph, renderPage, renderGuestProfilesModal, renderCloudAccountModal } from './app-view.mjs';
 
 import { createCloudClient, MIN_PASSWORD_LENGTH } from './cloud.mjs';
 import { CLOUD_CONFIG } from './config.js';
 const cloud = createCloudClient(CLOUD_CONFIG);
 const { schedule: scheduleRender, afterRender } = createRenderScheduler(() => {
-  syncBusyCover();
   if (ready) render();
 });
 const reviewNotifications = createReviewNotifications({
@@ -126,88 +125,34 @@ const activeContextView = () => shell.activeContextView();
 const glyph = (item, alt = 'radical image') => renderSubjectGlyph(item, alt, { resolveImage: curriculum.resolveImage });
 const prettyDate = timestamp => new Date(timestamp).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 function toast(message) { $('#toast').textContent = message; $('#toast').classList.add('visible'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),4500); }
-function syncBusyCover() {
-  if (typeof document === 'undefined') return;
-  const active = shell.busy();
-  document.querySelector('.busy-cover')?.remove();
-  if (active) {
-    const el = document.createElement('div');
-    el.className = 'busy-cover';
-    el.setAttribute('role', 'status');
-    el.innerHTML = `<span>${esc(active.message)}</span>`;
-    document.body.appendChild(el);
-  }
-}
 function render() {
   const sv = activeStudyView();
-  const cv = activeContextView();
-  const isReviewing = Boolean(sv && sv.mode === 'review' && sv.phase === 'quiz');
-  const isLesson = Boolean(sv && sv.mode === 'lesson' && sv.phase !== 'done');
-  document.body.classList.toggle('quiz-active', Boolean(sv && sv.phase === 'quiz'));
-  document.body.classList.toggle('review-active', isReviewing);
-  document.body.classList.toggle('lesson-active', isLesson);
-  const now = Date.now();
-  const pv = profileStore.view(), p = pv.profile, level = curriculum.learnerLevel(p), s = stats(curriculum.subjects, p, now, { maxLevel: level });
   const prevAns = typeof document !== 'undefined' ? document.getElementById('answer') : null;
-  const activeQid = sv?.item?.id;
-  const activeQkind = sv?.kind;
-  const matchesActiveAnswer = Boolean(prevAns && activeQid && prevAns.dataset.qid === activeQid && prevAns.dataset.qkind === activeQkind);
+  const matchesActiveAnswer = Boolean(prevAns && sv?.item?.id && prevAns.dataset.qid === sv.item.id && prevAns.dataset.qkind === sv.kind);
   const prevPos = matchesActiveAnswer ? prevAns.selectionStart : null;
   const prevEnd = matchesActiveAnswer ? prevAns.selectionEnd : null;
-  const draftAnswer = matchesActiveAnswer && (!sv.feedback || sv.feedback.retry) ? (prevAns.value || '') : '';
-  const nextGrammarPack = sv?.phase === 'done' && sv.mode === 'review' ? contextPractice.catalog(p).nextPack : null;
-  const { view } = shell.state();
-  let mainContent = '';
-  if (sv) {
-    mainContent = renderStudySession(sv, { draftAnswer, nextGrammarPack, resolveSubject: curriculum.get, resolveImage: curriculum.resolveImage, canMarkKnown: sv.phase === 'learn' ? !hasPassed(p.progress[sv.item.id]) : false });
-  } else if (cv) {
-    mainContent = renderContextSession(cv, { resolveImage: curriculum.resolveImage });
-  } else if (view === 'dashboard' || view === 'library') {
-    const projected = projectWorkspace(shell.snapshot({ now, draftAnswer }));
-    mainContent = projected.screen === 'dashboard'
-      ? renderDashboard(projected.props, { resolveImage: curriculum.resolveImage })
-      : renderStudyLibrary(projected.props, { resolveImage: curriculum.resolveImage });
-  } else if (view === 'guide') {
-    mainContent = renderGuide();
-  } else {
-    mainContent = renderSettings({
-      profileName: p.name,
-      daysStudied: daysStudiedOf(p),
-      batchSize: batchSizeOf(p),
-      dailyLessonTarget: dailyLessonTargetOf(p),
-      reviewBatchSize: reviewBatchSizeOf(p),
-      inCloud: pv.mode === 'cloud',
-      cloudEmail: pv.cloud.email || '',
-      cloudError: Boolean(pv.cloud.error),
-      unknownCount: unknownProgressIds(p, curriculum.knownIds).length,
-      counts: curriculum.counts,
-      loadedLevels: curriculum.loadedLevels,
-      reviewReminder: reviewNotifications.view(),
+  const draftAnswer = matchesActiveAnswer ? (prevAns.value || '') : '';
+  const snapshot = shell.snapshot({ now: Date.now(), draftAnswer });
+  const projection = projectWorkspace(snapshot);
+  $('#app').innerHTML = renderPage(projection, {
+    resolveImage: curriculum.resolveImage,
+    resolveSubject: curriculum.get,
+  });
+  for (const [cls, active] of Object.entries(projection.bodyClasses)) {
+    document.body.classList.toggle(cls, active);
+  }
+  bind();
+  if (sv?.phase === 'quiz' && (!sv.feedback || sv.feedback.retry)) {
+    requestAnimationFrame(() => {
+      const ans = $('#answer');
+      if (ans) {
+        ans.focus({ preventScroll: true });
+        if (prevPos !== null) {
+          try { ans.setSelectionRange(prevPos, prevEnd ?? prevPos); } catch {}
+        }
+      }
     });
   }
- $('#app').innerHTML = renderWorkspaceShell({
-   view,
-   studyMode: sv?.mode || null,
-   contextActive: Boolean(cv),
-   dueReviews: s.reviews,
-   level,
-   profileName: p.name,
-   account: pv,
-   failedLevels: curriculum.failedLevels,
-   mainContent,
- });
- bind();
- if(sv?.phase==='quiz' && (!sv.feedback || sv.feedback.retry)) {
-  requestAnimationFrame(()=>{
-   const ans = $('#answer');
-   if (ans) {
-    ans.focus({preventScroll:true});
-    if (prevPos !== null) {
-      try { ans.setSelectionRange(prevPos, prevEnd ?? prevPos); } catch {}
-    }
-   }
-  });
- }
 }
 function subjectDetails(item, context='detail') {
   return renderSubjectDetails(item, {

@@ -23,7 +23,8 @@ import {
   createContextPractice,
 } from '../context.mjs';
 import { runMechanicalChecks } from '../scripts/validate-context-packs.mjs';
-import { renderStudySession, renderDashboard } from '../app-view.mjs';
+import { renderStudySession, renderDashboard, renderPage } from '../app-view.mjs';
+import { projectWorkspace } from '../workspace-projection.mjs';
 import { verifyReleaseAssets } from '../scripts/release-assets.mjs';
 import {
   createProfileStore,
@@ -39,7 +40,6 @@ import { renderContextSession } from '../app-view.mjs';
 const packRaw = JSON.parse(fs.readFileSync(new URL('../data/context-pack-1.json', import.meta.url), 'utf8'));
 const level1Raw = JSON.parse(fs.readFileSync(new URL('../data/level-1.json', import.meta.url), 'utf8'));
 const level1Curriculum = createCurriculum({ subjects: level1Raw, availableLevels: [1], loadedLevels: [1] });
-const appSource = fs.readFileSync(new URL('../app.mjs', import.meta.url), 'utf8');
 
 const SAVE_OK = Object.freeze({ ok: true, blocked: false, stale: false, notice: null });
 const SAVE_STALE = Object.freeze({ ok: false, blocked: false, stale: true, notice: null });
@@ -1510,38 +1510,46 @@ test('createContextPractice open() enforces single-flight busy lock and discards
   ]);
 });
 
-test('Browser UI dashboard and Review completion screen consume contextPractice.catalog()', () => {
+test('Workspace Projection offers the next Grammar Pack from the catalog on dashboard and completed Review', () => {
+  const now = Date.UTC(2026, 11, 8, 12, 0);
   let activeProfile = newProfile('UI Catalog Learner', 'learner-ui-catalog');
   const controller = createContextPractice({
     getProfile: () => activeProfile,
   });
 
-  const renderStart = appSource.indexOf('function render(');
-  const renderEnd = appSource.indexOf('\nfunction ', renderStart + 1);
-  const renderCode = appSource.slice(renderStart, renderEnd < 0 ? undefined : renderEnd);
-
-  assert.match(renderCode, /contextPractice\.catalog\(/);
-  assert.match(renderCode, /nextGrammarPack/);
-  assert.doesNotMatch(appSource, /data-pack="pack:beginner-1"/);
-
   const initialCatalog = controller.catalog();
   assert.equal(initialCatalog.totalPacks, 10);
   assert.equal(initialCatalog.completedCount, 0);
   assert.equal(initialCatalog.nextPack.id, 'pack:beginner-1');
-  const dashboardHtml = renderDashboard({
-    selectedLevel: 1,
-    learnerLevel: 1,
-    availableLevels: [1],
+
+  const dashProjection = projectWorkspace({
+    curriculum: level1Curriculum,
+    profileView: { mode: 'guest', profile: activeProfile, guest: { storageOK: true } },
+    shell: { view: 'dashboard', filter: 'radical', search: '' },
+    studySession: { active: false },
+    contextPractice: { active: false },
     contextCatalog: initialCatalog,
-    now: Date.UTC(2026, 11, 8, 12, 0),
+    now,
+    draftAnswer: '',
   });
+  const dashboardHtml = renderPage(dashProjection);
   assert.match(dashboardHtml, /10 packs/);
   assert.match(dashboardHtml, /across 10 progressive packs/);
   assert.doesNotMatch(dashboardHtml, /four progressive packs/);
-  const initialDoneHtml = renderStudySession(
-    { phase: 'done', mode: 'review', completion: { finishedCount: 1, accuracy: 100 } },
-    { nextGrammarPack: initialCatalog.nextPack }
-  );
+
+  const reviewDoneView = { active: true, phase: 'done', mode: 'review', completion: { finishedCount: 1, accuracy: 100 } };
+  const initialReviewProjection = projectWorkspace({
+    curriculum: level1Curriculum,
+    profileView: { mode: 'guest', profile: activeProfile, guest: { storageOK: true } },
+    shell: { view: 'dashboard', filter: 'radical', search: '' },
+    studySession: reviewDoneView,
+    contextPractice: { active: false },
+    contextCatalog: initialCatalog,
+    now,
+    draftAnswer: '',
+  });
+  assert.equal(initialReviewProjection.props.nextGrammarPack.id, 'pack:beginner-1');
+  const initialDoneHtml = renderPage(initialReviewProjection);
   assert.match(initialDoneHtml, /data-pack="pack:beginner-1"/);
 
   activeProfile = {
@@ -1559,6 +1567,36 @@ test('Browser UI dashboard and Review completion screen consume contextPractice.
   assert.equal(afterCatalog.totalPacks, 10);
   assert.equal(afterCatalog.completedCount, 1);
   assert.equal(afterCatalog.nextPack.id, 'pack:beginner-2');
+
+  const afterReviewProjection = projectWorkspace({
+    curriculum: level1Curriculum,
+    profileView: { mode: 'guest', profile: activeProfile, guest: { storageOK: true } },
+    shell: { view: 'dashboard', filter: 'radical', search: '' },
+    studySession: reviewDoneView,
+    contextPractice: { active: false },
+    contextCatalog: afterCatalog,
+    now,
+    draftAnswer: '',
+  });
+  assert.equal(afterReviewProjection.props.nextGrammarPack.id, 'pack:beginner-2');
+  const afterDoneHtml = renderPage(afterReviewProjection);
+  assert.match(afterDoneHtml, /data-pack="pack:beginner-2"/);
+  assert.doesNotMatch(afterDoneHtml, /data-pack="pack:beginner-1"/);
+
+  // A different catalog offers a different pack (proving no hard-coded pack id)
+  const customPack = { id: 'pack:custom-99', title: 'Custom Pack', label: 'Level 2' };
+  const customProjection = projectWorkspace({
+    curriculum: level1Curriculum,
+    profileView: { mode: 'guest', profile: activeProfile, guest: { storageOK: true } },
+    shell: { view: 'dashboard', filter: 'radical', search: '' },
+    studySession: reviewDoneView,
+    contextPractice: { active: false },
+    contextCatalog: { totalPacks: 1, completedCount: 0, packs: [customPack], nextPack: customPack },
+    now,
+    draftAnswer: '',
+  });
+  assert.deepEqual(customProjection.props.nextGrammarPack, customPack);
+  assert.match(renderPage(customProjection), /data-pack="pack:custom-99"/);
 });
 
 test('createContextPractice choose() and startFollowUp() handle primary, locked repeat, follow-up, and workedExample', async () => {

@@ -524,13 +524,14 @@ export function renderGuide() {
 }
 
 /** Render the Review Reminder status panel for Settings. */
-export function renderReviewReminderPanel({
-  message = 'Checking notification support…',
-  canEnable = false,
-  enabled = false,
-  pending = false,
-  error = null,
-} = {}) {
+export function renderReviewReminderPanel(state) {
+  const {
+    message = 'Checking notification support…',
+    canEnable = false,
+    enabled = false,
+    pending = false,
+    error = null,
+  } = state || {};
   if (error) {
     return `<div id="notification-settings" aria-live="polite"><p role="alert">${esc(error)}</p><button type="button" class="text-button" data-action="refresh-reminders">Back to reminder settings</button></div>`;
   }
@@ -647,6 +648,38 @@ export function renderWorkspaceShell({
   <main id="main" tabindex="-1">${renderAccountBanner(account)}${renderDataBanner(failedLevels)}${storageWarning}${mainContent}</main>
   <footer><span>木漏れ日 <span class="footer-dot">·</span> Sunlight through the leaves.</span><span>Inspired by WaniKani <span class="footer-dot">·</span> Made for a little daily growth</span></footer>
  </div>`;
+}
+
+/** Render the full-screen busy overlay when an async operation is in flight. */
+export function renderBusyCover(busy) {
+  if (!busy) return '';
+  return `<div class="busy-cover" role="status"><span>${esc(busy.message ?? '')}</span></div>`;
+}
+
+/** Render the entire workspace page (chrome + active screen + optional busy cover) from a Workspace Projection. */
+export function renderPage(projection, { resolveImage, resolveSubject, resolveStatus } = {}) {
+  const { screen, props, chrome, busy } = projection || {};
+  let mainContent = '';
+  if (screen === 'study-session') {
+    mainContent = renderStudySession(props.studyView, {
+      draftAnswer: props.draftAnswer,
+      nextGrammarPack: props.nextGrammarPack,
+      canMarkKnown: props.canMarkKnown,
+      resolveSubject,
+      resolveImage,
+    });
+  } else if (screen === 'context-practice') {
+    mainContent = renderContextSession(props.contextView, { resolveImage });
+  } else if (screen === 'dashboard') {
+    mainContent = renderDashboard(props, { resolveImage, resolveStatus });
+  } else if (screen === 'library') {
+    mainContent = renderStudyLibrary(props, { resolveImage });
+  } else if (screen === 'guide') {
+    mainContent = renderGuide();
+  } else {
+    mainContent = renderSettings(props);
+  }
+  return `${renderWorkspaceShell({ ...chrome, mainContent })}${renderBusyCover(busy)}`;
 }
 
 /** Render the Guest Profile switcher modal dialog content. */
