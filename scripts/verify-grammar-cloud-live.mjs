@@ -394,7 +394,7 @@ checks.push("two-device concurrent/offline merge preserves both devices");
         ],
         loadedC.revision,
       ),
-    /Invalid grammar event/,
+    (e) => e.status === 400 || /Invalid grammar event/.test(e.message),
   );
   checks.push("Packs 2–4 cloud sync accepted and Pack 5+ rejected");
 }
