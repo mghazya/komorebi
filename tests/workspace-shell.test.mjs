@@ -931,7 +931,7 @@ test('dispatch handles session start and exit commands: lessons, reviews, resume
     method: 'start',
     opts: {
       mode: 'practice',
-      items: subjects.filter((s) => s.level === 1),
+      subjects: subjects.filter((s) => s.level === 1),
       filter: 'kanji',
       query: 'One',
       limit: 10,
@@ -942,7 +942,7 @@ test('dispatch handles session start and exit commands: lessons, reviews, resume
   studySession.setView({ active: false });
   await shell.dispatch('library-level', 'all');
   assert.deepEqual(await shell.dispatch('practice'), { handled: true });
-  assert.equal(studySession.calls.at(-1).opts.items.length, 3);
+  assert.equal(studySession.calls.at(-1).opts.subjects.length, 3);
 
   // context-practice reads pack id from payload (dataset shape { pack })
   studySession.setView({ active: false });

@@ -292,7 +292,7 @@ export function createStudySession(adapters = {}) {
     const learning = session.phase === 'learn';
     const quizzing = session.phase === 'quiz';
     const currentQ = quizzing ? session.queue[0] || null : null;
-    const item = learning
+    const subject = learning
       ? session.selected[session.position] || null
       : currentQ
         ? curriculum.get(currentQ.id) || null
@@ -300,19 +300,19 @@ export function createStudySession(adapters = {}) {
     const kind = quizzing && currentQ ? currentQ.kind : '';
     const feedback = session.feedback ? { ...session.feedback } : null;
     const canShowInfo = Boolean(feedback && !feedback.retry);
-    const revealable = quizzing && item && canShowInfo
-      ? revealableParts(item, kind, session.queue)
+    const revealable = quizzing && subject && canShowInfo
+      ? revealableParts(subject, kind, session.queue)
       : { meaning: false, reading: false };
-    const hints = canShowInfo && item ? hintBanners(item, kind, feedback) : [];
+    const hints = canShowInfo && subject ? hintBanners(subject, kind, feedback) : [];
 
-    if (feedback && item) {
-      feedback.summary = feedbackSummary(item, kind, feedback, session.queue);
+    if (feedback && subject) {
+      feedback.summary = feedbackSummary(subject, kind, feedback, session.queue);
       const partRevealable =
         (kind === 'meaning' && revealable.meaning) ||
         (kind === 'reading' && revealable.reading);
       feedback.explanationMnemonic =
         canShowInfo && !feedback.correct && !feedback.retry && partRevealable
-          ? (kind === 'meaning' ? item.meaningMnemonic : item.readingMnemonic) || null
+          ? (kind === 'meaning' ? subject.meaningMnemonic : subject.readingMnemonic) || null
           : null;
     }
 
@@ -331,30 +331,30 @@ export function createStudySession(adapters = {}) {
       selected: [...session.selected],
       position: session.position,
       tray: session.mode === 'lesson'
-        ? session.selected.map((sItem, idx) => ({
-            id: sItem.id,
-            meaning: sItem.meaning,
-            type: sItem.type,
-            character: sItem.character,
-            characterImage: sItem.characterImage,
+        ? session.selected.map((lessonSubject, idx) => ({
+            id: lessonSubject.id,
+            meaning: lessonSubject.meaning,
+            type: lessonSubject.type,
+            character: lessonSubject.character,
+            characterImage: lessonSubject.characterImage,
             active: idx === session.position,
             completed: idx < session.position,
           }))
         : [],
-      item,
+      item: subject,
       kind,
-      prompt: quizzing && item ? (kind === 'meaning' ? meaningPrompt(item) : readingPrompt(item)) : '',
-      subtext: quizzing && item ? (kind === 'meaning' ? meaningSubtext(item) : readingSubtext(item)) : '',
-      subjectKindLabel: quizzing && item ? subjectKindLabel(item, kind) : '',
-      inputLabel: quizzing && item ? answerInputLabel(item, kind) : '',
+      prompt: quizzing && subject ? (kind === 'meaning' ? meaningPrompt(subject) : readingPrompt(subject)) : '',
+      subtext: quizzing && subject ? (kind === 'meaning' ? meaningSubtext(subject) : readingSubtext(subject)) : '',
+      subjectKindLabel: quizzing && subject ? subjectKindLabel(subject, kind) : '',
+      inputLabel: quizzing && subject ? answerInputLabel(subject, kind) : '',
       placeholder: kind === 'reading' ? 'かな or romaji…' : 'Your answer…',
       inputLang: kind === 'reading' ? 'ja' : 'en',
       feedback,
       canShowInfo,
       infoOpen: Boolean(session.infoOpen),
       revealable,
-      subjectInfo: quizzing && item && canShowInfo
-        ? subjectInfo(item, { revealMeaning: revealable.meaning, revealReading: revealable.reading })
+      subjectInfo: quizzing && subject && canShowInfo
+        ? subjectInfo(subject, { revealMeaning: revealable.meaning, revealReading: revealable.reading })
         : null,
       hints,
       milestone: session.milestone ? { ...session.milestone } : null,
@@ -551,7 +551,7 @@ export function createStudySession(adapters = {}) {
     }
 
     const curriculum = getCurriculum();
-    const sourceItems = Array.isArray(options.items) ? options.items : curriculum.subjects;
+    const sourceSubjects = Array.isArray(options.subjects) ? options.subjects : curriculum.subjects;
     let selected = [];
     let phase = 'quiz';
     let placementLevel = null;
@@ -563,7 +563,7 @@ export function createStudySession(adapters = {}) {
         const limit = Number.isInteger(options.batchSize) ? options.batchSize : batchSizeOf(currentProfile);
         selected = Array.isArray(options.pool)
           ? options.pool
-          : availableLessons(sourceItems, currentProfile, { maxLevel }).slice(0, limit);
+          : availableLessons(sourceSubjects, currentProfile, { maxLevel }).slice(0, limit);
       }
       phase = 'learn';
     } else if (mode === 'review') {
@@ -572,7 +572,7 @@ export function createStudySession(adapters = {}) {
         const reviewBatch = Number.isInteger(options.batchSize) ? options.batchSize : reviewBatchSizeOf(currentProfile);
         const allDue = Array.isArray(options.pool)
           ? options.pool
-          : dueReviews(sourceItems, currentProfile, now());
+          : dueReviews(sourceSubjects, currentProfile, now());
         selected = reviewBatch > 0 ? allDue.slice(0, reviewBatch) : allDue;
       }
     } else if (mode === 'placement') {
@@ -582,12 +582,12 @@ export function createStudySession(adapters = {}) {
         const size = Number.isInteger(options.batchSize) ? options.batchSize : PLACEMENT_SAMPLE_SIZE;
         selected = Array.isArray(options.pool)
           ? options.pool
-          : selectPlacementSample(sourceItems, currentProfile, { maxLevel: placementLevel, size, random });
+          : selectPlacementSample(sourceSubjects, currentProfile, { maxLevel: placementLevel, size, random });
       }
     } else {
       selected = Array.isArray(options.pool)
         ? options.pool
-        : practicePool(sourceItems, options.filter ?? 'all', options.query ?? '', options.limit ?? 10);
+        : practicePool(sourceSubjects, options.filter ?? 'all', options.query ?? '', options.limit ?? 10);
     }
 
     if (!selected.length) {
@@ -675,8 +675,8 @@ export function createStudySession(adapters = {}) {
     const curriculum = getCurriculum();
     session.milestone = null;
     const q = session.queue[0];
-    const item = curriculum.get(q.id);
-    if (!item) {
+    const subject = curriculum.get(q.id);
+    if (!subject) {
       return makeOutcome({ ok: false });
     }
 
@@ -689,7 +689,7 @@ export function createStudySession(adapters = {}) {
       return makeOutcome({ ok: false, notice: 'Enter an answer, or choose “I don’t remember yet”.' });
     }
 
-    const result = unknown ? { correct: false } : checkAnswer(item, q.kind, trimmed);
+    const result = unknown ? { correct: false } : checkAnswer(subject, q.kind, trimmed);
     if (result.retry) {
       session.feedback = {
         ...result,
@@ -710,11 +710,11 @@ export function createStudySession(adapters = {}) {
     if (result.correct) {
       session.correct += 1;
     } else {
-      session.mistakes[item.id] = (session.mistakes[item.id] || 0) + 1;
+      session.mistakes[subject.id] = (session.mistakes[subject.id] || 0) + 1;
     }
     if (session.mode === 'placement') {
       session.placementAnswers = (session.placementAnswers || []).concat([
-        { id: item.id, kind: q.kind, correct: Boolean(result.correct) },
+        { id: subject.id, kind: q.kind, correct: Boolean(result.correct) },
       ]);
     }
 
@@ -738,12 +738,12 @@ export function createStudySession(adapters = {}) {
         buildNextProfile: (prof) => completeReview(
           prof,
           q.id,
-          { mistakes: session.mistakes[q.id] || 0, level: item.level },
+          { mistakes: session.mistakes[q.id] || 0, level: subject.level },
           now(),
         ),
         onSuccess: (nextProfile) => {
           const stageAfter = nextProfile.progress?.[q.id]?.stage || 0;
-          const milestone = detectMilestone(item, stageBefore, stageAfter);
+          const milestone = detectMilestone(subject, stageBefore, stageAfter);
           if (milestone) {
             session.milestone = milestone;
           }
@@ -908,33 +908,33 @@ export function createStudySession(adapters = {}) {
     return makeOutcome({ ok: true });
   }
 
-  async function markKnown(itemId) {
+  async function markKnown(subjectId) {
     if (busy) {
       return makeOutcome({ ok: false, blocked: true, notice: 'A save is already in progress.' });
     }
-    const item = getCurriculum().get(itemId);
+    const subject = getCurriculum().get(subjectId);
     const currentProfile = getProfile();
-    if (!item || !currentProfile) {
+    if (!subject || !currentProfile) {
       return makeOutcome({ ok: false });
     }
-    if (hasPassed(currentProfile.progress?.[item.id])) {
+    if (hasPassed(currentProfile.progress?.[subject.id])) {
       return makeOutcome({ ok: false, notice: 'Already at Guru or higher.' });
     }
 
     return runGuardedSave({
-      buildNextProfile: (prof) => markAsGuru(prof, item.id, { level: item.level }, now()),
+      buildNextProfile: (prof) => markAsGuru(prof, subject.id, { level: subject.level }, now()),
       failNotice: 'Your progress could not be saved. Please try again.',
       onSuccess: () => {
         if (session && session.mode === 'lesson' && session.phase === 'learn') {
-          const removed = session.selected.findIndex((x) => x.id === item.id);
+          const removed = session.selected.findIndex((x) => x.id === subject.id);
           if (removed >= 0) {
-            session.selected = session.selected.filter((x) => x.id !== item.id);
+            session.selected = session.selected.filter((x) => x.id !== subject.id);
             if (!session.selected.length) {
               sessionToken += 1;
               session = null;
               return {
                 sessionEmptied: true,
-                notice: `“${item.meaning}” is Guru I. No lessons left in this batch.`,
+                notice: `“${subject.meaning}” is Guru I. No lessons left in this batch.`,
               };
             }
             session.position = Math.min(
@@ -944,7 +944,7 @@ export function createStudySession(adapters = {}) {
           }
         }
         return {
-          notice: `“${item.meaning}” is Guru I. Dependents can unlock.`,
+          notice: `“${subject.meaning}” is Guru I. Dependents can unlock.`,
         };
       },
     });

@@ -116,7 +116,7 @@ test('Study Session submitAnswer leaves scores, placement answers and progress u
    saveProfile:()=>{saveCalls++;return {ok:true,blocked:false,stale:false,notice:null};},
    now:()=>1000,
   });
-  const startOut=studySession.start(mode==='practice'?{mode,items:[subject]}:{mode});
+  const startOut=studySession.start(mode==='practice'?{mode,subjects:[subject]}:{mode});
   assert.equal(startOut.ok,true,mode);
   if(mode==='lesson'){
    assert.equal(studySession.stepLesson('next').ok,true);

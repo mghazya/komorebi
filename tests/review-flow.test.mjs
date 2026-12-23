@@ -19,7 +19,7 @@ function startFreePracticeSession(testSubject,{firstKind='reading'}={}){
   saveProfile:next=>{profile=next;return SAVE_OK;},
   random:()=>(firstKind==='meaning'?0.99:0),
  });
- assert.equal(session.start({mode:'practice',items:[testSubject]}).ok,true);
+ assert.equal(session.start({mode:'practice',subjects:[testSubject]}).ok,true);
  return session;
 }
 for(const kind of ['meaning','reading'])for(const correct of [true,false]){
@@ -152,7 +152,7 @@ test('Random queues retain all parts and placement never grants an incomplete su
    getProfile:()=>newProfile('Test'),
    saveProfile:()=>SAVE_OK,
   });
-  assert.equal(practice.start({mode:'practice',items:subjects,limit:15}).ok,true);
+  assert.equal(practice.start({mode:'practice',subjects:subjects,limit:15}).ok,true);
   const seen=[];
   while(practice.view().phase==='quiz'){
    const v=practice.view();

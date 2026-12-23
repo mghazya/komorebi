@@ -574,7 +574,7 @@ export function createWorkspaceShell({
     practice() {
       startStudySession({
         mode: 'practice',
-        items: librarySubjects(),
+        subjects: librarySubjects(),
         filter,
         query: search,
         limit: 10,

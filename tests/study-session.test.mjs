@@ -130,7 +130,7 @@ test('createStudySession idle view, uniform outcomes, and Free Practice flow wit
   assert.equal(idle.resumableReview, null);
 
   // Empty pool returns uniform failed outcome
-  const emptyStart = controller.start({ mode: 'practice', items: [] });
+  const emptyStart = controller.start({ mode: 'practice', subjects: [] });
   assertUniformOutcome(emptyStart);
   assert.equal(emptyStart.ok, false);
   assert.ok(emptyStart.notice);
@@ -257,7 +257,7 @@ test('Async-save guard enforces busy lock, stale-save/session discard, active-sa
   assert.equal('reset' in h.controller, false);
 
   // Start a Free Practice session first so we can verify snapshot preservation on save failure
-  h.controller.start({ mode: 'practice', items: [SAMPLE_ITEMS[0]] });
+  h.controller.start({ mode: 'practice', subjects: [SAMPLE_ITEMS[0]] });
   assert.equal(h.controller.view().active, true);
 
   // 1. Concurrent busy lock while save is pending
@@ -268,7 +268,7 @@ test('Async-save guard enforces busy lock, stale-save/session discard, active-sa
   assert.equal(blockedSubmit.ok, false);
   assert.equal(blockedSubmit.blocked, true);
 
-  const blockedStart = h.controller.start({ mode: 'practice', items: [SAMPLE_ITEMS[0]] });
+  const blockedStart = h.controller.start({ mode: 'practice', subjects: [SAMPLE_ITEMS[0]] });
   assert.equal(blockedStart.ok, false);
   assert.equal(blockedStart.blocked, true);
 
@@ -326,7 +326,7 @@ test('Async-save guard enforces busy lock, stale-save/session discard, active-sa
   assert.equal(h.controller.view().busy, false);
 
   // 4. Rollback on failed, blocked, and rejected saves
-  h.controller.start({ mode: 'practice', items: [SAMPLE_ITEMS[0]] });
+  h.controller.start({ mode: 'practice', subjects: [SAMPLE_ITEMS[0]] });
   await h.controller.submitAnswer({ answer: 'Ground' });
   const beforeFailView = h.controller.view();
 
@@ -350,7 +350,7 @@ test('Async-save guard enforces busy lock, stale-save/session discard, active-sa
 
 test('dismissMilestone is a no-op when no milestone is present', () => {
   const h = makeHarness();
-  h.controller.start({ mode: 'practice', items: [SAMPLE_ITEMS[0]] });
+  h.controller.start({ mode: 'practice', subjects: [SAMPLE_ITEMS[0]] });
   const beforeChanges = h.changes.length;
   const out = h.controller.dismissMilestone();
   assert.equal(out.ok, true);
@@ -1466,7 +1466,7 @@ test('Study Session view().subjectInfo gates meaning, reading, and sentences by 
   };
   const h = makeHarness({ items: [vocabWithSentences] });
 
-  const started = h.controller.start({ mode: 'practice', items: [vocabWithSentences] });
+  const started = h.controller.start({ mode: 'practice', subjects: [vocabWithSentences] });
   assert.equal(started.ok, true);
   assert.equal(started.view.kind, 'reading');
   assert.equal(started.view.subjectInfo, null);
@@ -1544,7 +1544,7 @@ test('Study Session meaning-first Vocabulary reveals sentences immediately while
 
     const started = h.controller.start({
       mode,
-      ...(mode === 'practice' ? { items: [ataruVocab] } : {}),
+      ...(mode === 'practice' ? { subjects: [ataruVocab] } : {}),
     });
     assert.equal(started.ok, true, `${mode}: ${started.notice}`);
 
@@ -1618,7 +1618,7 @@ test('Study Session reads Profile Store { ok, blocked, stale, notice } saveProfi
 
   // 3. { ok: true, notice } does not overwrite higher-priority outcome notice (e.g. markKnown)
   h.setProfile(newProfile());
-  h.controller.start({ mode: 'practice', items: [SAMPLE_ITEMS[0]] });
+  h.controller.start({ mode: 'practice', subjects: [SAMPLE_ITEMS[0]] });
   saveResult = { ok: true, blocked: false, stale: false, notice: 'Synced to cloud.' };
   const markOut = await h.controller.markKnown('rad-1');
   assert.equal(markOut.ok, true);
@@ -1716,7 +1716,7 @@ test('Study Session view().feedback.explanationMnemonic gates on canShowInfo, in
     for (let attempt = 0; attempt < 20; attempt += 1) {
       const seed = attempt / 20;
       harness = makeHarness({ items: [kanjiSubject], random: () => seed });
-      const started = harness.controller.start({ mode: 'practice', items: [kanjiSubject] });
+      const started = harness.controller.start({ mode: 'practice', subjects: [kanjiSubject] });
       if (started.view.kind === firstKind) break;
     }
     assert.equal(harness.controller.view().kind, firstKind);
@@ -1807,7 +1807,7 @@ test('Study Session Lesson completion projects firstReviewIntervalMs as shortest
 
   // Non-Lesson completion -> firstReviewIntervalMs is null
   const practiceHarness = makeHarness({ items: [level1Radical] });
-  practiceHarness.controller.start({ mode: 'practice', items: [level1Radical] });
+  practiceHarness.controller.start({ mode: 'practice', subjects: [level1Radical] });
   await practiceHarness.controller.submitAnswer({ answer: 'Ground' });
   const donePractice = await practiceHarness.controller.continueAnswer();
   assert.equal(donePractice.view.phase, 'done');
@@ -1825,7 +1825,7 @@ test('Study Session shows near-miss hint banner with original display casing and
 
   const submitAnswer = async (answer) => {
     const harness = makeHarness({ items: [sunRadical] });
-    harness.controller.start({ mode: 'practice', items: [sunRadical] });
+    harness.controller.start({ mode: 'practice', subjects: [sunRadical] });
     return harness.controller.submitAnswer({ answer });
   };
 
@@ -1928,7 +1928,7 @@ test('Study Session notifies onChange on every state transition', async () => {
     items: [SAMPLE_ITEMS[1]], // kan-1 (meaning + reading)
     random: () => 0.99,
   });
-  await expectChange(hPractice, 'start practice', () => hPractice.controller.start({ mode: 'practice', items: [SAMPLE_ITEMS[1]] }));
+  await expectChange(hPractice, 'start practice', () => hPractice.controller.start({ mode: 'practice', subjects: [SAMPLE_ITEMS[1]] }));
   await expectChange(hPractice, 'submitAnswer Retry', () => hPractice.controller.submitAnswer({ answer: 'いち' }));
   assert.equal(hPractice.changes.at(-1).feedback.retry, true);
 
