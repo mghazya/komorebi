@@ -408,7 +408,7 @@ export function createWorkspaceShell({
     };
   }
 
-  function libraryItems() {
+  function librarySubjects() {
     const curr = currentCurriculum();
     if (!curr) return [];
     const p = profileStore?.view?.()?.profile;
@@ -440,8 +440,9 @@ export function createWorkspaceShell({
     },
     'library-level'(payload) {
       const raw = (payload && typeof payload === 'object') ? (payload.level ?? payload.value) : payload;
+      if (raw === '' || raw == null) return;
       const level = raw === 'all' ? 'all' : Number(raw);
-      if (level === 'all' || !Number.isNaN(level)) {
+      if (level === 'all' || (Number.isInteger(level) && level >= 1)) {
         setLibraryLevel(level);
         requestFocus('#library-level');
       }
@@ -461,7 +462,7 @@ export function createWorkspaceShell({
     practice() {
       startStudySession({
         mode: 'practice',
-        items: libraryItems(),
+        items: librarySubjects(),
         filter,
         query: search,
         limit: 10,

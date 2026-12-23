@@ -829,6 +829,13 @@ test('dispatch handles Study Library controls: set-filter, search, library-page,
   assert.equal(shell.state().libraryLevel, 'all');
   assert.equal(fakePorts.focuses.at(-1), '#library-level');
   assert.equal(renders, 6);
+
+  // Invalid library-level payloads (empty string, null, 0) are ignored
+  assert.deepEqual(await shell.dispatch('library-level', ''), { handled: true });
+  assert.deepEqual(await shell.dispatch('library-level', null), { handled: true });
+  assert.deepEqual(await shell.dispatch('library-level', 0), { handled: true });
+  assert.equal(shell.state().libraryLevel, 'all');
+  assert.equal(renders, 6);
 });
 
 test('dispatch handles session start and exit commands: lessons, reviews, resume-reviews, placement, practice, context-practice, finish, exit-session', async () => {

@@ -417,7 +417,7 @@ function dismissLevelUp(){
  clearMilestoneTimer();
  if(activeStudyView()){studySession.dismissMilestone();}
 }
-async function handleUnmovedAction(action, b) {
+async function handleLegacyAction(action, button) {
   const sv = activeStudyView();
   if (shell.busy()) return;
   if (action === 'toggle-wrapup') {
@@ -434,14 +434,14 @@ async function handleUnmovedAction(action, b) {
   if (action === 'upload-guest') { const out = await profileStore.transferGuestToCloud(); if (out.notice) toast(out.notice); }
   if (action === 'profiles') openProfiles();
   if (action === 'view-subject') {
-    const id = b.dataset.item;
+    const id = button.dataset.item;
     if (id) openSubject(id);
     return;
   }
   if (action === 'start-context-followup') { if (contextPractice.startFollowUp().ok) afterRender(() => window.scrollTo(0, 0)); return; }
   if (action === 'toggle-context-reading') { contextPractice.toggleReading(); return; }
   if (action === 'context-word-help') {
-    const idx = Number(b.dataset.wordIndex);
+    const idx = Number(button.dataset.wordIndex);
     if (!Number.isNaN(idx)) contextPractice.setWordHelp(idx);
     return;
   }
@@ -456,7 +456,7 @@ async function handleUnmovedAction(action, b) {
     if (out.advanced || out.completed) afterRender(() => window.scrollTo(0, 0));
     return;
   }
-  if (action === 'mark-known') { const id = b.dataset.item; if (id) await markKnown(id); }
+  if (action === 'mark-known') { const id = button.dataset.item; if (id) await markKnown(id); }
   if (action === 'graduate-level') await graduatePlacementLevel();
   if (action === 'export') exportProgress();
   if (action === 'toggle-reminders') { await reviewNotifications.toggle(); return; }
@@ -490,7 +490,7 @@ $('#app').addEventListener('click', async (event) => {
   if (!action) return;
   const out = await shell.dispatch(action, { ...button.dataset });
   if (out.handled) return;
-  await handleUnmovedAction(action, button);
+  await handleLegacyAction(action, button);
 });
 function bind(){
  document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>shell.dispatch('nav',b.dataset.nav));
