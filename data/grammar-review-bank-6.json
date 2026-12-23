@@ -1,0 +1,3077 @@
+{
+  "schemaVersion": 1,
+  "id": "pack:beginner-6",
+  "title": "Beginner Pack 6",
+  "subtitle": "Time Points, Movement Extent & Polite Past Actions",
+  "label": "Grammar review bank · Pack 6 · 3 patterns",
+  "level": 1,
+  "rationale": "Extends the learner's toolkit to temporal anchors and completed events: (1) specific time particle に pins an action to a clock hour, (2) span pattern から…まで connects a starting boundary to an ending boundary across time or space, and (3) polite past endings ました / ませんでした build directly on Pack 4’s ます / ません so learners can describe completed or non-completed past actions.",
+  "description": "Learn time particle に for clock hours, span pattern から…まで for spans of time and space, and polite past verbs ました / ませんでした.",
+  "patterns": [
+    {
+      "id": "grammar:ni-time",
+      "order": 1,
+      "renshuuGrammarId": "113",
+      "renshuuMeaningIndex": 3,
+      "renshuuRef": "113#3",
+      "pattern": "[Specific Time] に [verb]",
+      "gloss": "at (specific time に)",
+      "readingNote": "に marks the specific clock hour or point in time when an event happens.",
+      "summary": "You have seen に for location (Pack 1) and destination (Pack 4). When paired with specific clock times containing numbers (一時, 三時, 七時), に marks the exact point in time when an action takes place (三時に行きます = go at 3 o'clock).",
+      "subjectIds": [
+        "kanji:一",
+        "kanji:二",
+        "kanji:三",
+        "kanji:七",
+        "kanji:八",
+        "vocabulary:一",
+        "vocabulary:二",
+        "vocabulary:三",
+        "vocabulary:七",
+        "vocabulary:八"
+      ],
+      "examples": [
+        {
+          "id": "example:ni-time-1",
+          "japanese": "大人は三時にホテルに入ります。",
+          "reading": "おとなは さんじに ホテルに はいります。",
+          "gloss": "大人 adult · 三時 3 o'clock · に at (time) · ホテル hotel · 入ります enter",
+          "english": "The adult enters the hotel at 3 o'clock."
+        },
+        {
+          "id": "example:ni-time-2",
+          "japanese": "女の人は一時に来ます。",
+          "reading": "おんなの ひとは いちじに きます。",
+          "gloss": "女の人 woman · 一時 1 o'clock · に at (time) · 来ます come",
+          "english": "The woman comes at 1 o'clock."
+        }
+      ],
+      "questions": [
+        {
+          "id": "question:ni-time-1",
+          "patternId": "grammar:ni-time",
+          "kind": "cloze",
+          "isFreshSentence": false,
+          "prompt": "Choose the particle that marks 三時 (3 o'clock) as the specific time the adult enters the hotel:",
+          "japanese": "大人は三時（　）ホテルに入ります。",
+          "targetMeaning": "The adult enters the hotel at 3 o'clock.",
+          "reading": "おとなは さんじ（　）ホテルに はいります。",
+          "gloss": "大人 adult · 三時 3 o'clock · ホテル hotel · 入ります enter",
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "を",
+              "lang": "ja",
+              "explanation": "Not quite. を marks the direct object of an action, but 三時 is a specific time marker."
+            },
+            {
+              "id": "B",
+              "text": "に",
+              "lang": "ja",
+              "explanation": "That’s right! に marks specific points in time, such as clock hours (三時に = at 3 o'clock)."
+            },
+            {
+              "id": "C",
+              "text": "と",
+              "lang": "ja",
+              "explanation": "Not quite. と marks accompaniment (with someone) or links nouns, not a specific point in time."
+            }
+          ],
+          "followUp": {
+            "id": "followup:ni-time-1",
+            "kind": "cloze",
+            "prompt": "Follow-up check — Choose the particle that marks 一時 (1 o'clock) as the time the woman comes:",
+            "japanese": "女の人は一時（　）来ます。",
+            "targetMeaning": "The woman comes at 1 o'clock.",
+            "reading": "おんなの ひとは いちじ（　）きます。",
+            "gloss": "女の人 woman · 一時 1 o'clock · 来ます come",
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "に",
+                "lang": "ja",
+                "explanation": "That’s right! に attaches to numerical clock times to indicate when an event happens (一時に = at 1 o'clock)."
+              },
+              {
+                "id": "B",
+                "text": "で",
+                "lang": "ja",
+                "explanation": "Not quite. で marks the location of an activity or total duration, not a single clock time point."
+              },
+              {
+                "id": "C",
+                "text": "の",
+                "lang": "ja",
+                "explanation": "Not quite. の connects two nouns together, not a time noun to the verb 来ます."
+              }
+            ],
+            "workedExample": {
+              "japanese": "女の人は一時に来ます。",
+              "reading": "おんなの ひとは いちじに きます。",
+              "english": "The woman comes at 1 o'clock.",
+              "breakdown": "Step 1: State the time: 一時 (“1 o'clock”). Step 2: Mark specific time with に (一時に = “at 1 o'clock”). Step 3: Complete with the action verb 来ます (“comes”)."
+            },
+            "words": [
+              {
+                "text": "女の人",
+                "kana": "おんなのひと",
+                "romaji": "onna no hito",
+                "meaning": "woman"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "一時",
+                "kana": "いちじ",
+                "romaji": "ichiji",
+                "meaning": "1 o'clock"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "来ます",
+                "kana": "きます",
+                "romaji": "kimasu",
+                "meaning": "comes"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "大人",
+              "kana": "おとな",
+              "romaji": "otona",
+              "meaning": "adult"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "三時",
+              "kana": "さんじ",
+              "romaji": "sanji",
+              "meaning": "3 o'clock"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "ホテル",
+              "kana": "ほてる",
+              "romaji": "hoteru",
+              "meaning": "hotel"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "destination marker (to, into)"
+            },
+            {
+              "text": "入ります",
+              "kana": "はいります",
+              "romaji": "hairimasu",
+              "meaning": "enters, goes in"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:ni-time-2",
+          "patternId": "grammar:ni-time",
+          "kind": "comprehension",
+          "isFreshSentence": true,
+          "prompt": "What does this sentence mean?",
+          "japanese": "二人は七時に駅に行きます。",
+          "reading": "ふたりは しちじに えきに いきます。",
+          "gloss": "二人 two people · 七時 7 o'clock · に at · 駅 station · に to · 行きます go",
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "Seven people go to the station together.",
+              "lang": "en",
+              "explanation": "Not quite. 七人 (しちにん) is seven people, but 七時 (しちじ) means 7 o'clock; the topic is 二人は (two people)."
+            },
+            {
+              "id": "B",
+              "text": "Two people stay at the station for seven hours.",
+              "lang": "en",
+              "explanation": "Not quite. 七時間 would mean seven hours; 七時に means “at 7 o'clock,” and 行きます is “go.”"
+            },
+            {
+              "id": "C",
+              "text": "The two people go to the station at 7 o'clock.",
+              "lang": "en",
+              "explanation": "That’s right! 二人は is “the two people,” 七時に is “at 7 o'clock,” and 駅に行きます is “go to the station.”"
+            }
+          ],
+          "followUp": {
+            "id": "followup:ni-time-2",
+            "kind": "comprehension",
+            "prompt": "Follow-up check — What does this sentence mean?",
+            "japanese": "あの人は八時にへやを出ます。",
+            "reading": "あの ひとは はちじに へやを でます。",
+            "gloss": "あの人 that person · 八時 8 o'clock · に at · へや room · 出ます leave",
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "Eight people enter the room together.",
+                "lang": "en",
+                "explanation": "Not quite. 八人は is eight people; 八時に is the time “at 8 o'clock,” and 出ます means “leaves,” not “enters.”"
+              },
+              {
+                "id": "B",
+                "text": "That person leaves the room at 8 o'clock.",
+                "lang": "en",
+                "explanation": "That’s right! あの人は is “that person,” 八時に is “at 8 o'clock,” and へやを出ます is “leaves the room.”"
+              },
+              {
+                "id": "C",
+                "text": "That person rests in the room until 8 o'clock.",
+                "lang": "en",
+                "explanation": "Not quite. 出ます means “leaves,” not “rests” (休みます), and に marks the time of departure, not “until” (まで)."
+              }
+            ],
+            "workedExample": {
+              "japanese": "あの人は八時にへやを出ます。",
+              "reading": "あの ひとは はちじに へやを でます。",
+              "english": "That person leaves the room at 8 o'clock.",
+              "breakdown": "Step 1: Identify topic: あの人は (“that person”). Step 2: Identify time marked by に: 八時に (“at 8 o'clock”). Step 3: Identify action and space left: へやを出ます (“leaves the room”)."
+            },
+            "words": [
+              {
+                "text": "あの",
+                "kana": "あの",
+                "romaji": "ano",
+                "meaning": "that (over there)"
+              },
+              {
+                "text": "人",
+                "kana": "ひと",
+                "romaji": "hito",
+                "meaning": "person"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "八時",
+                "kana": "はちじ",
+                "romaji": "hachiji",
+                "meaning": "8 o'clock"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "time marker (at)"
+              },
+              {
+                "text": "へや",
+                "kana": "へや",
+                "romaji": "heya",
+                "meaning": "room"
+              },
+              {
+                "text": "を",
+                "kana": "お",
+                "romaji": "o",
+                "meaning": "departure marker (out of)"
+              },
+              {
+                "text": "出ます",
+                "kana": "でます",
+                "romaji": "demasu",
+                "meaning": "leaves, exits"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "二人",
+              "kana": "ふたり",
+              "romaji": "futari",
+              "meaning": "two people"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "七時",
+              "kana": "しちじ",
+              "romaji": "shichiji",
+              "meaning": "7 o'clock"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "time marker (at)"
+            },
+            {
+              "text": "駅",
+              "kana": "えき",
+              "romaji": "eki",
+              "meaning": "station"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "destination marker (to)"
+            },
+            {
+              "text": "行きます",
+              "kana": "いきます",
+              "romaji": "ikimasu",
+              "meaning": "goes"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:ni-time-3",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "私は六時に家を出ます。",
+          "reading": "わたしわろくじにいえおでます。",
+          "words": [
+            {
+              "text": "私",
+              "kana": "わたし",
+              "romaji": "watashi",
+              "meaning": "I; me"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "六時",
+              "kana": "ろくじ",
+              "romaji": "rokuji",
+              "meaning": "6 o'clock"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "destination marker (to, into)"
+            },
+            {
+              "text": "家",
+              "kana": "いえ",
+              "romaji": "ie",
+              "meaning": "house; home"
+            },
+            {
+              "text": "を",
+              "kana": "お",
+              "romaji": "o",
+              "meaning": "object marker"
+            },
+            {
+              "text": "出ます",
+              "kana": "でます",
+              "romaji": "demasu",
+              "meaning": "leaves, exits"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "I leave home at 6 o'clock.",
+              "lang": "en",
+              "explanation": "That’s right. 六時に marks the specific clock time (6 o'clock) when the action happens."
+            },
+            {
+              "id": "B",
+              "text": "I arrive home at 8 o'clock.",
+              "lang": "en",
+              "explanation": "Not quite. 六時に marks the specific clock time (6 o'clock) when the action happens."
+            },
+            {
+              "id": "C",
+              "text": "I rest at home for six hours.",
+              "lang": "en",
+              "explanation": "Not quite. 六時に marks the specific clock time (6 o'clock) when the action happens."
+            }
+          ],
+          "followUp": {
+            "id": "followup:ni-time-3",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "学生は九時に学校に入ります。",
+            "reading": "がくせいわくじにがっこうにはいります。",
+            "words": [
+              {
+                "text": "学生",
+                "kana": "がくせい",
+                "romaji": "gakusei",
+                "meaning": "student"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "九時",
+                "kana": "くじ",
+                "romaji": "kuji",
+                "meaning": "9 o'clock"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "destination marker (to, into)"
+              },
+              {
+                "text": "学校",
+                "kana": "がっこう",
+                "romaji": "gakkou",
+                "meaning": "school"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "destination marker (to, into)"
+              },
+              {
+                "text": "入ります",
+                "kana": "はいります",
+                "romaji": "hairimasu",
+                "meaning": "enters, goes in"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:入る"
+            ],
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "The student enters the school at 9 o'clock.",
+                "lang": "en",
+                "explanation": "That’s right. 九時に marks the specific time point (9 o'clock) with に."
+              },
+              {
+                "id": "B",
+                "text": "The student leaves the school at 9 o'clock.",
+                "lang": "en",
+                "explanation": "Not quite. 九時に marks the specific time point (9 o'clock) with に."
+              },
+              {
+                "id": "C",
+                "text": "There are nine students at school.",
+                "lang": "en",
+                "explanation": "Not quite. 九時に marks the specific time point (9 o'clock) with に."
+              }
+            ],
+            "workedExample": {
+              "japanese": "学生は九時に学校に入ります。",
+              "reading": "がくせいわくじにがっこうにはいります。",
+              "english": "The student enters the school at 9 o'clock.",
+              "breakdown": "九時に marks the specific time point (9 o'clock) with に."
+            }
+          },
+          "patternId": "grammar:ni-time",
+          "conceptTag": "ni-time:variant-3"
+        },
+        {
+          "id": "question:ni-time-4",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "友だちは二時（　）図書館に来ます。",
+          "reading": "ともだちわにじ（　）としょかんにきます。",
+          "words": [
+            {
+              "text": "友だち",
+              "kana": "ともだち",
+              "romaji": "tomodachi",
+              "meaning": "friend"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "二時",
+              "kana": "にじ",
+              "romaji": "niji",
+              "meaning": "2 o'clock"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "図書館",
+              "kana": "としょかん",
+              "romaji": "toshokan",
+              "meaning": "library"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "destination marker (to, into)"
+            },
+            {
+              "text": "来ます",
+              "kana": "きます",
+              "romaji": "kimasu",
+              "meaning": "comes"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "に",
+              "lang": "ja",
+              "explanation": "That’s right. Specific clock times like 二時 (2 o'clock) take the particle に."
+            },
+            {
+              "id": "B",
+              "text": "で",
+              "lang": "ja",
+              "explanation": "Not quite. Specific clock times like 二時 (2 o'clock) take the particle に."
+            },
+            {
+              "id": "C",
+              "text": "を",
+              "lang": "ja",
+              "explanation": "Not quite. Specific clock times like 二時 (2 o'clock) take the particle に."
+            }
+          ],
+          "targetMeaning": "My friend comes to the library at 2 o'clock.",
+          "followUp": {
+            "id": "followup:ni-time-4",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "先生は四時（　）会社を出ます。",
+            "reading": "せんせいわよじ（　）かいしゃおでます。",
+            "words": [
+              {
+                "text": "先生",
+                "kana": "せんせい",
+                "romaji": "sensei",
+                "meaning": "teacher"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "四時",
+                "kana": "よじ",
+                "romaji": "yoji",
+                "meaning": "4 o'clock"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "会社",
+                "kana": "かいしゃ",
+                "romaji": "kaisha",
+                "meaning": "company; office"
+              },
+              {
+                "text": "を",
+                "kana": "お",
+                "romaji": "o",
+                "meaning": "object marker"
+              },
+              {
+                "text": "出ます",
+                "kana": "でます",
+                "romaji": "demasu",
+                "meaning": "leaves, exits"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "の",
+                "lang": "ja",
+                "explanation": "Not quite. Use に after a specific clock time (四時) to mark when the action occurs."
+              },
+              {
+                "id": "B",
+                "text": "に",
+                "lang": "ja",
+                "explanation": "That’s right. Use に after a specific clock time (四時) to mark when the action occurs."
+              },
+              {
+                "id": "C",
+                "text": "と",
+                "lang": "ja",
+                "explanation": "Not quite. Use に after a specific clock time (四時) to mark when the action occurs."
+              }
+            ],
+            "targetMeaning": "The teacher leaves the office at 4 o'clock.",
+            "workedExample": {
+              "japanese": "先生は四時に会社を出ます。",
+              "reading": "せんせいわよじにかいしゃおでます。",
+              "english": "The teacher leaves the office at 4 o'clock.",
+              "breakdown": "Use に after a specific clock time (四時) to mark when the action occurs."
+            }
+          },
+          "patternId": "grammar:ni-time",
+          "conceptTag": "ni-time:variant-4"
+        },
+        {
+          "id": "question:ni-time-5",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "大人は五時に店でパンを買います。",
+          "reading": "おとなわごじにみせでパンおかいます。",
+          "words": [
+            {
+              "text": "大人",
+              "kana": "おとな",
+              "romaji": "otona",
+              "meaning": "adult"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "五時",
+              "kana": "ごじ",
+              "romaji": "goji",
+              "meaning": "5 o'clock"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "destination marker (to, into)"
+            },
+            {
+              "text": "店",
+              "kana": "みせ",
+              "romaji": "mise",
+              "meaning": "shop"
+            },
+            {
+              "text": "で",
+              "kana": "で",
+              "romaji": "de",
+              "meaning": "action location marker (at, in)"
+            },
+            {
+              "text": "パン",
+              "kana": "パン",
+              "romaji": "pan",
+              "meaning": "bread"
+            },
+            {
+              "text": "を",
+              "kana": "お",
+              "romaji": "o",
+              "meaning": "object marker"
+            },
+            {
+              "text": "買います",
+              "kana": "かいます",
+              "romaji": "kaimasu",
+              "meaning": "buy (polite)"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:大人"
+          ],
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "The adult buys five breads at the shop.",
+              "lang": "en",
+              "explanation": "Not quite. 五時に marks the clock time (5 o'clock), and 店で marks where the buying happens."
+            },
+            {
+              "id": "B",
+              "text": "The adult buys bread at the shop at 5 o'clock.",
+              "lang": "en",
+              "explanation": "That’s right. 五時に marks the clock time (5 o'clock), and 店で marks where the buying happens."
+            },
+            {
+              "id": "C",
+              "text": "The adult enters the shop at 3 o'clock.",
+              "lang": "en",
+              "explanation": "Not quite. 五時に marks the clock time (5 o'clock), and 店で marks where the buying happens."
+            }
+          ],
+          "followUp": {
+            "id": "followup:ni-time-5",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "私は十時に部屋で休みます。",
+            "reading": "わたしわじゅうじにへやでやすみます。",
+            "words": [
+              {
+                "text": "私",
+                "kana": "わたし",
+                "romaji": "watashi",
+                "meaning": "I; me"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "十時",
+                "kana": "じゅうじ",
+                "romaji": "juuji",
+                "meaning": "10 o'clock"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "destination marker (to, into)"
+              },
+              {
+                "text": "部屋",
+                "kana": "へや",
+                "romaji": "heya",
+                "meaning": "room"
+              },
+              {
+                "text": "で",
+                "kana": "で",
+                "romaji": "de",
+                "meaning": "action location marker (at, in)"
+              },
+              {
+                "text": "休みます",
+                "kana": "やすみます",
+                "romaji": "yasumimasu",
+                "meaning": "rests, takes a break"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "I study in my room at 1 o'clock.",
+                "lang": "en",
+                "explanation": "Not quite. 十時に marks 10 o'clock as the time of resting."
+              },
+              {
+                "id": "B",
+                "text": "I leave my room at 10 o'clock.",
+                "lang": "en",
+                "explanation": "Not quite. 十時に marks 10 o'clock as the time of resting."
+              },
+              {
+                "id": "C",
+                "text": "I rest in my room at 10 o'clock.",
+                "lang": "en",
+                "explanation": "That’s right. 十時に marks 10 o'clock as the time of resting."
+              }
+            ],
+            "workedExample": {
+              "japanese": "私は十時に部屋で休みます。",
+              "reading": "わたしわじゅうじにへやでやすみます。",
+              "english": "I rest in my room at 10 o'clock.",
+              "breakdown": "十時に marks 10 o'clock as the time of resting."
+            }
+          },
+          "patternId": "grammar:ni-time",
+          "conceptTag": "ni-time:variant-5"
+        },
+        {
+          "id": "question:ni-time-6",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "子どもは七時（　）家に行きます。",
+          "reading": "こどもわしちじ（　）いえにいきます。",
+          "words": [
+            {
+              "text": "子ども",
+              "kana": "こども",
+              "romaji": "kodomo",
+              "meaning": "child"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "七時",
+              "kana": "しちじ",
+              "romaji": "shichiji",
+              "meaning": "7 o'clock"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "家",
+              "kana": "いえ",
+              "romaji": "ie",
+              "meaning": "house; home"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "destination marker (to, into)"
+            },
+            {
+              "text": "行きます",
+              "kana": "いきます",
+              "romaji": "ikimasu",
+              "meaning": "goes"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "が",
+              "lang": "ja",
+              "explanation": "Not quite. 七時 is a specific point in time, so mark it with に."
+            },
+            {
+              "id": "B",
+              "text": "から",
+              "lang": "ja",
+              "explanation": "Not quite. 七時 is a specific point in time, so mark it with に."
+            },
+            {
+              "id": "C",
+              "text": "に",
+              "lang": "ja",
+              "explanation": "That’s right. 七時 is a specific point in time, so mark it with に."
+            }
+          ],
+          "targetMeaning": "The child goes home at 7 o'clock.",
+          "followUp": {
+            "id": "followup:ni-time-6",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "私は八時（　）コーヒーを飲みます。",
+            "reading": "わたしわはちじ（　）コーヒーおのみます。",
+            "words": [
+              {
+                "text": "私",
+                "kana": "わたし",
+                "romaji": "watashi",
+                "meaning": "I; me"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "八時",
+                "kana": "はちじ",
+                "romaji": "hachiji",
+                "meaning": "8 o'clock"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "コーヒー",
+                "kana": "コーヒー",
+                "romaji": "koohii",
+                "meaning": "coffee"
+              },
+              {
+                "text": "を",
+                "kana": "お",
+                "romaji": "o",
+                "meaning": "object marker"
+              },
+              {
+                "text": "飲みます",
+                "kana": "のみます",
+                "romaji": "nomimasu",
+                "meaning": "drink (polite)"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "を",
+                "lang": "ja",
+                "explanation": "Not quite. Use に after 八時 to say “at 8 o'clock.”"
+              },
+              {
+                "id": "B",
+                "text": "で",
+                "lang": "ja",
+                "explanation": "Not quite. Use に after 八時 to say “at 8 o'clock.”"
+              },
+              {
+                "id": "C",
+                "text": "に",
+                "lang": "ja",
+                "explanation": "That’s right. Use に after 八時 to say “at 8 o'clock.”"
+              }
+            ],
+            "targetMeaning": "I drink coffee at 8 o'clock.",
+            "workedExample": {
+              "japanese": "私は八時にコーヒーを飲みます。",
+              "reading": "わたしわはちじにコーヒーおのみます。",
+              "english": "I drink coffee at 8 o'clock.",
+              "breakdown": "Use に after 八時 to say “at 8 o'clock.”"
+            }
+          },
+          "patternId": "grammar:ni-time",
+          "conceptTag": "ni-time:variant-6"
+        }
+      ]
+    },
+    {
+      "id": "grammar:kara-made",
+      "order": 2,
+      "renshuuGrammarId": "467",
+      "renshuuMeaningIndex": 1,
+      "renshuuRef": "467#1",
+      "pattern": "A から B まで",
+      "gloss": "from A to/until B (span pattern から…まで)",
+      "readingNote": "から marks the starting point and まで marks the ending limit across time or physical distance.",
+      "summary": "In Pack 5, you learned から as an origin point (駅から). When paired with まで (“until / as far as”), it frames an entire span: 一時から三時まで (from 1 to 3 o'clock) or 駅からホテルまで (from the station to the hotel).",
+      "subjectIds": [
+        "kanji:一",
+        "kanji:三",
+        "kanji:入",
+        "kanji:口",
+        "vocabulary:一",
+        "vocabulary:三",
+        "vocabulary:入り口"
+      ],
+      "examples": [
+        {
+          "id": "example:kara-made-1",
+          "japanese": "一時から三時まで勉強します。",
+          "reading": "いちじから さんじまで べんきょうします。",
+          "gloss": "一時 1 o'clock · から from · 三時 3 o'clock · まで until · 勉強します study",
+          "english": "Study from 1 o'clock until 3 o'clock."
+        },
+        {
+          "id": "example:kara-made-2",
+          "japanese": "駅からホテルまで歩きます。",
+          "reading": "えきから ホテルまで あるきます。",
+          "gloss": "駅 station · から from · ホテル hotel · まで as far as · 歩きます walk",
+          "english": "Walk from the station to the hotel."
+        }
+      ],
+      "questions": [
+        {
+          "id": "question:kara-made-1",
+          "patternId": "grammar:kara-made",
+          "kind": "cloze",
+          "isFreshSentence": false,
+          "prompt": "Choose the particle that marks 三時 (3 o'clock) as the ending limit of the study session:",
+          "japanese": "一時から三時（　）勉強します。",
+          "targetMeaning": "Study from 1 o'clock until 3 o'clock.",
+          "reading": "いちじから さんじ（　）べんきょうします。",
+          "gloss": "一時 1 o'clock · から from · 三時 3 o'clock · 勉強します study",
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "まで",
+              "lang": "ja",
+              "explanation": "That’s right! まで marks the final endpoint or limit of a duration (三時まで = until 3 o'clock)."
+            },
+            {
+              "id": "B",
+              "text": "から",
+              "lang": "ja",
+              "explanation": "Not quite. から marks the starting point (一時から); repeating から would mean starting at 3 o'clock."
+            },
+            {
+              "id": "C",
+              "text": "に",
+              "lang": "ja",
+              "explanation": "Not quite. に marks a single point in time, but here we are stating a continuous span ending at 3 o'clock (から…まで)."
+            }
+          ],
+          "followUp": {
+            "id": "followup:kara-made-1",
+            "kind": "cloze",
+            "prompt": "Follow-up check — Choose the particle that marks ホテル (hotel) as the destination limit of the walk:",
+            "japanese": "駅からホテル（　）歩きます。",
+            "targetMeaning": "Walk from the station to the hotel.",
+            "reading": "えきから ホテル（　）あるきます。",
+            "gloss": "駅 station · から from · ホテル hotel · 歩きます walk",
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "で",
+                "lang": "ja",
+                "explanation": "Not quite. で marks the area where an activity happens, not the target endpoint of a journey across distance."
+              },
+              {
+                "id": "B",
+                "text": "を",
+                "lang": "ja",
+                "explanation": "Not quite. を marks a direct object, but 歩きます is an intransitive verb of movement."
+              },
+              {
+                "id": "C",
+                "text": "まで",
+                "lang": "ja",
+                "explanation": "That’s right! まで marks the physical destination endpoint (ホテルまで = as far as the hotel)."
+              }
+            ],
+            "workedExample": {
+              "japanese": "駅からホテルまで歩きます。",
+              "reading": "えきから ホテルまで あるきます。",
+              "english": "Walk from the station to the hotel.",
+              "breakdown": "Step 1: Starting point: 駅から (“from the station”). Step 2: Ending limit: ホテルまで (“to the hotel”). Step 3: Action: 歩きます (“walk”)."
+            },
+            "words": [
+              {
+                "text": "駅",
+                "kana": "えき",
+                "romaji": "eki",
+                "meaning": "station"
+              },
+              {
+                "text": "から",
+                "kana": "から",
+                "romaji": "kara",
+                "meaning": "from"
+              },
+              {
+                "text": "ホテル",
+                "kana": "ほてる",
+                "romaji": "hoteru",
+                "meaning": "hotel"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "歩きます",
+                "kana": "あるきます",
+                "romaji": "arukimasu",
+                "meaning": "walks"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "一時",
+              "kana": "いちじ",
+              "romaji": "ichiji",
+              "meaning": "1 o'clock"
+            },
+            {
+              "text": "から",
+              "kana": "から",
+              "romaji": "kara",
+              "meaning": "from"
+            },
+            {
+              "text": "三時",
+              "kana": "さんじ",
+              "romaji": "sanji",
+              "meaning": "3 o'clock"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "勉強します",
+              "kana": "べんきょうします",
+              "romaji": "benkyoushimasu",
+              "meaning": "studies"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:kara-made-2",
+          "patternId": "grammar:kara-made",
+          "kind": "comprehension",
+          "isFreshSentence": true,
+          "prompt": "What does this sentence mean?",
+          "japanese": "入り口から川まで大人二人が歩きます。",
+          "reading": "いりぐちから かわまで おとな ふたりが あるきます。",
+          "gloss": "入り口 entrance · から from · 川 river · まで to · 大人大人 adults · 二人 two people · 歩きます walk",
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "Two adults enter the river through the entrance.",
+              "lang": "en",
+              "explanation": "Not quite. 川まで means “as far as / to the river,” not into it (川に入ります), and 歩きます means “walk.”"
+            },
+            {
+              "id": "B",
+              "text": "Two adults walk from the entrance to the river.",
+              "lang": "en",
+              "explanation": "That’s right! 入り口から is “from the entrance,” 川まで is “to the river,” and 大人二人が歩きます is “two adults walk.”"
+            },
+            {
+              "id": "C",
+              "text": "There are two adults between the entrance and the river.",
+              "lang": "en",
+              "explanation": "Not quite. This describes an active walking journey with 歩きます, not static location."
+            }
+          ],
+          "followUp": {
+            "id": "followup:kara-made-2",
+            "kind": "comprehension",
+            "prompt": "Follow-up check — What does this sentence mean?",
+            "japanese": "九時から十時までへやで休みます。",
+            "reading": "くじから じゅうじまで へやで やすみます。",
+            "gloss": "九時 9 o'clock · から from · 十時 10 o'clock · まで until · へや room · で in · 休みます rest",
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "Rest in the room from 9 o'clock until 10 o'clock.",
+                "lang": "en",
+                "explanation": "That’s right! 九時から is “from 9 o'clock,” 十時まで is “until 10 o'clock,” へやで is “in the room,” and 休みます is “rest.”"
+              },
+              {
+                "id": "B",
+                "text": "Ten people leave the room at 9 o'clock.",
+                "lang": "en",
+                "explanation": "Not quite. 九時 and 十時 are clock hours, not numbers of people, and 休みます is “rest,” not “leave.”"
+              },
+              {
+                "id": "C",
+                "text": "The room is open from 9 o'clock to 10 o'clock.",
+                "lang": "en",
+                "explanation": "Not quite. 休みます is “rest,” describing a person taking a break, not a room schedule."
+              }
+            ],
+            "workedExample": {
+              "japanese": "九時から十時までへやで休みます。",
+              "reading": "くじから じゅうじまで へやで やすみます。",
+              "english": "Rest in the room from 9 o'clock until 10 o'clock.",
+              "breakdown": "Step 1: Time span: 九時から (“from 9”) + 十時まで (“until 10”). Step 2: Location of action: へやで (“in the room”). Step 3: Verb: 休みます (“rest”)."
+            },
+            "words": [
+              {
+                "text": "九時",
+                "kana": "くじ",
+                "romaji": "kuji",
+                "meaning": "9 o'clock"
+              },
+              {
+                "text": "から",
+                "kana": "から",
+                "romaji": "kara",
+                "meaning": "from"
+              },
+              {
+                "text": "十時",
+                "kana": "じゅうじ",
+                "romaji": "juuji",
+                "meaning": "10 o'clock"
+              },
+              {
+                "text": "まで",
+                "kana": "まで",
+                "romaji": "made",
+                "meaning": "until, to"
+              },
+              {
+                "text": "へや",
+                "kana": "へや",
+                "romaji": "heya",
+                "meaning": "room"
+              },
+              {
+                "text": "で",
+                "kana": "で",
+                "romaji": "de",
+                "meaning": "action location marker (at, in)"
+              },
+              {
+                "text": "休みます",
+                "kana": "やすみます",
+                "romaji": "yasumimasu",
+                "meaning": "rests, takes a break"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "入り口",
+              "kana": "いりぐち",
+              "romaji": "iriguchi",
+              "meaning": "entrance"
+            },
+            {
+              "text": "から",
+              "kana": "から",
+              "romaji": "kara",
+              "meaning": "from"
+            },
+            {
+              "text": "川",
+              "kana": "かわ",
+              "romaji": "kawa",
+              "meaning": "river"
+            },
+            {
+              "text": "まで",
+              "kana": "まで",
+              "romaji": "made",
+              "meaning": "until, to"
+            },
+            {
+              "text": "大人",
+              "kana": "おとな",
+              "romaji": "otona",
+              "meaning": "adult"
+            },
+            {
+              "text": "二人",
+              "kana": "ふたり",
+              "romaji": "futari",
+              "meaning": "two people"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "subject marker"
+            },
+            {
+              "text": "歩きます",
+              "kana": "あるきます",
+              "romaji": "arukimasu",
+              "meaning": "walks"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:kara-made-3",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "私は二時から五時まで働きます。",
+          "reading": "わたしわにじからごじまではたらきます。",
+          "words": [
+            {
+              "text": "私",
+              "kana": "わたし",
+              "romaji": "watashi",
+              "meaning": "I; me"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "二時",
+              "kana": "にじ",
+              "romaji": "niji",
+              "meaning": "2 o'clock"
+            },
+            {
+              "text": "から",
+              "kana": "から",
+              "romaji": "kara",
+              "meaning": "from"
+            },
+            {
+              "text": "五時",
+              "kana": "ごじ",
+              "romaji": "goji",
+              "meaning": "5 o'clock"
+            },
+            {
+              "text": "まで",
+              "kana": "まで",
+              "romaji": "made",
+              "meaning": "until, to"
+            },
+            {
+              "text": "働きます",
+              "kana": "はたらきます",
+              "romaji": "hatarakimasu",
+              "meaning": "work (polite)"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "I work from 2 o'clock until 5 o'clock.",
+              "lang": "en",
+              "explanation": "That’s right. 二時から五時まで gives both the start time (から) and end time (まで)."
+            },
+            {
+              "id": "B",
+              "text": "I rest from 2 o'clock until 5 o'clock.",
+              "lang": "en",
+              "explanation": "Not quite. 二時から五時まで gives both the start time (から) and end time (まで)."
+            },
+            {
+              "id": "C",
+              "text": "I work at 2 o'clock.",
+              "lang": "en",
+              "explanation": "Not quite. 二時から五時まで gives both the start time (から) and end time (まで)."
+            }
+          ],
+          "followUp": {
+            "id": "followup:kara-made-3",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "学生は家から学校まで歩きます。",
+            "reading": "がくせいわいえからがっこうまであるきます。",
+            "words": [
+              {
+                "text": "学生",
+                "kana": "がくせい",
+                "romaji": "gakusei",
+                "meaning": "student"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "家",
+                "kana": "いえ",
+                "romaji": "ie",
+                "meaning": "house; home"
+              },
+              {
+                "text": "から",
+                "kana": "から",
+                "romaji": "kara",
+                "meaning": "from"
+              },
+              {
+                "text": "学校",
+                "kana": "がっこう",
+                "romaji": "gakkou",
+                "meaning": "school"
+              },
+              {
+                "text": "まで",
+                "kana": "まで",
+                "romaji": "made",
+                "meaning": "until, to"
+              },
+              {
+                "text": "歩きます",
+                "kana": "あるきます",
+                "romaji": "arukimasu",
+                "meaning": "walks"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "The student walks from home to school.",
+                "lang": "en",
+                "explanation": "That’s right. 家から学校まで pairs origin から with endpoint まで."
+              },
+              {
+                "id": "B",
+                "text": "The student walks from school to the station.",
+                "lang": "en",
+                "explanation": "Not quite. 家から学校まで pairs origin から with endpoint まで."
+              },
+              {
+                "id": "C",
+                "text": "The student studies at school.",
+                "lang": "en",
+                "explanation": "Not quite. 家から学校まで pairs origin から with endpoint まで."
+              }
+            ],
+            "workedExample": {
+              "japanese": "学生は家から学校まで歩きます。",
+              "reading": "がくせいわいえからがっこうまであるきます。",
+              "english": "The student walks from home to school.",
+              "breakdown": "家から学校まで pairs origin から with endpoint まで."
+            }
+          },
+          "patternId": "grammar:kara-made",
+          "conceptTag": "kara-made:variant-3"
+        },
+        {
+          "id": "question:kara-made-4",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "先生は八時から十時（　）本を読みます。",
+          "reading": "せんせいわはちじからじゅうじ（　）ほんおよみます。",
+          "words": [
+            {
+              "text": "先生",
+              "kana": "せんせい",
+              "romaji": "sensei",
+              "meaning": "teacher"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "八時",
+              "kana": "はちじ",
+              "romaji": "hachiji",
+              "meaning": "8 o'clock"
+            },
+            {
+              "text": "から",
+              "kana": "から",
+              "romaji": "kara",
+              "meaning": "from"
+            },
+            {
+              "text": "十時",
+              "kana": "じゅうじ",
+              "romaji": "juuji",
+              "meaning": "10 o'clock"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "本",
+              "kana": "ほん",
+              "romaji": "hon",
+              "meaning": "book"
+            },
+            {
+              "text": "を",
+              "kana": "お",
+              "romaji": "o",
+              "meaning": "object marker"
+            },
+            {
+              "text": "読みます",
+              "kana": "よみます",
+              "romaji": "yomimasu",
+              "meaning": "read (polite)"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:本"
+          ],
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "に",
+              "lang": "ja",
+              "explanation": "Not quite. まで pairs with から to mark the end time (“until 10 o'clock”)."
+            },
+            {
+              "id": "B",
+              "text": "まで",
+              "lang": "ja",
+              "explanation": "That’s right. まで pairs with から to mark the end time (“until 10 o'clock”)."
+            },
+            {
+              "id": "C",
+              "text": "を",
+              "lang": "ja",
+              "explanation": "Not quite. まで pairs with から to mark the end time (“until 10 o'clock”)."
+            }
+          ],
+          "targetMeaning": "The teacher reads books from 8 o'clock until 10 o'clock.",
+          "followUp": {
+            "id": "followup:kara-made-4",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "私は銀行から公園（　）歩きます。",
+            "reading": "わたしわぎんこうからこうえん（　）あるきます。",
+            "words": [
+              {
+                "text": "私",
+                "kana": "わたし",
+                "romaji": "watashi",
+                "meaning": "I; me"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "銀行",
+                "kana": "ぎんこう",
+                "romaji": "ginkou",
+                "meaning": "bank"
+              },
+              {
+                "text": "から",
+                "kana": "から",
+                "romaji": "kara",
+                "meaning": "from"
+              },
+              {
+                "text": "公園",
+                "kana": "こうえん",
+                "romaji": "kouen",
+                "meaning": "park"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "歩きます",
+                "kana": "あるきます",
+                "romaji": "arukimasu",
+                "meaning": "walks"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "で",
+                "lang": "ja",
+                "explanation": "Not quite. まで marks 公園 as the endpoint paired with 銀行から (“from the bank to the park”)."
+              },
+              {
+                "id": "B",
+                "text": "まで",
+                "lang": "ja",
+                "explanation": "That’s right. まで marks 公園 as the endpoint paired with 銀行から (“from the bank to the park”)."
+              },
+              {
+                "id": "C",
+                "text": "の",
+                "lang": "ja",
+                "explanation": "Not quite. まで marks 公園 as the endpoint paired with 銀行から (“from the bank to the park”)."
+              }
+            ],
+            "targetMeaning": "I walk from the bank to the park.",
+            "workedExample": {
+              "japanese": "私は銀行から公園まで歩きます。",
+              "reading": "わたしわぎんこうからこうえんまであるきます。",
+              "english": "I walk from the bank to the park.",
+              "breakdown": "まで marks 公園 as the endpoint paired with 銀行から (“from the bank to the park”)."
+            }
+          },
+          "patternId": "grammar:kara-made",
+          "conceptTag": "kara-made:variant-4"
+        },
+        {
+          "id": "question:kara-made-5",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "店から橋まで子どもが歩きます。",
+          "reading": "みせからはしまでこどもがあるきます。",
+          "words": [
+            {
+              "text": "店",
+              "kana": "みせ",
+              "romaji": "mise",
+              "meaning": "shop"
+            },
+            {
+              "text": "から",
+              "kana": "から",
+              "romaji": "kara",
+              "meaning": "from"
+            },
+            {
+              "text": "橋",
+              "kana": "はし",
+              "romaji": "hashi",
+              "meaning": "bridge"
+            },
+            {
+              "text": "まで",
+              "kana": "まで",
+              "romaji": "made",
+              "meaning": "until, to"
+            },
+            {
+              "text": "子ども",
+              "kana": "こども",
+              "romaji": "kodomo",
+              "meaning": "child"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "subject marker"
+            },
+            {
+              "text": "歩きます",
+              "kana": "あるきます",
+              "romaji": "arukimasu",
+              "meaning": "walks"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "A child rests under the bridge.",
+              "lang": "en",
+              "explanation": "Not quite. 店から橋まで gives the route from the shop (から) to the bridge (まで)."
+            },
+            {
+              "id": "B",
+              "text": "An adult walks from the bridge to the station.",
+              "lang": "en",
+              "explanation": "Not quite. 店から橋まで gives the route from the shop (から) to the bridge (まで)."
+            },
+            {
+              "id": "C",
+              "text": "A child walks from the shop to the bridge.",
+              "lang": "en",
+              "explanation": "That’s right. 店から橋まで gives the route from the shop (から) to the bridge (まで)."
+            }
+          ],
+          "followUp": {
+            "id": "followup:kara-made-5",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "友だちは四時から六時まで図書館で勉強します。",
+            "reading": "ともだちわよじからろくじまでとしょかんでべんきょうします。",
+            "words": [
+              {
+                "text": "友だち",
+                "kana": "ともだち",
+                "romaji": "tomodachi",
+                "meaning": "friend"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "四時",
+                "kana": "よじ",
+                "romaji": "yoji",
+                "meaning": "4 o'clock"
+              },
+              {
+                "text": "から",
+                "kana": "から",
+                "romaji": "kara",
+                "meaning": "from"
+              },
+              {
+                "text": "六時",
+                "kana": "ろくじ",
+                "romaji": "rokuji",
+                "meaning": "6 o'clock"
+              },
+              {
+                "text": "まで",
+                "kana": "まで",
+                "romaji": "made",
+                "meaning": "until, to"
+              },
+              {
+                "text": "図書館",
+                "kana": "としょかん",
+                "romaji": "toshokan",
+                "meaning": "library"
+              },
+              {
+                "text": "で",
+                "kana": "で",
+                "romaji": "de",
+                "meaning": "action location marker (at, in)"
+              },
+              {
+                "text": "勉強します",
+                "kana": "べんきょうします",
+                "romaji": "benkyoushimasu",
+                "meaning": "studies"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "My friend leaves the library at 4 o'clock.",
+                "lang": "en",
+                "explanation": "Not quite. 四時から六時まで marks the full study span from 4 to 6."
+              },
+              {
+                "id": "B",
+                "text": "My friend studies at the library from 4 o'clock until 6 o'clock.",
+                "lang": "en",
+                "explanation": "That’s right. 四時から六時まで marks the full study span from 4 to 6."
+              },
+              {
+                "id": "C",
+                "text": "My friend studies from 6 o'clock until 8 o'clock.",
+                "lang": "en",
+                "explanation": "Not quite. 四時から六時まで marks the full study span from 4 to 6."
+              }
+            ],
+            "workedExample": {
+              "japanese": "友だちは四時から六時まで図書館で勉強します。",
+              "reading": "ともだちわよじからろくじまでとしょかんでべんきょうします。",
+              "english": "My friend studies at the library from 4 o'clock until 6 o'clock.",
+              "breakdown": "四時から六時まで marks the full study span from 4 to 6."
+            }
+          },
+          "patternId": "grammar:kara-made",
+          "conceptTag": "kara-made:variant-5"
+        },
+        {
+          "id": "question:kara-made-6",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "私は三時（　）四時までお茶を飲みます。",
+          "reading": "わたしわさんじ（　）よじまでおちゃおのみます。",
+          "words": [
+            {
+              "text": "私",
+              "kana": "わたし",
+              "romaji": "watashi",
+              "meaning": "I; me"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "三時",
+              "kana": "さんじ",
+              "romaji": "sanji",
+              "meaning": "3 o'clock"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "四時",
+              "kana": "よじ",
+              "romaji": "yoji",
+              "meaning": "4 o'clock"
+            },
+            {
+              "text": "まで",
+              "kana": "まで",
+              "romaji": "made",
+              "meaning": "until, to"
+            },
+            {
+              "text": "お茶",
+              "kana": "おちゃ",
+              "romaji": "ocha",
+              "meaning": "tea"
+            },
+            {
+              "text": "を",
+              "kana": "お",
+              "romaji": "o",
+              "meaning": "object marker"
+            },
+            {
+              "text": "飲みます",
+              "kana": "のみます",
+              "romaji": "nomimasu",
+              "meaning": "drink (polite)"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "まで",
+              "lang": "ja",
+              "explanation": "Not quite. から marks the starting time paired with 四時まで (“from 3 until 4”)."
+            },
+            {
+              "id": "B",
+              "text": "を",
+              "lang": "ja",
+              "explanation": "Not quite. から marks the starting time paired with 四時まで (“from 3 until 4”)."
+            },
+            {
+              "id": "C",
+              "text": "から",
+              "lang": "ja",
+              "explanation": "That’s right. から marks the starting time paired with 四時まで (“from 3 until 4”)."
+            }
+          ],
+          "targetMeaning": "I drink tea from 3 o'clock until 4 o'clock.",
+          "followUp": {
+            "id": "followup:kara-made-6",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "二人は駅（　）図書館まで歩きます。",
+            "reading": "ふたりわえき（　）としょかんまであるきます。",
+            "words": [
+              {
+                "text": "二人",
+                "kana": "ふたり",
+                "romaji": "futari",
+                "meaning": "two people"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "駅",
+                "kana": "えき",
+                "romaji": "eki",
+                "meaning": "station"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "図書館",
+                "kana": "としょかん",
+                "romaji": "toshokan",
+                "meaning": "library"
+              },
+              {
+                "text": "まで",
+                "kana": "まで",
+                "romaji": "made",
+                "meaning": "until, to"
+              },
+              {
+                "text": "歩きます",
+                "kana": "あるきます",
+                "romaji": "arukimasu",
+                "meaning": "walks"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:二人"
+            ],
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "と",
+                "lang": "ja",
+                "explanation": "Not quite. Use から after 駅 to mark the starting point paired with 図書館まで."
+              },
+              {
+                "id": "B",
+                "text": "が",
+                "lang": "ja",
+                "explanation": "Not quite. Use から after 駅 to mark the starting point paired with 図書館まで."
+              },
+              {
+                "id": "C",
+                "text": "から",
+                "lang": "ja",
+                "explanation": "That’s right. Use から after 駅 to mark the starting point paired with 図書館まで."
+              }
+            ],
+            "targetMeaning": "The two people walk from the station to the library.",
+            "workedExample": {
+              "japanese": "二人は駅から図書館まで歩きます。",
+              "reading": "ふたりわえきからとしょかんまであるきます。",
+              "english": "The two people walk from the station to the library.",
+              "breakdown": "Use から after 駅 to mark the starting point paired with 図書館まで."
+            }
+          },
+          "patternId": "grammar:kara-made",
+          "conceptTag": "kara-made:variant-6"
+        }
+      ]
+    },
+    {
+      "id": "grammar:mashita-past",
+      "order": 3,
+      "renshuuGrammarId": "477",
+      "renshuuMeaningIndex": 1,
+      "renshuuRef": "477#1",
+      "pattern": "〜ました / 〜ませんでした",
+      "gloss": "did / did not (polite past verb endings)",
+      "readingNote": "〜ました marks polite completed past action; 〜ませんでした marks polite past negative.",
+      "summary": "In Pack 4, you used polite present verbs (入ります = enter, 入りません = does not enter). Changing 〜ます to 〜ました forms the polite past affirmative (“entered / did”), and changing to 〜ませんでした forms the polite past negative (“did not enter / did not do”).",
+      "subjectIds": [
+        "kanji:入",
+        "kanji:上",
+        "kanji:下",
+        "vocabulary:入る",
+        "vocabulary:上げる",
+        "vocabulary:下げる"
+      ],
+      "examples": [
+        {
+          "id": "example:mashita-past-1",
+          "japanese": "きのう、あの人はビルに入りました。",
+          "reading": "きのう、あの ひとは ビルに はいりました。",
+          "gloss": "きのう yesterday · あの人 that person · ビル building · 入りました entered",
+          "english": "Yesterday, that person entered the building."
+        },
+        {
+          "id": "example:mashita-past-2",
+          "japanese": "大人は手を上げませんでした。",
+          "reading": "おとなは てを あげませんでした。",
+          "gloss": "大人 adult · 手 hand · を object · 上げませんでした did not raise/lift",
+          "english": "The adult did not raise their hand."
+        }
+      ],
+      "questions": [
+        {
+          "id": "question:mashita-past-1",
+          "patternId": "grammar:mashita-past",
+          "kind": "cloze",
+          "isFreshSentence": false,
+          "prompt": "Choose the verb form that completes “Yesterday, that person entered the building” (completed past):",
+          "japanese": "きのう、あの人はビルに入り（　）。",
+          "targetMeaning": "Yesterday, that person entered the building.",
+          "reading": "きのう、あの ひとは ビルに はいり（　）。",
+          "gloss": "きのう yesterday · あの人 that person · ビル building",
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "ます",
+              "lang": "ja",
+              "explanation": "Not quite. ます is the present/future tense (“enters / will enter”), but きのう indicates a completed past event."
+            },
+            {
+              "id": "B",
+              "text": "ません",
+              "lang": "ja",
+              "explanation": "Not quite. ません is present negative (“does not enter”), not affirmative past."
+            },
+            {
+              "id": "C",
+              "text": "ました",
+              "lang": "ja",
+              "explanation": "That’s right! ました marks the completed polite past affirmative (入りました = “entered”)."
+            }
+          ],
+          "followUp": {
+            "id": "followup:mashita-past-1",
+            "kind": "cloze",
+            "prompt": "Follow-up check — Choose the verb form that completes “The adult did NOT raise their hand” (polite past negative):",
+            "japanese": "大人は手を上げ（　）。",
+            "targetMeaning": "The adult did not raise their hand.",
+            "reading": "おとなは てを あげ（　）。",
+            "gloss": "大人 adult · 手 hand · を object",
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "ました",
+                "lang": "ja",
+                "explanation": "Not quite. ました is positive past (“raised / lifted”), but we need the negative “did not raise.”"
+              },
+              {
+                "id": "B",
+                "text": "ませんでした",
+                "lang": "ja",
+                "explanation": "That’s right! ませんでした is the polite past negative ending (上げませんでした = “did not raise”)."
+              },
+              {
+                "id": "C",
+                "text": "ます",
+                "lang": "ja",
+                "explanation": "Not quite. ます is present positive (“raises”), not past negative."
+              }
+            ],
+            "workedExample": {
+              "japanese": "大人は手を上げませんでした。",
+              "reading": "おとなは てを あげませんでした。",
+              "english": "The adult did not raise their hand.",
+              "breakdown": "Step 1: Start with verb stem: 上げ (age). Step 2: Attach polite past negative: 〜ませんでした → 上げませんでした (“did not raise”)."
+            },
+            "words": [
+              {
+                "text": "大人",
+                "kana": "おとな",
+                "romaji": "otona",
+                "meaning": "adult"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "手",
+                "kana": "て",
+                "romaji": "te",
+                "meaning": "hand"
+              },
+              {
+                "text": "を",
+                "kana": "お",
+                "romaji": "o",
+                "meaning": "object marker"
+              },
+              {
+                "text": "上げ",
+                "kana": "あげ",
+                "romaji": "age",
+                "meaning": "raise (stem)"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "きのう",
+              "kana": "きのう",
+              "romaji": "kinou",
+              "meaning": "yesterday"
+            },
+            {
+              "text": "、",
+              "punctuation": true
+            },
+            {
+              "text": "あの",
+              "kana": "あの",
+              "romaji": "ano",
+              "meaning": "that (over there)"
+            },
+            {
+              "text": "人",
+              "kana": "ひと",
+              "romaji": "hito",
+              "meaning": "person"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "ビル",
+              "kana": "びる",
+              "romaji": "biru",
+              "meaning": "building"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "destination marker (to, into)"
+            },
+            {
+              "text": "入り",
+              "kana": "はいり",
+              "romaji": "hairi",
+              "meaning": "enter (stem)"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:mashita-past-2",
+          "patternId": "grammar:mashita-past",
+          "kind": "comprehension",
+          "isFreshSentence": true,
+          "prompt": "What does this sentence mean?",
+          "japanese": "女の人は大きい箱を下げませんでした。",
+          "reading": "おんなの ひとは おおきい はこを さげませんでした。",
+          "gloss": "女の人 woman · 大きい箱 big box · 下げませんでした did not lower",
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "The woman did not lower the big box.",
+              "lang": "en",
+              "explanation": "That’s right! 女の人は is “the woman,” 大きい箱を is “the big box,” and 下げませんでした is the polite past negative “did not lower.”"
+            },
+            {
+              "id": "B",
+              "text": "The woman will lower the big box now.",
+              "lang": "en",
+              "explanation": "Not quite. 下げません would be present negative and 下げます present affirmative; 下げませんでした is past negative (“did not lower”)."
+            },
+            {
+              "id": "C",
+              "text": "The woman lifted the big box yesterday.",
+              "lang": "en",
+              "explanation": "Not quite. “Lifted” is 上げました; 下げませんでした means “did not lower.”"
+            }
+          ],
+          "followUp": {
+            "id": "followup:mashita-past-2",
+            "kind": "comprehension",
+            "prompt": "Follow-up check — What does this sentence mean?",
+            "japanese": "二人は川に入りました。",
+            "reading": "ふたりは かわに はいりました。",
+            "gloss": "二人 two people · 川 river · に into · 入りました entered/went into",
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "Two people do not go into the river.",
+                "lang": "en",
+                "explanation": "Not quite. 入りません is present negative; 入りました is affirmative past (“went into”)."
+              },
+              {
+                "id": "B",
+                "text": "There are two people by the river.",
+                "lang": "en",
+                "explanation": "Not quite. This is a completed action sentence with 入りました (“entered”), not an existence sentence."
+              },
+              {
+                "id": "C",
+                "text": "The two people went into the river.",
+                "lang": "en",
+                "explanation": "That’s right! 二人は is “the two people,” 川に is “into the river,” and 入りました is the polite past “went into / entered.”"
+              }
+            ],
+            "workedExample": {
+              "japanese": "二人は川に入りました。",
+              "reading": "ふたりは かわに はいりました。",
+              "english": "The two people went into the river.",
+              "breakdown": "Step 1: Subject/topic: 二人は (“the two people”). Step 2: Destination: 川に (“into the river”). Step 3: Polite past verb: 入りました (“entered / went into”)."
+            },
+            "words": [
+              {
+                "text": "二人",
+                "kana": "ふたり",
+                "romaji": "futari",
+                "meaning": "two people"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "川",
+                "kana": "かわ",
+                "romaji": "kawa",
+                "meaning": "river"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "destination marker (to, into)"
+              },
+              {
+                "text": "入りました",
+                "kana": "はいりました",
+                "romaji": "hairimashita",
+                "meaning": "entered (polite past)"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "女の人",
+              "kana": "おんなのひと",
+              "romaji": "onna no hito",
+              "meaning": "woman"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "大きい",
+              "kana": "おおきい",
+              "romaji": "ookii",
+              "meaning": "big, large"
+            },
+            {
+              "text": "箱",
+              "kana": "はこ",
+              "romaji": "hako",
+              "meaning": "box"
+            },
+            {
+              "text": "を",
+              "kana": "お",
+              "romaji": "o",
+              "meaning": "object marker"
+            },
+            {
+              "text": "下げませんでした",
+              "kana": "さげませんでした",
+              "romaji": "sagemasen deshita",
+              "meaning": "did not lower"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:mashita-past-3",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "昨日、私は本を読みました。",
+          "reading": "きのう、わたしわほんおよみました。",
+          "words": [
+            {
+              "text": "昨日",
+              "kana": "きのう",
+              "romaji": "kinou",
+              "meaning": "yesterday"
+            },
+            {
+              "text": "、",
+              "punctuation": true
+            },
+            {
+              "text": "私",
+              "kana": "わたし",
+              "romaji": "watashi",
+              "meaning": "I; me"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "本",
+              "kana": "ほん",
+              "romaji": "hon",
+              "meaning": "book"
+            },
+            {
+              "text": "を",
+              "kana": "お",
+              "romaji": "o",
+              "meaning": "object marker"
+            },
+            {
+              "text": "読みました",
+              "kana": "よみました",
+              "romaji": "yomimashita",
+              "meaning": "read (polite past)"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:本"
+          ],
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "Yesterday, I read a book.",
+              "lang": "en",
+              "explanation": "That’s right. 読みました is the polite past affirmative form of 読む (“read”)."
+            },
+            {
+              "id": "B",
+              "text": "Yesterday, I did not read a book.",
+              "lang": "en",
+              "explanation": "Not quite. 読みました is the polite past affirmative form of 読む (“read”)."
+            },
+            {
+              "id": "C",
+              "text": "Today, I buy a book.",
+              "lang": "en",
+              "explanation": "Not quite. 読みました is the polite past affirmative form of 読む (“read”)."
+            }
+          ],
+          "followUp": {
+            "id": "followup:mashita-past-3",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "昨日、友だちは公園に行きませんでした。",
+            "reading": "きのう、ともだちわこうえんにいきませんでした。",
+            "words": [
+              {
+                "text": "昨日",
+                "kana": "きのう",
+                "romaji": "kinou",
+                "meaning": "yesterday"
+              },
+              {
+                "text": "、",
+                "punctuation": true
+              },
+              {
+                "text": "友だち",
+                "kana": "ともだち",
+                "romaji": "tomodachi",
+                "meaning": "friend"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "公園",
+                "kana": "こうえん",
+                "romaji": "kouen",
+                "meaning": "park"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "destination marker (to, into)"
+              },
+              {
+                "text": "行きませんでした",
+                "kana": "いきませんでした",
+                "romaji": "ikimasendeshita",
+                "meaning": "did not go (polite past)"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "Yesterday, my friend did not go to the park.",
+                "lang": "en",
+                "explanation": "That’s right. 行きませんでした uses polite past negative 〜ませんでした (“did not go”)."
+              },
+              {
+                "id": "B",
+                "text": "Yesterday, my friend went to the park.",
+                "lang": "en",
+                "explanation": "Not quite. 行きませんでした uses polite past negative 〜ませんでした (“did not go”)."
+              },
+              {
+                "id": "C",
+                "text": "Today, my friend enters the park.",
+                "lang": "en",
+                "explanation": "Not quite. 行きませんでした uses polite past negative 〜ませんでした (“did not go”)."
+              }
+            ],
+            "workedExample": {
+              "japanese": "昨日、友だちは公園に行きませんでした。",
+              "reading": "きのう、ともだちわこうえんにいきませんでした。",
+              "english": "Yesterday, my friend did not go to the park.",
+              "breakdown": "行きませんでした uses polite past negative 〜ませんでした (“did not go”)."
+            }
+          },
+          "patternId": "grammar:mashita-past",
+          "conceptTag": "mashita-past:variant-3"
+        },
+        {
+          "id": "question:mashita-past-4",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "昨日、私は店で水を（　）。",
+          "reading": "きのう、わたしわみせでみずお（　）。",
+          "words": [
+            {
+              "text": "昨日",
+              "kana": "きのう",
+              "romaji": "kinou",
+              "meaning": "yesterday"
+            },
+            {
+              "text": "、",
+              "punctuation": true
+            },
+            {
+              "text": "私",
+              "kana": "わたし",
+              "romaji": "watashi",
+              "meaning": "I; me"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "店",
+              "kana": "みせ",
+              "romaji": "mise",
+              "meaning": "shop"
+            },
+            {
+              "text": "で",
+              "kana": "で",
+              "romaji": "de",
+              "meaning": "action location marker (at, in)"
+            },
+            {
+              "text": "水",
+              "kana": "みず",
+              "romaji": "mizu",
+              "meaning": "water"
+            },
+            {
+              "text": "を",
+              "kana": "お",
+              "romaji": "o",
+              "meaning": "object marker"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:水"
+          ],
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "買います",
+              "lang": "ja",
+              "explanation": "Not quite. 昨日 (yesterday) requires the polite past affirmative 買いました (“bought”)."
+            },
+            {
+              "id": "B",
+              "text": "買いました",
+              "lang": "ja",
+              "explanation": "That’s right. 昨日 (yesterday) requires the polite past affirmative 買いました (“bought”)."
+            },
+            {
+              "id": "C",
+              "text": "です",
+              "lang": "ja",
+              "explanation": "Not quite. 昨日 (yesterday) requires the polite past affirmative 買いました (“bought”)."
+            }
+          ],
+          "targetMeaning": "Yesterday, I bought water at the shop.",
+          "followUp": {
+            "id": "followup:mashita-past-4",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "昨日、学生は図書館に（　）。",
+            "reading": "きのう、がくせいわとしょかんに（　）。",
+            "words": [
+              {
+                "text": "昨日",
+                "kana": "きのう",
+                "romaji": "kinou",
+                "meaning": "yesterday"
+              },
+              {
+                "text": "、",
+                "punctuation": true
+              },
+              {
+                "text": "学生",
+                "kana": "がくせい",
+                "romaji": "gakusei",
+                "meaning": "student"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "図書館",
+                "kana": "としょかん",
+                "romaji": "toshokan",
+                "meaning": "library"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "destination marker (to, into)"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "行きました",
+                "lang": "ja",
+                "explanation": "That’s right. With 昨日 (yesterday), use polite past 行きました (“went”)."
+              },
+              {
+                "id": "B",
+                "text": "行きます",
+                "lang": "ja",
+                "explanation": "Not quite. With 昨日 (yesterday), use polite past 行きました (“went”)."
+              },
+              {
+                "id": "C",
+                "text": "います",
+                "lang": "ja",
+                "explanation": "Not quite. With 昨日 (yesterday), use polite past 行きました (“went”)."
+              }
+            ],
+            "targetMeaning": "Yesterday, the student went to the library.",
+            "workedExample": {
+              "japanese": "昨日、学生は図書館に行きました。",
+              "reading": "きのう、がくせいわとしょかんにいきました。",
+              "english": "Yesterday, the student went to the library.",
+              "breakdown": "With 昨日 (yesterday), use polite past 行きました (“went”)."
+            }
+          },
+          "patternId": "grammar:mashita-past",
+          "conceptTag": "mashita-past:variant-4"
+        },
+        {
+          "id": "question:mashita-past-5",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "先生は昨日、部屋に入りませんでした。",
+          "reading": "せんせいわきのう、へやにはいりませんでした。",
+          "words": [
+            {
+              "text": "先生",
+              "kana": "せんせい",
+              "romaji": "sensei",
+              "meaning": "teacher"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "昨日",
+              "kana": "きのう",
+              "romaji": "kinou",
+              "meaning": "yesterday"
+            },
+            {
+              "text": "、",
+              "punctuation": true
+            },
+            {
+              "text": "部屋",
+              "kana": "へや",
+              "romaji": "heya",
+              "meaning": "room"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "destination marker (to, into)"
+            },
+            {
+              "text": "入りませんでした",
+              "kana": "はいりませんでした",
+              "romaji": "hairimasendeshita",
+              "meaning": "did not enter (polite past)"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:入る"
+          ],
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "The teacher entered the room yesterday.",
+              "lang": "en",
+              "explanation": "Not quite. 入りませんでした is the polite past negative (“did not enter”)."
+            },
+            {
+              "id": "B",
+              "text": "The teacher did not enter the room yesterday.",
+              "lang": "en",
+              "explanation": "That’s right. 入りませんでした is the polite past negative (“did not enter”)."
+            },
+            {
+              "id": "C",
+              "text": "The teacher enters the room today.",
+              "lang": "en",
+              "explanation": "Not quite. 入りませんでした is the polite past negative (“did not enter”)."
+            }
+          ],
+          "followUp": {
+            "id": "followup:mashita-past-5",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "昨日、大人は大きい箱を上げました。",
+            "reading": "きのう、おとなわおおきいはこおあげました。",
+            "words": [
+              {
+                "text": "昨日",
+                "kana": "きのう",
+                "romaji": "kinou",
+                "meaning": "yesterday"
+              },
+              {
+                "text": "、",
+                "punctuation": true
+              },
+              {
+                "text": "大人",
+                "kana": "おとな",
+                "romaji": "otona",
+                "meaning": "adult"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "大きい",
+                "kana": "おおきい",
+                "romaji": "ookii",
+                "meaning": "big, large"
+              },
+              {
+                "text": "箱",
+                "kana": "はこ",
+                "romaji": "hako",
+                "meaning": "box"
+              },
+              {
+                "text": "を",
+                "kana": "お",
+                "romaji": "o",
+                "meaning": "object marker"
+              },
+              {
+                "text": "上げました",
+                "kana": "あげました",
+                "romaji": "agemashita",
+                "meaning": "lifted; raised (polite past)"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:大人",
+              "vocabulary:大きい",
+              "vocabulary:上げる"
+            ],
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "Yesterday, the adult lowered the big box.",
+                "lang": "en",
+                "explanation": "Not quite. 上げました is the polite past affirmative of 上げる (“lifted”)."
+              },
+              {
+                "id": "B",
+                "text": "Yesterday, the adult lifted the big box.",
+                "lang": "en",
+                "explanation": "That’s right. 上げました is the polite past affirmative of 上げる (“lifted”)."
+              },
+              {
+                "id": "C",
+                "text": "Yesterday, the adult did not lift the big box.",
+                "lang": "en",
+                "explanation": "Not quite. 上げました is the polite past affirmative of 上げる (“lifted”)."
+              }
+            ],
+            "workedExample": {
+              "japanese": "昨日、大人は大きい箱を上げました。",
+              "reading": "きのう、おとなわおおきいはこおあげました。",
+              "english": "Yesterday, the adult lifted the big box.",
+              "breakdown": "上げました is the polite past affirmative of 上げる (“lifted”)."
+            }
+          },
+          "patternId": "grammar:mashita-past",
+          "conceptTag": "mashita-past:variant-5"
+        },
+        {
+          "id": "question:mashita-past-6",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "昨日、私は英語の本を（　）。",
+          "reading": "きのう、わたしわえいごのほんお（　）。",
+          "words": [
+            {
+              "text": "昨日",
+              "kana": "きのう",
+              "romaji": "kinou",
+              "meaning": "yesterday"
+            },
+            {
+              "text": "、",
+              "punctuation": true
+            },
+            {
+              "text": "私",
+              "kana": "わたし",
+              "romaji": "watashi",
+              "meaning": "I; me"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "英語",
+              "kana": "えいご",
+              "romaji": "eigo",
+              "meaning": "English language"
+            },
+            {
+              "text": "の",
+              "kana": "の",
+              "romaji": "no",
+              "meaning": "noun-linking particle"
+            },
+            {
+              "text": "本",
+              "kana": "ほん",
+              "romaji": "hon",
+              "meaning": "book"
+            },
+            {
+              "text": "を",
+              "kana": "お",
+              "romaji": "o",
+              "meaning": "object marker"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:本"
+          ],
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "読みます",
+              "lang": "ja",
+              "explanation": "Not quite. 読みませんでした is the polite past negative (“did not read”)."
+            },
+            {
+              "id": "B",
+              "text": "あります",
+              "lang": "ja",
+              "explanation": "Not quite. 読みませんでした is the polite past negative (“did not read”)."
+            },
+            {
+              "id": "C",
+              "text": "読みませんでした",
+              "lang": "ja",
+              "explanation": "That’s right. 読みませんでした is the polite past negative (“did not read”)."
+            }
+          ],
+          "targetMeaning": "Yesterday, I did not read the English book.",
+          "followUp": {
+            "id": "followup:mashita-past-6",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "昨日、あの人は小さい箱を（　）。",
+            "reading": "きのう、あのひとわちいさいはこお（　）。",
+            "words": [
+              {
+                "text": "昨日",
+                "kana": "きのう",
+                "romaji": "kinou",
+                "meaning": "yesterday"
+              },
+              {
+                "text": "、",
+                "punctuation": true
+              },
+              {
+                "text": "あの",
+                "kana": "あの",
+                "romaji": "ano",
+                "meaning": "that (over there)"
+              },
+              {
+                "text": "人",
+                "kana": "ひと",
+                "romaji": "hito",
+                "meaning": "person"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "小さい",
+                "kana": "ちいさい",
+                "romaji": "chiisai",
+                "meaning": "small"
+              },
+              {
+                "text": "箱",
+                "kana": "はこ",
+                "romaji": "hako",
+                "meaning": "box"
+              },
+              {
+                "text": "を",
+                "kana": "お",
+                "romaji": "o",
+                "meaning": "object marker"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:人",
+              "vocabulary:小さい"
+            ],
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "下げます",
+                "lang": "ja",
+                "explanation": "Not quite. 下げませんでした is the polite past negative (“did not lower”)."
+              },
+              {
+                "id": "B",
+                "text": "でした",
+                "lang": "ja",
+                "explanation": "Not quite. 下げませんでした is the polite past negative (“did not lower”)."
+              },
+              {
+                "id": "C",
+                "text": "下げませんでした",
+                "lang": "ja",
+                "explanation": "That’s right. 下げませんでした is the polite past negative (“did not lower”)."
+              }
+            ],
+            "targetMeaning": "Yesterday, that person did not lower the small box.",
+            "workedExample": {
+              "japanese": "昨日、あの人は小さい箱を下げませんでした。",
+              "reading": "きのう、あのひとわちいさいはこおさげませんでした。",
+              "english": "Yesterday, that person did not lower the small box.",
+              "breakdown": "下げませんでした is the polite past negative (“did not lower”)."
+            }
+          },
+          "patternId": "grammar:mashita-past",
+          "conceptTag": "mashita-past:variant-6"
+        }
+      ]
+    }
+  ],
+  "sources": [
+    "Komorebi Level 1 curriculum (data/level-1.json): kanji 一, 二, 三, 七, 八, 入, 上, 下, 口, 人, 女, 川 and vocabulary 一, 二, 三, 七, 八, 入る, 上げる, 下げる, 入り口, 人, 女, 川, ふじ山.",
+    "JLPT N5 grammar progression (local Renshuu reference IDs): specific time particle に (113#3), span pattern から~まで (467#1), and polite past verb endings ました/ませんでした (477#1).",
+    "All example sentences, fresh transfer prompts, follow-up questions, worked examples, brief glosses, and distractor explanations are original study material authored for Komorebi."
+  ],
+  "bankVersion": 1
+}

@@ -42,9 +42,17 @@ try {
     ),
     "utf8",
   );
+  const sql3 = fs.readFileSync(
+    new URL(
+      "../supabase/migrations/20261223_grammar_packs_5_7.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
   await db.exec(sql1);
   await db.exec(sql2);
-  await db.exec(sql2);
+  await db.exec(sql3);
+  await db.exec(sql3);
   checks.push("migrations install and rerun");
   await db.exec(
     `set role authenticated; select set_config('request.jwt.claim.sub','${a}',false);`,
@@ -126,23 +134,44 @@ try {
   assert.equal(row.revision, 2);
   assert.equal(grammarState(row.document)["grammar:ka-question"].step, 2);
   checks.push("Pack 2–4 patterns accepted and reducible");
+  const bank5 = JSON.parse(
+    fs.readFileSync(
+      new URL("../data/grammar-review-bank-5.json", import.meta.url),
+    ),
+  );
+  let s5 = createGrammarSession(
+    bank5,
+    row.document,
+    "enroll",
+    "account:" + a,
+    now,
+    "sql-session-pack5",
+  );
+  while (!s5.finishedAt) {
+    s5 = answerGrammar(s5, activeQuestion(s5).correctChoice);
+    s5 = advanceGrammar(s5, now);
+  }
+  row = await rpc(completionEvents(s5), 2);
+  assert.equal(row.revision, 3);
+  assert.equal(grammarState(row.document)["grammar:de-action"].step, 2);
+  checks.push("Pack 5–7 patterns accepted and reducible");
   await assert.rejects(
     rpc(
       [
         {
-          id: "unscheduled-pack5",
+          id: "unscheduled-pack8",
           type: "exposure",
-          patternId: "grammar:de-action",
-          questionId: "question:de-action-1",
+          patternId: "grammar:interrogative-nani",
+          questionId: "question:interrogative-nani-1",
           role: "primary",
           at: now,
         },
       ],
-      2,
+      3,
     ),
     /Invalid grammar event/,
   );
-  checks.push("unscheduled Pack 5+ patterns rejected");
+  checks.push("unscheduled Pack 8+ patterns rejected");
   await assert.rejects(
     db.query("update public.grammar_review_state set document=$1::jsonb", [
       JSON.stringify(emptyGrammar()),
