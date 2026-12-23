@@ -361,7 +361,7 @@ checks.push("two-device concurrent/offline merge preserves both devices");
   checks.push("RLS isolates Account 1 and Account 2");
 }
 
-// 6b. Packs 2–4 cloud sync accepted; unscheduled Pack 5+ rejected
+// 6b. Packs 2–7 cloud sync accepted; unscheduled Pack 8+ rejected
 {
   const p2Res = await storeC.append([
     {
@@ -372,10 +372,18 @@ checks.push("two-device concurrent/offline merge preserves both devices");
       role: "primary",
       at: now - 600,
     },
+    {
+      id: `${runTag}:pack5-exp`,
+      type: "exposure",
+      patternId: "grammar:de-action",
+      questionId: "question:de-action-1",
+      role: "primary",
+      at: now - 580,
+    },
   ]);
-  assert.equal(p2Res.pending, false, "Pack 2 event must sync to Supabase (ensure 20261223_grammar_packs_2_4.sql is applied)");
+  assert.equal(p2Res.pending, false, "Packs 2–7 events must sync to Supabase (ensure 20261223_grammar_packs_5_7.sql is applied)");
   assert.equal(
-    grammarState(p2Res.document)["grammar:ka-question"].exposed.includes("question:ka-question-1"),
+    grammarState(p2Res.document)["grammar:de-action"].exposed.includes("question:de-action-1"),
     true,
   );
   const loadedC = await cloudC.loadGrammar();
@@ -384,10 +392,10 @@ checks.push("two-device concurrent/offline merge preserves both devices");
       cloudC.appendGrammar(
         [
           {
-            id: `${runTag}:pack5-blocked`,
+            id: `${runTag}:pack8-blocked`,
             type: "exposure",
-            patternId: "grammar:de-action",
-            questionId: "question:de-action-1",
+            patternId: "grammar:interrogative-nani",
+            questionId: "question:interrogative-nani-1",
             role: "primary",
             at: now - 550,
           },
@@ -396,7 +404,7 @@ checks.push("two-device concurrent/offline merge preserves both devices");
       ),
     (e) => e.status === 400 || /Invalid grammar event/.test(e.message),
   );
-  checks.push("Packs 2–4 cloud sync accepted and Pack 5+ rejected");
+  checks.push("Packs 2–7 cloud sync accepted and Pack 8+ rejected");
 }
 
 // 7. Account-switch guard rejects writes on stale store instance

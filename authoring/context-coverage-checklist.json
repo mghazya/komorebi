@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "title": "Komorebi Practice in Context — Grammar Coverage Checklist",
-  "updatedAt": "2026-12-23T07:40:00.000Z",
+  "updatedAt": "2026-12-23T07:45:00.000Z",
   "policy": {
     "unitOfTracking": "Tracked by (renshuuGrammarId, meaningIndex) because a single Renshuu grammar ID can cover multiple distinct meanings/uses.",
     "taughtRule": "A grammar meaning is counted as taught (taught: true) ONLY when it is linked to at least one validated primary question and distinct follow-up exercise in a pack.",
@@ -236,7 +236,7 @@
       "title": "Beginner Pack 12",
       "subtitle": "Action Desires & Polite Invitations",
       "path": "./data/context-pack-12.json",
-      "status": "validated",
+      "status": "live",
       "patterns": [
         "grammar:tai-desu",
         "grammar:mashou",
@@ -257,9 +257,8 @@
     "taughtMeaningsCount": 42,
     "distinctPatternsTaught": 36,
     "byStatus": {
-      "validated": 3,
-      "planned": 105,
-      "live": 39
+      "live": 42,
+      "planned": 105
     },
     "flaggedMeaningsCount": 11
   },
@@ -279,7 +278,7 @@
       ],
       "packId": "pack:beginner-12",
       "patternId": "grammar:tai-desu",
-      "status": "validated",
+      "status": "live",
       "taught": true,
       "exerciseIds": [
         "question:tai-desu-1",
@@ -1907,7 +1906,7 @@
       ],
       "packId": "pack:beginner-12",
       "patternId": "grammar:mashou",
-      "status": "validated",
+      "status": "live",
       "taught": true,
       "exerciseIds": [
         "question:mashou-1",
@@ -1950,7 +1949,7 @@
       ],
       "packId": "pack:beginner-12",
       "patternId": "grammar:masen-ka-invitation",
-      "status": "validated",
+      "status": "live",
       "taught": true,
       "exerciseIds": [
         "question:masen-ka-invitation-1",
