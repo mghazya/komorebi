@@ -201,6 +201,6 @@ export function projectWorkspace(snapshot) {
       'review-active': Boolean(activeStudy && activeStudy.mode === 'review' && activeStudy.phase === 'quiz'),
       'lesson-active': Boolean(activeStudy && activeStudy.mode === 'lesson' && activeStudy.phase !== 'done'),
     },
-    busy: snapshot?.busy ? { message: String(snapshot.busy.message) } : null,
+    busy: snapshot?.busy ? { message: String(snapshot.busy.message ?? '') } : null,
   };
 }

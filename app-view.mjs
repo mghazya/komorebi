@@ -656,29 +656,26 @@ export function renderBusyCover(busy) {
   return `<div class="busy-cover" role="status"><span>${esc(busy.message ?? '')}</span></div>`;
 }
 
+const SCREEN_RENDERERS = {
+  'study-session': (props, { resolveImage, resolveSubject }) => renderStudySession(props.studyView, {
+    draftAnswer: props.draftAnswer,
+    nextGrammarPack: props.nextGrammarPack,
+    canMarkKnown: props.canMarkKnown,
+    resolveSubject,
+    resolveImage,
+  }),
+  'context-practice': (props, { resolveImage }) => renderContextSession(props.contextView, { resolveImage }),
+  dashboard: (props, { resolveImage, resolveStatus }) => renderDashboard(props, { resolveImage, resolveStatus }),
+  library: (props, { resolveImage }) => renderStudyLibrary(props, { resolveImage }),
+  guide: () => renderGuide(),
+  settings: (props) => renderSettings(props),
+};
+
 /** Render the entire workspace page (chrome + active screen + optional busy cover) from a Workspace Projection. */
 export function renderPage(projection, { resolveImage, resolveSubject, resolveStatus } = {}) {
   const { screen, props, chrome, busy } = projection || {};
-  let mainContent = '';
-  if (screen === 'study-session') {
-    mainContent = renderStudySession(props.studyView, {
-      draftAnswer: props.draftAnswer,
-      nextGrammarPack: props.nextGrammarPack,
-      canMarkKnown: props.canMarkKnown,
-      resolveSubject,
-      resolveImage,
-    });
-  } else if (screen === 'context-practice') {
-    mainContent = renderContextSession(props.contextView, { resolveImage });
-  } else if (screen === 'dashboard') {
-    mainContent = renderDashboard(props, { resolveImage, resolveStatus });
-  } else if (screen === 'library') {
-    mainContent = renderStudyLibrary(props, { resolveImage });
-  } else if (screen === 'guide') {
-    mainContent = renderGuide();
-  } else {
-    mainContent = renderSettings(props);
-  }
+  const renderScreen = SCREEN_RENDERERS[screen] || SCREEN_RENDERERS.settings;
+  const mainContent = renderScreen(props, { resolveImage, resolveSubject, resolveStatus });
   return `${renderWorkspaceShell({ ...chrome, mainContent })}${renderBusyCover(busy)}`;
 }
 
