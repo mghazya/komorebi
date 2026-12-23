@@ -11,7 +11,7 @@ import {
 import { createCurriculum } from '../curriculum.mjs';
 import { createStudySession } from '../study-session.mjs';
 import { createContextPractice } from '../context.mjs';
-import { createProfileStore, parseBackupDocument } from '../profile.mjs';
+import { createProfileStore, GUEST_STORAGE_KEY, parseBackupDocument } from '../profile.mjs';
 import { newProfile } from '../engine.mjs';
 
 function createFakeBrowser({ hash = '', pathname = '/', search = '' } = {}) {
@@ -1979,56 +1979,145 @@ test('dispatch rename and set-days-studied validate input, save to Profile Store
   ]);
 });
 
-test('settings commands apply uniform save outcomes (stale, ok notice, failure notice) and reject silently while busy', async () => {
-  const browser = createFakeBrowser();
-  const fakePorts = createFakePorts();
-  let saveCalls = 0;
-  let nextSaveOutcome = { ok: true, blocked: false, stale: false, notice: null };
-  const profileStore = {
-    ...createFakeProfileStore({ profile: newProfile('Learner') }),
-    async save() {
-      saveCalls++;
-      return nextSaveOutcome;
-    },
-  };
-  const shell = createWorkspaceShell({
-    win: browser.win,
-    profileStore,
-    ports: fakePorts.ports,
-  });
+test('settings commands apply real Profile Store save outcomes (stale, ok notice, failure notice) and reject silently while busy', async () => {
+  // 1. Real Profile Store over memory storage: cross-tab guest conflict -> stale (no double toast from settings)
+  {
+    const storage = createMemoryStorage();
+    const fakePorts = createFakePorts();
+    const ownerNotices = [];
+    const profileStore = createProfileStore({
+      storage,
+      events: null,
+      newProfile,
+      hooks: {
+        onOwnerChange: ({ notice }) => {
+          if (notice) ownerNotices.push(notice);
+        },
+      },
+    });
+    await profileStore.start();
+    const shell = createWorkspaceShell({
+      win: createFakeBrowser().win,
+      profileStore,
+      ports: fakePorts.ports,
+    });
 
-  // 1. Stale save -> silent even if a notice was attached
-  nextSaveOutcome = { ok: false, blocked: false, stale: true, notice: 'Ignored stale notice' };
-  assert.deepEqual(await shell.dispatch('rename', 'Sora'), { handled: true });
-  assert.deepEqual(fakePorts.toasts, []);
+    // Save once so storage is populated, then mutate storage as if another tab saved
+    assert.deepEqual(await shell.dispatch('set-batch-size', 10), { handled: true });
+    const otherTabData = JSON.parse(storage.getItem(GUEST_STORAGE_KEY));
+    otherTabData.profiles[0].name = 'Other Tab';
+    storage.setItem(GUEST_STORAGE_KEY, JSON.stringify(otherTabData));
 
-  // 2. Success with store notice -> toasts store notice instead of default success message
-  nextSaveOutcome = { ok: true, blocked: false, stale: false, notice: 'Saved locally while offline.' };
-  assert.deepEqual(await shell.dispatch('rename', 'Sora'), { handled: true });
-  assert.deepEqual(fakePorts.toasts, ['Saved locally while offline.']);
+    fakePorts.toasts.length = 0;
+    assert.deepEqual(await shell.dispatch('rename', 'This Tab'), { handled: true });
+    assert.deepEqual(fakePorts.toasts, [], 'stale settings save must not toast');
+    assert.equal(ownerNotices.length, 1);
+    assert.equal(profileStore.view().profile.name, 'Other Tab');
+  }
 
-  // 3. Failure with notice -> toasts notice
-  fakePorts.toasts.length = 0;
-  nextSaveOutcome = { ok: false, blocked: true, stale: false, notice: 'Resolve cloud sync first.' };
-  assert.deepEqual(await shell.dispatch('set-batch-size', 10), { handled: true });
-  assert.deepEqual(fakePorts.toasts, ['Resolve cloud sync first.']);
+  // 2. Real Profile Store with degraded storage -> ok with store notice toasts the store notice instead of default success toast
+  {
+    const failingStorage = {
+      getItem: () => null,
+      setItem: () => { throw new Error('QuotaExceededError'); },
+      removeItem: () => {},
+    };
+    const fakePorts = createFakePorts();
+    const profileStore = createProfileStore({
+      storage: failingStorage,
+      events: null,
+      newProfile,
+    });
+    await profileStore.start();
+    const shell = createWorkspaceShell({
+      win: createFakeBrowser().win,
+      profileStore,
+      ports: fakePorts.ports,
+    });
 
-  // 4. Failure without notice -> silent
-  fakePorts.toasts.length = 0;
-  nextSaveOutcome = { ok: false, blocked: false, stale: false, notice: null };
-  assert.deepEqual(await shell.dispatch('set-days-studied', 5), { handled: true });
-  assert.deepEqual(fakePorts.toasts, []);
+    assert.deepEqual(await shell.dispatch('rename', 'Sora'), { handled: true });
+    assert.equal(profileStore.view().profile.name, 'Sora');
+    assert.equal(fakePorts.toasts.length, 1);
+    assert.match(fakePorts.toasts[0], /Your browser could not save/);
+  }
 
-  // 5. While busy, all settings commands are silently rejected without calling save or toasting
-  const callsBeforeBusy = saveCalls;
-  profileStore.setView({ busy: true, busyMessage: 'Syncing…' });
-  assert.deepEqual(await shell.dispatch('set-batch-size', 3), { handled: true, busy: true });
-  assert.deepEqual(await shell.dispatch('set-daily-target', 10), { handled: true, busy: true });
-  assert.deepEqual(await shell.dispatch('set-review-batch-size', 50), { handled: true, busy: true });
-  assert.deepEqual(await shell.dispatch('rename', 'Kai'), { handled: true, busy: true });
-  assert.deepEqual(await shell.dispatch('set-days-studied', 12), { handled: true, busy: true });
-  assert.equal(saveCalls, callsBeforeBusy);
-  assert.deepEqual(fakePorts.toasts, []);
+  // 3. Real Profile Store with fake cloud: busy during in-flight save rejects silently; unresolved cloud error toasts failure notice
+  {
+    const storage = createMemoryStorage();
+    const fakePorts = createFakePorts();
+    let resolveCloudSave;
+    let cloudSaveCalls = 0;
+    const cloudProfile = newProfile('Cloud Learner');
+    const cloud = {
+      isConfigured: true,
+      getSession: () => ({ user: { id: 'u1', email: 'learner@example.com' } }),
+      loadProfile: async () => ({ profile: structuredClone(cloudProfile), revision: 1 }),
+      saveProfile: (next, revision) => {
+        cloudSaveCalls++;
+        return new Promise((resolve) => {
+          resolveCloudSave = () => resolve({ profile: next, revision: revision + 1 });
+        });
+      },
+    };
+    const profileStore = createProfileStore({
+      cloud,
+      storage,
+      events: null,
+      newProfile,
+    });
+    await profileStore.start();
+    const shell = createWorkspaceShell({
+      win: createFakeBrowser().win,
+      profileStore,
+      ports: fakePorts.ports,
+    });
+
+    // Start an in-flight settings save so the real Profile Store is genuinely busy
+    const pendingSave = shell.dispatch('rename', 'First');
+    assert.ok(shell.busy(), 'shell must report busy while cloud save is in flight');
+
+    // While busy, all settings commands are silently rejected without saving or toasting
+    assert.deepEqual(await shell.dispatch('set-batch-size', 3), { handled: true, busy: true });
+    assert.deepEqual(await shell.dispatch('set-daily-target', 10), { handled: true, busy: true });
+    assert.deepEqual(await shell.dispatch('set-review-batch-size', 50), { handled: true, busy: true });
+    assert.deepEqual(await shell.dispatch('rename', 'Kai'), { handled: true, busy: true });
+    assert.deepEqual(await shell.dispatch('set-days-studied', 12), { handled: true, busy: true });
+    assert.equal(cloudSaveCalls, 1);
+    assert.deepEqual(fakePorts.toasts, []);
+
+    resolveCloudSave();
+    await pendingSave;
+    assert.equal(profileStore.view().profile.name, 'First');
+    assert.deepEqual(fakePorts.toasts, ['Your name has been updated.']);
+  }
+
+  // 4. Real Profile Store with unresolved cloud sync error -> failure toasts store's blocked notice
+  {
+    const storage = createMemoryStorage();
+    const fakePorts = createFakePorts();
+    const cloud = {
+      isConfigured: true,
+      getSession: () => ({ user: { id: 'u1', email: 'learner@example.com' } }),
+      loadProfile: async () => { throw new Error('Network offline'); },
+      saveProfile: async () => { throw new Error('Should not save while unresolved'); },
+    };
+    const profileStore = createProfileStore({
+      cloud,
+      storage,
+      events: null,
+      newProfile,
+    });
+    await profileStore.start();
+    const shell = createWorkspaceShell({
+      win: createFakeBrowser().win,
+      profileStore,
+      ports: fakePorts.ports,
+    });
+
+    assert.deepEqual(await shell.dispatch('set-batch-size', 10), { handled: true });
+    assert.equal(fakePorts.toasts.length, 1);
+    assert.match(fakePorts.toasts[0], /Resolve cloud sync first/);
+  }
 });
 
 test('dispatch export serializes a parseable Progress Backup, calls download with filename, and toasts', async () => {

@@ -442,19 +442,10 @@ export function createWorkspaceShell({
     }
   }
 
-  function parseNumberPayload(payload, keys = []) {
-    let raw = payload;
-    if (payload && typeof payload === 'object') {
-      raw = payload.value;
-      if (raw === undefined) {
-        for (const key of keys) {
-          if (payload[key] !== undefined) {
-            raw = payload[key];
-            break;
-          }
-        }
-      }
-    }
+  function parseNumberPayload(payload, key) {
+    const raw = (payload && typeof payload === 'object')
+      ? (payload.value ?? (key ? payload[key] : undefined))
+      : payload;
     if (typeof raw === 'number') return raw;
     if (typeof raw === 'string' && raw.trim() !== '') return Number(raw);
     return NaN;
@@ -469,6 +460,12 @@ export function createWorkspaceShell({
     } else if (out.notice) {
       toast(out.notice);
     }
+  }
+
+  async function setAllowedSetting(payload, key, allowed, field) {
+    const value = parseNumberPayload(payload, key);
+    if (!allowed.includes(value)) return;
+    await saveSettingsUpdate((p) => ({ ...p, settings: { ...p.settings, [field]: value } }));
   }
 
   async function submitStudyAnswer({ answer = '', unknown = false } = {}) {
@@ -685,19 +682,13 @@ export function createWorkspaceShell({
       if (out.advanced || out.completed) requestScrollTop();
     },
     async 'set-batch-size'(payload) {
-      const value = parseNumberPayload(payload, ['batch', 'batchSize']);
-      if (!BATCH_SIZES.includes(value)) return;
-      await saveSettingsUpdate((p) => ({ ...p, settings: { ...p.settings, batchSize: value } }));
+      await setAllowedSetting(payload, 'batch', BATCH_SIZES, 'batchSize');
     },
     async 'set-daily-target'(payload) {
-      const value = parseNumberPayload(payload, ['dailyTarget', 'dailyLessonTarget']);
-      if (!DAILY_LESSON_TARGETS.includes(value)) return;
-      await saveSettingsUpdate((p) => ({ ...p, settings: { ...p.settings, dailyLessonTarget: value } }));
+      await setAllowedSetting(payload, 'dailyTarget', DAILY_LESSON_TARGETS, 'dailyLessonTarget');
     },
     async 'set-review-batch-size'(payload) {
-      const value = parseNumberPayload(payload, ['reviewBatch', 'reviewBatchSize']);
-      if (!REVIEW_BATCH_SIZES.includes(value)) return;
-      await saveSettingsUpdate((p) => ({ ...p, settings: { ...p.settings, reviewBatchSize: value } }));
+      await setAllowedSetting(payload, 'reviewBatch', REVIEW_BATCH_SIZES, 'reviewBatchSize');
     },
     async rename(payload) {
       const raw = (payload && typeof payload === 'object') ? (payload.name ?? payload.value) : payload;
@@ -706,7 +697,7 @@ export function createWorkspaceShell({
       await saveSettingsUpdate((p) => ({ ...p, name }), 'Your name has been updated.');
     },
     async 'set-days-studied'(payload) {
-      const days = parseNumberPayload(payload, ['days', 'daysStudied']);
+      const days = parseNumberPayload(payload, 'days');
       if (!Number.isInteger(days) || days < 0) return;
       await saveSettingsUpdate((p) => ({ ...p, daysStudied: days }), 'Total days studied has been updated.');
     },
