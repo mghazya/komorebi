@@ -165,8 +165,8 @@ test("unseen-first rotates per kind; repeated and follow-up exposures retained",
   assert.equal(seen.size, 18);
   const s = completed(doc, "practice", now + 4, "repeat");
   assert.ok(s.questions.every((q) => seen.has(q.id)));
-  for (const id of PATTERNS)
-    assert.equal(grammarState(doc)[id].exposed.length, 12);
+  for (const p of bank.patterns)
+    assert.equal(grammarState(doc)[p.id].exposed.length, 12);
 });
 test("out-of-order retry after >50 attempts is ignored, same cycle advances once", () => {
   const first = completed();
@@ -200,12 +200,12 @@ test("invalid, incomplete and non-pilot data fail without mutating core profile"
   assert.throws(
     () =>
       createGrammarSession(
-        { ...bank, id: "pack:beginner-2" },
+        { ...bank, id: "pack:beginner-5" },
         emptyGrammar(),
         "enroll",
         "x",
       ),
-    /Only Pack 1/,
+    /Only Packs 1–4/,
   );
   assert.throws(
     () =>
@@ -440,4 +440,184 @@ test("draft quota failure does not pretend answers were saved", () => {
   };
   assert.throws(() => drafts.save(s), /QuotaExceeded/);
   assert.equal(s.draftRevision, undefined);
+});
+
+test("Packs 2–4 review banks have 108 unique sentences, balanced keys, readings, and no へ/に overlap", () => {
+  const seen = new Set();
+  for (const p of bank.patterns) {
+    for (const q of p.questions) {
+      seen.add(q.japanese);
+      seen.add(q.followUp.japanese);
+    }
+  }
+  const banks = [2, 3, 4].map((n) =>
+    validateContextPack(
+      JSON.parse(
+        fs.readFileSync(
+          new URL(`../data/grammar-review-bank-${n}.json`, import.meta.url),
+        ),
+      ),
+    ),
+  );
+  let pack2To4Count = 0;
+  for (const b of banks) {
+    assert.equal(b.patterns.length, 3);
+    for (const p of b.patterns) {
+      assert.ok(PATTERNS.includes(p.id), `Missing pattern in PATTERNS: ${p.id}`);
+      assert.equal(p.questions.length, 6);
+      for (const kind of ["cloze", "comprehension"]) {
+        assert.equal(p.questions.filter((q) => q.kind === kind).length, 3);
+      }
+      for (const scope of ["primary", "follow"]) {
+        const keys = p.questions.map((q) =>
+          scope === "primary" ? q.correctChoice : q.followUp.correctChoice,
+        );
+        for (const key of "ABC") {
+          assert.equal(keys.filter((k) => k === key).length, 2);
+        }
+      }
+      for (const q of p.questions) {
+        for (const x of [q, q.followUp]) {
+          assert.ok(!seen.has(x.japanese), `Duplicate sentence: ${x.japanese}`);
+          seen.add(x.japanese);
+          pack2To4Count++;
+          assert.equal(x.words.map((w) => w.text).join(""), x.japanese);
+          assert.ok(typeof x.reading === "string" && x.reading.trim().length > 0, `Missing reading on ${x.id}`);
+          for (const w of x.words) {
+            if (w.blank) {
+              assert.equal(w.kana, undefined);
+              assert.equal(w.romaji, undefined);
+              assert.equal(w.meaning, undefined);
+            }
+          }
+          if (p.id === "grammar:ni-destination" && x.kind === "cloze") {
+            const choiceTexts = x.choices.map((c) => c.text.trim());
+            assert.ok(
+              !(choiceTexts.includes("に") && choiceTexts.includes("へ")),
+              `Overlapping に/へ distractors in ${x.id}`,
+            );
+          }
+        }
+      }
+    }
+  }
+  assert.equal(pack2To4Count, 108);
+  assert.equal(seen.size, 144);
+});
+
+test("multi-pack scheduled review works across Packs 1–4 and rejects unscheduled Pack 5", () => {
+  const bank2 = validateContextPack(
+    JSON.parse(
+      fs.readFileSync(
+        new URL("../data/grammar-review-bank-2.json", import.meta.url),
+      ),
+    ),
+  );
+  const pack5 = validateContextPack(
+    JSON.parse(
+      fs.readFileSync(
+        new URL("../data/context-pack-5.json", import.meta.url),
+      ),
+    ),
+  );
+  assert.throws(
+    () => createGrammarSession(pack5, emptyGrammar(), "enroll", "guest:test", now),
+    /Only Packs 1–4/,
+  );
+
+  // Enroll Pack 1 and Pack 2 independently
+  let doc = apply(emptyGrammar(), completed(emptyGrammar(), "enroll", now, "p1-enroll"));
+  let s2 = createGrammarSession(bank2, doc, "enroll", "guest:test", now, "p2-enroll");
+  s2 = exposeQuestion(s2, now);
+  while (!s2.finishedAt) {
+    s2 = answerGrammar(s2, activeQuestion(s2).correctChoice);
+    s2 = advanceGrammar(s2, now);
+  }
+  doc = apply(doc, s2);
+  const st = grammarState(doc);
+  assert.equal(st["grammar:wa-desu"].step, 2);
+  assert.equal(st["grammar:ka-question"].step, 2);
+  assert.equal(st["grammar:ni-ga-imasu"].step, 0);
+
+  // Combined review session when both Packs 1 & 2 are due
+  const dueTime = st["grammar:wa-desu"].nextReviewAt;
+  const combined = createGrammarSession(
+    [bank, bank2],
+    doc,
+    "review",
+    "guest:test",
+    dueTime,
+    "combined-review",
+  );
+  assert.equal(combined.questions.length, 12);
+});
+
+test("read-only familiarity heuristic prefers familiar kanji/vocab without mutating core progress or breaking unseen rotation", async () => {
+  const { scoreQuestionFamiliarity, selectVariants, summarizeGrammarStatus } = await import("../grammar.mjs");
+  const { recommendNextGrammarPack, CONTEXT_PACKS, ALL_PACKS_PRACTISED_MESSAGE } = await import("../context.mjs");
+
+  const bank2 = validateContextPack(
+    JSON.parse(
+      fs.readFileSync(
+        new URL("../data/grammar-review-bank-2.json", import.meta.url),
+      ),
+    ),
+  );
+  const pat = bank2.patterns[0]; // grammar:ka-question
+  // Variant q3 uses vocabulary:本, q5 uses no Guru subjects unless added
+  const progress = {
+    "vocabulary:本": { stage: 6, availableAt: now },
+    "vocabulary:川": { stage: 2, availableAt: now },
+  };
+  const before = JSON.stringify(progress);
+  const scoreWithGuru = scoreQuestionFamiliarity({ subjectIds: ["vocabulary:本"] }, progress);
+  const scoreWithLearning = scoreQuestionFamiliarity({ subjectIds: ["vocabulary:川"] }, progress);
+  const scoreUnseen = scoreQuestionFamiliarity({ subjectIds: ["vocabulary:山"] }, progress);
+  assert.equal(scoreWithGuru, 2);
+  assert.equal(scoreWithLearning, 1);
+  assert.equal(scoreUnseen, 0);
+  assert.equal(scoreQuestionFamiliarity({ subjectIds: ["vocabulary:本"] }, null), 0);
+
+  // Unseen familiarity tie-breaking chooses the higher-familiarity unseen variant first
+  const emptyRecord = { exposed: [], recent: [] };
+  const chosenWithProgress = selectVariants(pat, emptyRecord, { profileProgress: progress });
+  assert.equal(chosenWithProgress[0].id, "question:ka-question-3"); // has vocabulary:本 (Guru)
+  // Core progress is strictly read-only
+  assert.equal(JSON.stringify(progress), before);
+
+  // Once question:ka-question-3 is exposed, unseen-first still wins over repeating a familiar sentence
+  const afterSeen = selectVariants(
+    pat,
+    { exposed: ["question:ka-question-3"], recent: ["question:ka-question-3"] },
+    { profileProgress: progress },
+  );
+  assert.notEqual(afterSeen[0].id, "question:ka-question-3");
+
+  // Low-kanji learner (empty progress) still receives full kana-supported variants
+  const lowKanji = selectVariants(pat, emptyRecord, { profileProgress: {} });
+  assert.equal(lowKanji.length, 2);
+  assert.ok(lowKanji.every((q) => typeof q.reading === "string" && q.reading.length > 0));
+
+  // summarizeGrammarStatus reports due / enrolled counts cleanly
+  const doc = apply(emptyGrammar(), completed(emptyGrammar(), "enroll", now, "sum-1"));
+  const beforeDue = summarizeGrammarStatus(doc, now);
+  assert.equal(beforeDue.enrolledCount, 3);
+  assert.equal(beforeDue.dueCount, 0);
+  assert.ok(beforeDue.nextReviewAt > now);
+  const whenDue = summarizeGrammarStatus(doc, beforeDue.nextReviewAt);
+  assert.equal(whenDue.dueCount, 3);
+
+  // recommendNextGrammarPack follows prerequisites, ignores draft packs, and returns honest end copy
+  const draftPack11 = { id: "pack:beginner-11", title: "Beginner Pack 11", status: "draft", prerequisites: ["pack:beginner-7"] };
+  const withDraft = [...CONTEXT_PACKS, draftPack11];
+  const freshProfile = { contextPractice: {} };
+  assert.equal(recommendNextGrammarPack(freshProfile, withDraft).recommendedPack.id, "pack:beginner-1");
+
+  const allLiveDone = {
+    contextPractice: Object.fromEntries(CONTEXT_PACKS.map((p) => [p.id, { completedAt: now }])),
+  };
+  const endRec = recommendNextGrammarPack(allLiveDone, withDraft);
+  assert.equal(endRec.recommendedPack, null);
+  assert.equal(endRec.allPractised, true);
+  assert.equal(endRec.endOfPublishedMessage, ALL_PACKS_PRACTISED_MESSAGE);
 });

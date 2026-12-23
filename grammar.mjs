@@ -1,10 +1,53 @@
-/** Pack 1 pilot. Immutable events live outside core learner profiles. */
+/** Scheduled grammar reviews (Packs 1–4). Immutable events live outside core learner profiles. */
 export const PILOT_PACK = "pack:beginner-1";
-export const PATTERNS = Object.freeze([
-  "grammar:wa-desu",
-  "grammar:no-modifier",
-  "grammar:ni-ga-arimasu",
+export const SCHEDULED_PACKS = Object.freeze([
+  Object.freeze({
+    id: "pack:beginner-1",
+    title: "Beginner Pack 1",
+    path: "./data/grammar-pilot-bank.json",
+    patterns: Object.freeze([
+      "grammar:wa-desu",
+      "grammar:no-modifier",
+      "grammar:ni-ga-arimasu",
+    ]),
+  }),
+  Object.freeze({
+    id: "pack:beginner-2",
+    title: "Beginner Pack 2",
+    path: "./data/grammar-review-bank-2.json",
+    patterns: Object.freeze([
+      "grammar:ka-question",
+      "grammar:mo-also",
+      "grammar:wo-kudasai",
+    ]),
+  }),
+  Object.freeze({
+    id: "pack:beginner-3",
+    title: "Beginner Pack 3",
+    path: "./data/grammar-review-bank-3.json",
+    patterns: Object.freeze([
+      "grammar:ni-ga-imasu",
+      "grammar:to-and",
+      "grammar:deshita-past",
+    ]),
+  }),
+  Object.freeze({
+    id: "pack:beginner-4",
+    title: "Beginner Pack 4",
+    path: "./data/grammar-review-bank-4.json",
+    patterns: Object.freeze([
+      "grammar:ni-destination",
+      "grammar:wo-object",
+      "grammar:masu-polite",
+    ]),
+  }),
 ]);
+export const SCHEDULED_PACK_IDS = Object.freeze(
+  SCHEDULED_PACKS.map((p) => p.id),
+);
+export const PATTERNS = Object.freeze(
+  SCHEDULED_PACKS.flatMap((p) => p.patterns),
+);
 export const INTERVALS = Object.freeze(
   [0, 1, 3, 7, 14, 30, 90].map((d) => d * 86400000),
 );
@@ -184,35 +227,83 @@ export function grammarState(document) {
   }
   return records;
 }
-export function selectVariants(pattern, record) {
+export function scoreQuestionFamiliarity(question, profileProgress = null) {
+  if (
+    !profileProgress ||
+    typeof profileProgress !== "object" ||
+    !Array.isArray(question?.subjectIds) ||
+    !question.subjectIds.length
+  )
+    return 0;
+  let total = 0;
+  for (const id of question.subjectIds) {
+    const entry = profileProgress[id];
+    const stage = Number(entry?.stage);
+    if (Number.isFinite(stage) && stage >= 5) total += 2;
+    else if (Number.isFinite(stage) && stage >= 1) total += 1;
+  }
+  return total / question.subjectIds.length;
+}
+export function summarizeGrammarStatus(document, now = Date.now()) {
+  const state = grammarState(document);
+  let dueCount = 0;
+  let enrolledCount = 0;
+  let nextReviewAt = null;
+  for (const id of PATTERNS) {
+    const r = state[id];
+    if (r.step > 0) {
+      enrolledCount++;
+      if (r.nextReviewAt <= now) dueCount++;
+      else if (nextReviewAt === null || r.nextReviewAt < nextReviewAt)
+        nextReviewAt = r.nextReviewAt;
+    }
+  }
+  return {
+    dueCount,
+    enrolledCount,
+    totalScheduledPatterns: PATTERNS.length,
+    nextReviewAt,
+  };
+}
+export function selectVariants(
+  pattern,
+  record,
+  { profileProgress = null } = {},
+) {
   return ["comprehension", "cloze"].map((kind) => {
     const pool = pattern.questions.filter((q) => q.kind === kind);
     if (pool.length < 3)
       throw Error("Pilot needs three variants of each question kind.");
     const rank = (q) =>
       record.exposed.includes(q.id) ? record.recent.indexOf(q.id) + 1 : -1;
+    const fam = (q) => scoreQuestionFamiliarity(q, profileProgress);
     return copy(
       [...pool].sort(
-        (a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id),
+        (a, b) =>
+          rank(a) - rank(b) || fam(b) - fam(a) || a.id.localeCompare(b.id),
       )[0],
     );
   });
 }
 export function createGrammarSession(
-  pack,
+  packOrPacks,
   document,
   mode,
   owner,
   now = Date.now(),
   id = globalThis.crypto.randomUUID(),
+  { profileProgress = null } = {},
 ) {
+  const packList = Array.isArray(packOrPacks) ? packOrPacks : [packOrPacks];
   if (
-    pack.id !== PILOT_PACK ||
+    !packList.length ||
+    !packList.every((p) => p && SCHEDULED_PACK_IDS.includes(p.id)) ||
     !["enroll", "review", "practice"].includes(mode)
   )
-    throw Error("Only Pack 1 is in the pilot.");
+    throw Error("Only Packs 1–4 are enabled for scheduled grammar review.");
   const state = grammarState(document);
-  const patterns = pack.patterns.filter(
+  const allPatterns = packList.flatMap((p) => p.patterns);
+  const patterns = allPatterns.filter(
     (p) =>
       mode === "practice" ||
       (mode === "enroll"
@@ -226,7 +317,10 @@ export function createGrammarSession(
         : "These patterns already have review schedules.",
     );
   const questions = patterns.flatMap((p) =>
-    selectVariants(p, state[p.id]).map((q) => ({ ...q, patternId: p.id })),
+    selectVariants(p, state[p.id], { profileProgress }).map((q) => ({
+      ...q,
+      patternId: p.id,
+    })),
   );
   return {
     schemaVersion: 1,
