@@ -9,11 +9,11 @@
 
 - **Total JLPT N5 Grammar IDs**: 69
 - **Total JLPT N5 Distinct Meanings Tracked**: 147
-- **Distinct Patterns Taught Across Packs 1–11**: 33 patterns (66 primary questions + 66 fresh follow-up questions)
-- **Renshuu N5 Meanings Taught (`taught: true`)**: 39 (`live`: 39, `reviewed`: 0, `validated`: 0, `planned`: 108)
+- **Distinct Patterns Taught Across Packs 1–12**: 36 patterns (72 primary questions + 72 fresh follow-up questions)
+- **Renshuu N5 Meanings Taught (`taught: true`)**: 42 (`live`: 39, `reviewed`: 0, `validated`: 3, `planned`: 105)
 - **Flagged Items Requiring Review / Disambiguation**: 11
 
-## Active & Validated Beginner Packs (Packs 1–11)
+## Active & Validated Beginner Packs (Packs 1–12)
 
 | Pack ID | Title | Subtitle | Status | Patterns (`grammar:*`) | Renshuu Meanings Taught | Questions |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -28,6 +28,7 @@
 | `pack:beginner-9` | Beginner Pack 9 | Wants, Likes & Subject Markers | `live` | `grammar:hoshii`, `grammar:suki-kirai`, `grammar:ga-target` | `renshuu:331#1`, `renshuu:462#2`, `renshuu:740#1` | 6 primary + 6 follow-up |
 | `pack:beginner-10` | Beginner Pack 10 | Means of Travel, Exemplary Lists & Conversational Nuance | `live` | `grammar:de-means`, `grammar:ya-listing`, `grammar:particle-yo-ne` | `renshuu:112#3`, `renshuu:469#1`, `renshuu:471#1`, `renshuu:472#1` | 6 primary + 6 follow-up |
 | `pack:beginner-11` | Beginner Pack 11 | Past Negative States, Linked Descriptions & Degree | `live` | `grammar:deshita-negative`, `grammar:adjective-linking-kute-de`, `grammar:amari-nai` | `renshuu:112#6`, `renshuu:463#1`, `renshuu:739#1`, `renshuu:743#2` | 6 primary + 6 follow-up |
+| `pack:beginner-12` | Beginner Pack 12 | Action Desires & Polite Invitations | `validated` | `grammar:tai-desu`, `grammar:mashou`, `grammar:masen-ka-invitation` | `renshuu:5#1`, `renshuu:337#1`, `renshuu:338#1` | 6 primary + 6 follow-up |
 
 ## Flagged Items & Uncertainty Log
 
@@ -49,7 +50,7 @@
 
 | Meaning ID | Title | Meaning / Use | Prerequisites | Linked Komorebi Words | Pack ID | Pattern ID | Exercises | Taught | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `renshuu:5#1` | たい | Want to A | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
+| `renshuu:5#1` | たい | Want to A | `renshuu:735#1` | vocabulary:本, vocabulary:外 | `pack:beginner-12` | `grammar:tai-desu` | 4 | Yes | `validated` |
 | `renshuu:6#1` | 乍ながら | While A , B | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
 | `renshuu:13#1` | 成なる | To become A | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
 | `renshuu:15#1` | てから | After doing A | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
@@ -128,9 +129,9 @@
 | `renshuu:334#1` | ないで下ください | Please don't do A | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
 | `renshuu:335#1` | をくださいませんか | Please give me A (polite) | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
 | `renshuu:336#1` | て下くださいませんか | Please do A (polite) | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
-| `renshuu:337#1` | ましょう | Let's A (together) | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
+| `renshuu:337#1` | ましょう | Let's A (together) | `renshuu:735#1` | vocabulary:入る | `pack:beginner-12` | `grammar:mashou` | 4 | Yes | `validated` |
 | `renshuu:337#2` | ましょう | Shall I/we A ? | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
-| `renshuu:338#1` | ませんか | Let's A (together, polite); Would you like to A ; Won't you A ? | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
+| `renshuu:338#1` | ませんか | Let's A (together, polite); Would you like to A ; Won't you A ? | `renshuu:735#1` | vocabulary:人 | `pack:beginner-12` | `grammar:masen-ka-invitation` | 4 | Yes | `validated` |
 | `renshuu:341#1` | など,なんて,なんか | Marks the end of the non-exhaustive list A | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
 | `renshuu:341#2` | など,なんて,なんか | Things like A ; for example A | `renshuu:735#1` | — | — | — | 0 | No | `planned` |
 | `renshuu:341#3` | など,なんて,なんか | Used to emphasize negative B | `renshuu:735#1` | — | — | — | 0 | No | `planned` |

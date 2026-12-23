@@ -15,6 +15,7 @@ import {
   CONTEXT_PACK_9_PATH,
   CONTEXT_PACK_10_PATH,
   CONTEXT_PACK_11_PATH,
+  CONTEXT_PACK_12_PATH,
   CONTEXT_PACKS,
   CONTEXT_PACK_META,
   getContextPackMeta,
@@ -647,9 +648,10 @@ test('Automated mechanical checks: coverage checklist, resumable skip, Packs 2-4
     'pack:beginner-9',
     'pack:beginner-10',
     'pack:beginner-11',
+    'pack:beginner-12',
   ]);
   assert.equal(checkRun1.totalChecklistEntries, 147);
-  assert.equal(checkRun1.taughtMeaningsCount, 39);
+  assert.equal(checkRun1.taughtMeaningsCount, 42);
   assert.ok(checkRun1.flaggedMeaningsCount >= 8, 'Ambiguous/overlapping or deferred items must be flagged');
 
   // 2. Verify each of the new packs (Packs 2-10) loads on demand by packId
@@ -665,6 +667,7 @@ test('Automated mechanical checks: coverage checklist, resumable skip, Packs 2-4
     'pack:beginner-9': CONTEXT_PACK_9_PATH,
     'pack:beginner-10': CONTEXT_PACK_10_PATH,
     'pack:beginner-11': CONTEXT_PACK_11_PATH,
+    'pack:beginner-12': CONTEXT_PACK_12_PATH,
   };
   let learner = {
     ...newProfile('Multi-Pack Learner', 'learner-multipack'),
@@ -988,6 +991,7 @@ test('Validator enforces all structural and mechanical checks on live/approved p
     'pack:beginner-9',
     'pack:beginner-10',
     'pack:beginner-11',
+    'pack:beginner-12',
   ]);
   assert.deepEqual(result.skippedFromRegeneration, [
     'pack:beginner-1',
@@ -1001,6 +1005,7 @@ test('Validator enforces all structural and mechanical checks on live/approved p
     'pack:beginner-9',
     'pack:beginner-10',
     'pack:beginner-11',
+    'pack:beginner-12',
   ]);
 
   // Helper to run checks in an isolated temporary root directory with a modified pack
@@ -1324,11 +1329,11 @@ test('createContextPractice idle view and catalog() progression and fallback', (
   });
 
   const emptyCatalog = controller.catalog(profile);
-  assert.equal(emptyCatalog.totalPacks, 11);
+  assert.equal(emptyCatalog.totalPacks, 12);
   assert.equal(emptyCatalog.completedCount, 0);
   assert.equal(emptyCatalog.allCompleted, false);
   assert.equal(emptyCatalog.nextPack.id, 'pack:beginner-1');
-  assert.equal(emptyCatalog.packs.length, 11);
+  assert.equal(emptyCatalog.packs.length, 12);
   assert.equal(emptyCatalog.packs[0].completed, false);
   assert.equal(emptyCatalog.packs[0].record, null);
 
@@ -1340,7 +1345,7 @@ test('createContextPractice idle view and catalog() progression and fallback', (
     },
   };
   const partialCatalog = controller.catalog();
-  assert.equal(partialCatalog.totalPacks, 11);
+  assert.equal(partialCatalog.totalPacks, 12);
   assert.equal(partialCatalog.completedCount, 2);
   assert.equal(partialCatalog.allCompleted, false);
   assert.equal(partialCatalog.nextPack.id, 'pack:beginner-2');
@@ -1358,8 +1363,8 @@ test('createContextPractice idle view and catalog() progression and fallback', (
     ),
   };
   const fullCatalog = controller.catalog(allDoneProfile);
-  assert.equal(fullCatalog.totalPacks, 11);
-  assert.equal(fullCatalog.completedCount, 11);
+  assert.equal(fullCatalog.totalPacks, 12);
+  assert.equal(fullCatalog.completedCount, 12);
   assert.equal(fullCatalog.allCompleted, true);
   assert.equal(fullCatalog.nextPack.id, 'pack:beginner-1');
 });
@@ -1503,7 +1508,7 @@ test('Browser UI dashboard and Review completion screen consume contextPractice.
   assert.doesNotMatch(appSource, /data-pack="pack:beginner-1"/);
 
   const initialCatalog = controller.catalog();
-  assert.equal(initialCatalog.totalPacks, 11);
+  assert.equal(initialCatalog.totalPacks, 12);
   assert.equal(initialCatalog.completedCount, 0);
   assert.equal(initialCatalog.nextPack.id, 'pack:beginner-1');
   const dashboardHtml = renderDashboard({
@@ -1513,8 +1518,8 @@ test('Browser UI dashboard and Review completion screen consume contextPractice.
     contextCatalog: initialCatalog,
     now: Date.UTC(2026, 11, 8, 12, 0),
   });
-  assert.match(dashboardHtml, /11 packs/);
-  assert.match(dashboardHtml, /across 11 progressive packs/);
+  assert.match(dashboardHtml, /12 packs/);
+  assert.match(dashboardHtml, /across 12 progressive packs/);
   assert.doesNotMatch(dashboardHtml, /four progressive packs/);
   const initialDoneHtml = renderStudySession(
     { phase: 'done', mode: 'review', completion: { finishedCount: 1, accuracy: 100 } },
@@ -1534,7 +1539,7 @@ test('Browser UI dashboard and Review completion screen consume contextPractice.
   };
 
   const afterCatalog = controller.catalog();
-  assert.equal(afterCatalog.totalPacks, 11);
+  assert.equal(afterCatalog.totalPacks, 12);
   assert.equal(afterCatalog.completedCount, 1);
   assert.equal(afterCatalog.nextPack.id, 'pack:beginner-2');
 });
