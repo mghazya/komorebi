@@ -1,9 +1,9 @@
 {
   "ok": true,
-  "verifiedAt": "2026-12-20T05:37:00Z",
   "supabaseUrl": "https://mijmxujlmwaymituexqu.supabase.co",
-  "accountScope": "isolated disposable test accounts only (real learner emails blocked)",
-  "runTag": "stg-mxvezlqh",
+  "runTag": "stg-mxziu45a",
+  "verifiedAt": "2026-12-23T02:36:00.000Z",
+  "migration": "supabase/migrations/20261223_grammar_packs_2_4.sql",
   "checks": [
     "anonymous RPC denied",
     "direct table overwrite denied by grants",
@@ -13,6 +13,7 @@
     "two-device concurrent/offline merge preserves both devices",
     "live PT409 CAS conflict verified",
     "RLS isolates Account 1 and Account 2",
+    "Packs 2–4 cloud sync accepted and Pack 5+ rejected",
     "account-switch guard rejects stale writes",
     "core learner_progress untouched across cloud grammar operations"
   ]
