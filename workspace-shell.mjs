@@ -207,9 +207,7 @@ export function createWorkspaceShell({
   }
 
   function resetAllSessions() {
-    teardownStudySession();
-    if (contextPractice?.reset) contextPractice.reset();
-    else contextPractice?.leave?.({ force: true });
+    teardownAllSessions();
     dashboardLevel = null;
   }
 
