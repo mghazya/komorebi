@@ -73,19 +73,54 @@ function clearMilestoneTimer() {
     milestoneTimer = null;
   }
 }
+const ports = {
+  toast: (message) => toast(message),
+  confirm: (text) => window.confirm(text),
+  focus: (selector, options) => {
+    if (!selector) return;
+    const el = $(selector);
+    if (el) el.focus(options);
+  },
+  scrollTop: () => window.scrollTo(0, 0),
+  openModal: (name, payload) => {
+    if (name === 'account') openAccount(typeof payload === 'string' ? payload : payload?.mode);
+    else if (name === 'profiles') openProfiles();
+    else if (name === 'subject') {
+      const id = typeof payload === 'string' ? payload : (payload?.item ?? payload?.id);
+      if (id) openSubject(id);
+    }
+  },
+  closeModal: () => {
+    const modal = $('#modal');
+    if (modal?.open) modal.close();
+  },
+  download: (filename, text) => {
+    const blob = new Blob([text], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
+  reloadPage: () => location.reload(),
+  clock: {
+    now: () => Date.now(),
+    setTimeout: (fn, ms) => setTimeout(fn, ms),
+    clearTimeout: (id) => clearTimeout(id),
+  },
+};
 const shell = createWorkspaceShell({
   win: typeof window !== 'undefined' ? window : null,
   profileStore,
   studySession,
   contextPractice,
   reviewReminder: reviewNotifications,
+  getCurriculum: () => curriculum,
+  ports,
   isReady: () => ready,
   onRender: scheduleRender,
-  onToast: (message) => toast(message),
-  onCloseModal: () => {
-    const modal = $('#modal');
-    if (modal?.open) modal.close();
-  },
+  afterRender,
   onTeardownStudy: () => clearMilestoneTimer(),
   libraryPageSize: LIBRARY_PAGE_SIZE,
 });
@@ -312,16 +347,6 @@ async function graduatePlacementLevel() {
   if (out.notice) toast(out.notice);
 }
 
-function beginFreePractice() {
- const { filter, search } = shell.state();
- shell.startStudySession({
-  mode: 'practice',
-  items: libraryItems(),
-  filter,
-  query: search,
-  limit: 10,
- });
-}
 async function submitStudyAnswer(unknown = false) {
  dismissRetryTooltip();
  clearMilestoneTimer();
@@ -380,7 +405,7 @@ function dismissRetryTooltip() {
   }
 }
 
-function exportProgress(){const blob=new Blob([serializeBackup(profile())],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`komorebi-${profile().name.replace(/[^a-z0-9_-]/gi,'-')}-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Your progress backup is ready.');}
+function exportProgress(){ports.download(`komorebi-${profile().name.replace(/[^a-z0-9_-]/gi,'-')}-${new Date().toISOString().slice(0,10)}.json`,serializeBackup(profile()));toast('Your progress backup is ready.');}
 async function importProgress(file) {
   if (!file) return;
   const out = await profileStore.importBackup(file);
@@ -392,90 +417,92 @@ function dismissLevelUp(){
  clearMilestoneTimer();
  if(activeStudyView()){studySession.dismissMilestone();}
 }
-function bind(){
- document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>shell.go(b.dataset.nav));
- $('.brand').onclick=e=>{e.preventDefault();shell.go('dashboard');};
- $('.skip-link').onclick=e=>{e.preventDefault();const main=$('#main');main.focus();main.scrollIntoView({block:'start'});};
- document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{shell.setFilter(b.dataset.filter);});
- document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{shell.stepLibraryPage(b.dataset.page==='next'?1:-1);afterRender(()=>{$('.library-count')?.scrollIntoView({block:'nearest'});$(`[data-page="${b.dataset.page}"]`)?.focus();});});
- if($('#library-level'))$('#library-level').onchange=e=>{shell.setLibraryLevel(e.target.value==='all'?'all':Number(e.target.value));afterRender(()=>$('#library-level')?.focus());};
- document.querySelectorAll('[data-item]').forEach(b=>b.onclick=()=>openSubject(b.dataset.item));
- document.querySelectorAll('[data-batch]').forEach(b=>b.onclick=()=>saveSettingsUpdate(p=>({...p,settings:{...p.settings,batchSize:Number(b.dataset.batch)}})));
- document.querySelectorAll('[data-daily-target]').forEach(b=>b.onclick=()=>saveSettingsUpdate(p=>({...p,settings:{...p.settings,dailyLessonTarget:Number(b.dataset.dailyTarget)}})));
- document.querySelectorAll('[data-review-batch]').forEach(b=>b.onclick=()=>saveSettingsUpdate(p=>({...p,settings:{...p.settings,reviewBatchSize:Number(b.dataset.reviewBatch)}})));
- document.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{
-  const action=b.dataset.action;
-  const sv=activeStudyView();
-  if(shell.busy())return;
-  if(action==='toggle-wrapup'){
-   if(sv?.mode==='review'){
-    const out=studySession.toggleWrapUp();
-    if(out.ok && out.notice) toast(out.notice);
+async function handleUnmovedAction(action, b) {
+  const sv = activeStudyView();
+  if (shell.busy()) return;
+  if (action === 'toggle-wrapup') {
+    if (sv?.mode === 'review') {
+      const out = studySession.toggleWrapUp();
+      if (out.ok && out.notice) toast(out.notice);
+      return;
+    }
+  }
+  if (action === 'account') openAccount();
+  if (action === 'change-password') openAccount('new-password');
+  if (action === 'retry-cloud') { const out = await profileStore.retry(); if (out.needsAuth) openAccount(); else if (out.notice) toast(out.notice); }
+  if (action === 'reload-cloud') await confirmAndReloadCloud();
+  if (action === 'upload-guest') { const out = await profileStore.transferGuestToCloud(); if (out.notice) toast(out.notice); }
+  if (action === 'profiles') openProfiles();
+  if (action === 'view-subject') {
+    const id = b.dataset.item;
+    if (id) openSubject(id);
     return;
-   }
   }
-  if(action==='account')openAccount();
-  if(action==='change-password')openAccount('new-password');
-  if(action==='retry-cloud'){const out=await profileStore.retry();if(out.needsAuth)openAccount();else if(out.notice)toast(out.notice);}
-  if(action==='reload-cloud')await confirmAndReloadCloud();
-  if(action==='upload-guest'){const out=await profileStore.transferGuestToCloud();if(out.notice)toast(out.notice);}
-  if(action==='profiles')openProfiles();
-  if(action==='lessons'){shell.startStudySession({mode:'lesson'});return;}
-  if(action==='resume-reviews'||action==='reviews'){shell.startStudySession({mode:'review'});return;}
-  if(action==='view-subject'){
-   const id=b.dataset.item;
-   if(id)openSubject(id);
-   return;
-  }
-  if(action==='practice'){beginFreePractice();return;}
-  if(action==='placement'){shell.startStudySession({mode:'placement'});return;}
-  if(action==='context-practice'){await shell.startContextPractice(b.dataset.pack);return;}
-  if(action==='start-context-followup'){if(contextPractice.startFollowUp().ok)afterRender(()=>window.scrollTo(0,0));return;}
-  if(action==='toggle-context-reading'){contextPractice.toggleReading();return;}
-  if(action==='context-word-help'){
+  if (action === 'start-context-followup') { if (contextPractice.startFollowUp().ok) afterRender(() => window.scrollTo(0, 0)); return; }
+  if (action === 'toggle-context-reading') { contextPractice.toggleReading(); return; }
+  if (action === 'context-word-help') {
     const idx = Number(b.dataset.wordIndex);
     if (!Number.isNaN(idx)) contextPractice.setWordHelp(idx);
     return;
   }
-  if(action==='close-context-word-help'){
+  if (action === 'close-context-word-help') {
     contextPractice.setWordHelp(null);
     return;
   }
-  if(action==='next-context-question'){
+  if (action === 'next-context-question') {
     const out = await contextPractice.next();
     if (out.stale) return;
     if (out.notice) toast(out.notice);
     if (out.advanced || out.completed) afterRender(() => window.scrollTo(0, 0));
     return;
   }
-  if(action==='mark-known'){const id=b.dataset.item;if(id)await markKnown(id);}
-  if(action==='graduate-level')await graduatePlacementLevel();
-  if(action==='export')exportProgress();
-  if(action==='toggle-reminders'){await reviewNotifications.toggle();return;}
-  if(action==='refresh-reminders'){await reviewNotifications.refresh();return;}
-  if(action==='reload-page'&&shell.leaveSession())location.reload();
-  if(action==='next-lesson'){if(sv&&studySession.stepLesson('next').ok)afterRender(()=>window.scrollTo(0,0));return;}
-  if(action==='previous-lesson'){if(sv&&studySession.stepLesson('prev').ok)afterRender(()=>window.scrollTo(0,0));return;}
-  if(action==='toggle-info'){if(sv)studySession.toggleInfo();return;}
-  if(action==='dismiss-levelup')dismissLevelUp();
-  if(action==='continue-answer'){if(sv){clearMilestoneTimer();const out=await studySession.continueAnswer();notifyLevelUnlocked(out.levelUnlocked);if(!out.ok&&out.notice)toast(out.notice);}return;}
-  if(action==='dont-know'){if(sv)await submitStudyAnswer(true);return;}
-  if(action==='prev-dashboard-level'){
-   const userLvl=curriculum.learnerLevel(profile());
-   const avail=(curriculum.availableLevels.length?curriculum.availableLevels:[userLvl]).filter(l=>l<=userLvl);
-   const minLvl=avail[0]||1;
-   const cur=shell.state().dashboardLevel||userLvl;
-   if(cur>minLvl)shell.setDashboardLevel(cur-1);
-   return;
+  if (action === 'mark-known') { const id = b.dataset.item; if (id) await markKnown(id); }
+  if (action === 'graduate-level') await graduatePlacementLevel();
+  if (action === 'export') exportProgress();
+  if (action === 'toggle-reminders') { await reviewNotifications.toggle(); return; }
+  if (action === 'refresh-reminders') { await reviewNotifications.refresh(); return; }
+  if (action === 'reload-page' && shell.leaveSession()) location.reload();
+  if (action === 'next-lesson') { if (sv && studySession.stepLesson('next').ok) afterRender(() => window.scrollTo(0, 0)); return; }
+  if (action === 'previous-lesson') { if (sv && studySession.stepLesson('prev').ok) afterRender(() => window.scrollTo(0, 0)); return; }
+  if (action === 'toggle-info') { if (sv) studySession.toggleInfo(); return; }
+  if (action === 'dismiss-levelup') dismissLevelUp();
+  if (action === 'continue-answer') { if (sv) { clearMilestoneTimer(); const out = await studySession.continueAnswer(); notifyLevelUnlocked(out.levelUnlocked); if (!out.ok && out.notice) toast(out.notice); } return; }
+  if (action === 'dont-know') { if (sv) await submitStudyAnswer(true); return; }
+  if (action === 'prev-dashboard-level') {
+    const userLvl = curriculum.learnerLevel(profile());
+    const avail = (curriculum.availableLevels.length ? curriculum.availableLevels : [userLvl]).filter((l) => l <= userLvl);
+    const minLvl = avail[0] || 1;
+    const cur = shell.state().dashboardLevel || userLvl;
+    if (cur > minLvl) shell.setDashboardLevel(cur - 1);
+    return;
   }
-  if(action==='next-dashboard-level'){
-   const userLvl=curriculum.learnerLevel(profile());
-   const cur=shell.state().dashboardLevel||userLvl;
-   if(cur<userLvl)shell.setDashboardLevel(cur+1);
-   return;
+  if (action === 'next-dashboard-level') {
+    const userLvl = curriculum.learnerLevel(profile());
+    const cur = shell.state().dashboardLevel || userLvl;
+    if (cur < userLvl) shell.setDashboardLevel(cur + 1);
+    return;
   }
-  if(action==='finish'||action==='exit-session'){shell.go('dashboard');}
- });
+}
+$('#app').addEventListener('click', async (event) => {
+  const button = event.target?.closest?.('[data-action]');
+  if (!button || !$('#app').contains(button)) return;
+  const action = button.dataset.action;
+  if (!action) return;
+  const out = await shell.dispatch(action, { ...button.dataset });
+  if (out.handled) return;
+  await handleUnmovedAction(action, button);
+});
+function bind(){
+ document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>shell.dispatch('nav',b.dataset.nav));
+ $('.brand').onclick=e=>{e.preventDefault();shell.dispatch('nav','dashboard');};
+ $('.skip-link').onclick=e=>{e.preventDefault();const main=$('#main');main.focus();main.scrollIntoView({block:'start'});};
+ document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{shell.dispatch('set-filter',b.dataset.filter);});
+ document.querySelectorAll('[data-page]').forEach(b=>b.onclick=async()=>{const out=await shell.dispatch('library-page',b.dataset.page);if(out.handled&&!out.busy)afterRender(()=>$('.library-count')?.scrollIntoView({block:'nearest'}));});
+ if($('#library-level'))$('#library-level').onchange=e=>{shell.dispatch('library-level',e.target.value==='all'?'all':Number(e.target.value));};
+ document.querySelectorAll('[data-item]:not([data-action])').forEach(b=>b.onclick=()=>openSubject(b.dataset.item));
+ document.querySelectorAll('[data-batch]').forEach(b=>b.onclick=()=>saveSettingsUpdate(p=>({...p,settings:{...p.settings,batchSize:Number(b.dataset.batch)}})));
+ document.querySelectorAll('[data-daily-target]').forEach(b=>b.onclick=()=>saveSettingsUpdate(p=>({...p,settings:{...p.settings,dailyLessonTarget:Number(b.dataset.dailyTarget)}})));
+ document.querySelectorAll('[data-review-batch]').forEach(b=>b.onclick=()=>saveSettingsUpdate(p=>({...p,settings:{...p.settings,reviewBatchSize:Number(b.dataset.reviewBatch)}})));
  if($('#dashboard-level-select'))$('#dashboard-level-select').onchange=e=>{
   const val=Number(e.target.value);
   if(!Number.isNaN(val))shell.setDashboardLevel(val);
@@ -524,7 +551,7 @@ function bind(){
   inputEl.addEventListener('compositionend',()=>convertAndApply(false));
   inputEl.addEventListener('blur',()=>convertAndApply(true));
  }
- if($('#search'))$('#search').oninput=e=>{const pos=e.target.selectionStart,end=e.target.selectionEnd;shell.setSearch(e.target.value);afterRender(()=>{const input=$('#search');if(!input)return;input.focus();try{input.setSelectionRange(pos,end??pos);}catch{}});};
+ if($('#search'))$('#search').oninput=e=>{const pos=e.target.selectionStart,end=e.target.selectionEnd;shell.dispatch('search',e.target.value);afterRender(()=>{const input=$('#search');if(!input)return;try{input.setSelectionRange(pos,end??pos);}catch{}});};
  if($('#rename-form'))$('#rename-form').onsubmit=async e=>{e.preventDefault();const name=$('#profile-name').value.trim();if(name)await saveSettingsUpdate(p=>({...p,name}),'Your name has been updated.');};
  if($('#days-studied-form'))$('#days-studied-form').onsubmit=async e=>{e.preventDefault();const days=parseInt($('#days-studied-input').value,10);if(!isNaN(days)&&days>=0)await saveSettingsUpdate(p=>({...p,daysStudied:days}),'Total days studied has been updated.');};
  if($('#import-file'))$('#import-file').onchange=e=>importProgress(e.target.files[0]);

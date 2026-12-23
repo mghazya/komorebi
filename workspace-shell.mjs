@@ -97,23 +97,50 @@ export function createRenderScheduler(render) {
 
 const DEFAULT_BUSY_MESSAGE = 'Saving your progress…';
 
+const DEFAULT_CLOCK = Object.freeze({
+  now: () => Date.now(),
+  setTimeout: (fn, ms) => globalThis.setTimeout?.(fn, ms),
+  clearTimeout: (id) => globalThis.clearTimeout?.(id),
+});
+
 export function createWorkspaceShell({
   win = null,
   profileStore = null,
   studySession = null,
   contextPractice = null,
   reviewReminder = null,
+  curriculum = null,
+  getCurriculum = null,
+  ports = {},
   isReady = () => true,
   onRender = () => {},
-  onToast = () => {},
-  onCloseModal = () => {},
+  afterRender = (fn) => fn?.(),
   onTeardownStudy = () => {},
   libraryPageSize = 48,
 } = {}) {
   const history = win?.history || null;
   const location = win?.location || { pathname: '/', search: '', hash: '', href: '/' };
-  const confirm = win?.confirm ? (msg) => win.confirm(msg) : () => true;
-  const scrollTo = win?.scrollTo ? (x, y) => win.scrollTo(x, y) : () => {};
+  const toast = ports?.toast || (() => {});
+  const confirm = ports?.confirm || (() => true);
+  const focus = ports?.focus || (() => {});
+  const scrollTop = ports?.scrollTop || (() => {});
+  const openModal = ports?.openModal || (() => {});
+  const closeModal = ports?.closeModal || (() => {});
+  const download = ports?.download || (() => {});
+  const reloadPage = ports?.reloadPage || (() => {});
+  const clock = {
+    now: ports?.clock?.now || DEFAULT_CLOCK.now,
+    setTimeout: ports?.clock?.setTimeout || DEFAULT_CLOCK.setTimeout,
+    clearTimeout: ports?.clock?.clearTimeout || DEFAULT_CLOCK.clearTimeout,
+  };
+  const currentCurriculum = () => (typeof getCurriculum === 'function' ? getCurriculum() : curriculum);
+  const requestFocus = (selector, options) => afterRender(() => focus(selector, options));
+  const requestScrollTop = () => afterRender(() => scrollTop());
+  // Keep unused-for-now ports referenced so the constructor contract is wired cleanly for tickets 10-14.
+  void openModal;
+  void download;
+  void reloadPage;
+  void clock;
   let view = 'dashboard';
   let filter = 'radical';
   let search = '';
@@ -181,7 +208,7 @@ export function createWorkspaceShell({
       if (sv.mode === 'review') {
         studySession?.checkpoint?.();
         const ok = Boolean(confirm(REVIEW_LEAVE_CONFIRM));
-        if (ok) onToast(REVIEW_LEAVE_TOAST);
+        if (ok) toast(REVIEW_LEAVE_TOAST);
         return ok;
       }
       return Boolean(confirm(LEAVE_MESSAGE));
@@ -280,7 +307,7 @@ export function createWorkspaceShell({
     else if (target !== view) historyCall('pushState', { view: target }, urlForView(target));
     setView(target, { fromSession });
     onRender();
-    scrollTo(0, 0);
+    requestScrollTop();
     return true;
   }
 
@@ -288,7 +315,7 @@ export function createWorkspaceShell({
     if (busy()) return false;
     const caps = profileStore?.view?.()?.capabilities;
     if (caps && caps.canSave === false) {
-      if (caps.saveBlockedNotice) onToast(caps.saveBlockedNotice);
+      if (caps.saveBlockedNotice) toast(caps.saveBlockedNotice);
       return false;
     }
     return true;
@@ -297,7 +324,7 @@ export function createWorkspaceShell({
   function finishSessionStart(outcome) {
     pushSessionHistory();
     onRender();
-    scrollTo(0, 0);
+    requestScrollTop();
     return outcome;
   }
 
@@ -315,7 +342,7 @@ export function createWorkspaceShell({
     const hadActiveSession = Boolean(activeStudyView() || activeContextView());
     teardownAllSessions();
     const outcome = studySession?.start?.(startOptions);
-    if (outcome?.notice) onToast(outcome.notice);
+    if (outcome?.notice) toast(outcome.notice);
     if (!outcome?.ok) {
       restoreViewAfterFailedStart(hadActiveSession);
       return outcome || { ok: false };
@@ -333,7 +360,7 @@ export function createWorkspaceShell({
     const outcome = await contextPractice?.open?.(packId);
     if (outcome?.stale) return outcome;
     if (!outcome?.ok) {
-      if (outcome?.notice) onToast(outcome.notice);
+      if (outcome?.notice) toast(outcome.notice);
       restoreViewAfterFailedStart(hadActiveSession);
       return outcome || { ok: false };
     }
@@ -352,10 +379,10 @@ export function createWorkspaceShell({
     }
     const fromSession = Boolean(sv || cv);
     teardownAllSessions();
-    onCloseModal?.();
+    closeModal();
     setView(target, { fromSession });
     onRender();
-    scrollTo(0, 0);
+    requestScrollTop();
     return true;
   }
 
@@ -381,9 +408,89 @@ export function createWorkspaceShell({
     };
   }
 
+  function libraryItems() {
+    const curr = currentCurriculum();
+    if (!curr) return [];
+    const p = profileStore?.view?.()?.profile;
+    const lvl = libraryLevel ?? (p ? curr.learnerLevel(p) : null);
+    return curr.subjects.filter((subject) => lvl === 'all' || lvl == null || subject.level === lvl);
+  }
+
+  const commands = {
+    nav(payload) {
+      const target = typeof payload === 'string' ? payload : (payload?.view ?? payload?.nav);
+      go(target);
+    },
+    'set-filter'(payload) {
+      const nextFilter = typeof payload === 'string' ? payload : (payload?.filter ?? payload?.value);
+      setFilter(nextFilter);
+    },
+    search(payload) {
+      const nextSearch = typeof payload === 'string' ? payload : (payload?.query ?? payload?.value ?? '');
+      setSearch(nextSearch);
+      requestFocus('#search');
+    },
+    'library-page'(payload) {
+      const dir = typeof payload === 'string' ? payload : (payload?.page ?? payload?.direction);
+      const delta = dir === 'next' ? 1 : dir === 'prev' ? -1 : Number(dir) || 0;
+      stepLibraryPage(delta);
+      if (dir === 'next' || dir === 'prev') {
+        requestFocus(`[data-page="${dir}"]`);
+      }
+    },
+    'library-level'(payload) {
+      const raw = (payload && typeof payload === 'object') ? (payload.level ?? payload.value) : payload;
+      const level = raw === 'all' ? 'all' : Number(raw);
+      if (level === 'all' || !Number.isNaN(level)) {
+        setLibraryLevel(level);
+        requestFocus('#library-level');
+      }
+    },
+    lessons() {
+      startStudySession({ mode: 'lesson' });
+    },
+    reviews() {
+      startStudySession({ mode: 'review' });
+    },
+    'resume-reviews'() {
+      startStudySession({ mode: 'review' });
+    },
+    placement() {
+      startStudySession({ mode: 'placement' });
+    },
+    practice() {
+      startStudySession({
+        mode: 'practice',
+        items: libraryItems(),
+        filter,
+        query: search,
+        limit: 10,
+      });
+    },
+    async 'context-practice'(payload) {
+      const packId = typeof payload === 'string' ? payload : (payload?.pack ?? payload?.packId);
+      await startContextPractice(packId);
+    },
+    finish() {
+      go('dashboard');
+    },
+    'exit-session'() {
+      go('dashboard');
+    },
+  };
+
+  async function dispatch(command, payload) {
+    const handler = Object.prototype.hasOwnProperty.call(commands, command) ? commands[command] : null;
+    if (!handler) return { handled: false };
+    if (busy()) return { handled: true, busy: true };
+    await handler(payload);
+    return { handled: true };
+  }
+
   return {
     state,
     busy,
+    dispatch,
     init,
     setFilter,
     setSearch,

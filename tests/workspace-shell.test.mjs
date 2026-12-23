@@ -8,13 +8,11 @@ import {
   quizViewport,
   installQuizViewport,
 } from '../workspace-shell.mjs';
+import { createCurriculum } from '../curriculum.mjs';
 
 function createFakeBrowser({ hash = '', pathname = '/', search = '' } = {}) {
   const listeners = new Map();
   const historyCalls = [];
-  const confirms = [];
-  const scrolls = [];
-  let confirmResult = true;
 
   const location = {
     pathname,
@@ -40,13 +38,6 @@ function createFakeBrowser({ hash = '', pathname = '/', search = '' } = {}) {
   const win = {
     location,
     history,
-    confirm(msg) {
-      confirms.push(msg);
-      return typeof confirmResult === 'function' ? confirmResult(msg) : confirmResult;
-    },
-    scrollTo(x, y) {
-      scrolls.push([x, y]);
-    },
     addEventListener(type, fn) {
       if (!listeners.has(type)) listeners.set(type, new Set());
       listeners.get(type).add(fn);
@@ -67,9 +58,92 @@ function createFakeBrowser({ hash = '', pathname = '/', search = '' } = {}) {
     history,
     location,
     historyCalls,
+  };
+}
+
+function createFakePorts({ onEvent } = {}) {
+  const toasts = [];
+  const confirms = [];
+  const focuses = [];
+  const modals = [];
+  const downloads = [];
+  let scrollTops = 0;
+  let modalCloses = 0;
+  let reloads = 0;
+  let confirmResult = true;
+  let nowMs = 1_000_000;
+  let nextTimerId = 1;
+  const timers = new Map();
+
+  const record = (name, value) => onEvent?.(name, value);
+
+  const ports = {
+    toast(text) {
+      toasts.push(text);
+      record('toast', text);
+    },
+    confirm(text) {
+      confirms.push(text);
+      record('confirm', text);
+      return typeof confirmResult === 'function' ? confirmResult(text) : confirmResult;
+    },
+    focus(selector) {
+      focuses.push(selector);
+      record('focus', selector);
+    },
+    scrollTop() {
+      scrollTops++;
+      record('scrollTop');
+    },
+    openModal(name, payload) {
+      modals.push({ name, payload });
+      record('openModal', { name, payload });
+    },
+    closeModal() {
+      modalCloses++;
+      record('closeModal');
+    },
+    download(filename, text) {
+      downloads.push({ filename, text });
+      record('download', { filename, text });
+    },
+    reloadPage() {
+      reloads++;
+      record('reloadPage');
+    },
+    clock: {
+      now: () => nowMs,
+      setTimeout(fn, ms) {
+        const id = nextTimerId++;
+        timers.set(id, { fn, due: nowMs + ms });
+        return id;
+      },
+      clearTimeout(id) {
+        timers.delete(id);
+      },
+    },
+  };
+
+  return {
+    ports,
+    toasts,
     confirms,
-    scrolls,
+    focuses,
+    modals,
+    downloads,
+    get scrollTops() { return scrollTops; },
+    get modalCloses() { return modalCloses; },
+    get reloads() { return reloads; },
     setConfirm(val) { confirmResult = val; },
+    advanceTime(ms) {
+      nowMs += ms;
+      for (const [id, entry] of [...timers.entries()]) {
+        if (entry.due <= nowMs) {
+          timers.delete(id);
+          entry.fn();
+        }
+      }
+    },
   };
 }
 
@@ -185,7 +259,7 @@ test('Session mutual exclusion tears down the other session, manages session his
   const profileStore = createFakeProfileStore();
   const studySession = createFakeSession();
   const contextPractice = createFakeSession();
-  const toasts = [];
+  const fakePorts = createFakePorts();
   let renders = 0;
 
   const shell = createWorkspaceShell({
@@ -193,8 +267,8 @@ test('Session mutual exclusion tears down the other session, manages session his
     profileStore,
     studySession,
     contextPractice,
+    ports: fakePorts.ports,
     onRender: () => { renders++; },
-    onToast: (msg) => toasts.push(msg),
   });
 
   // Start Study Session -> tears down contextPractice and pushes session history
@@ -232,7 +306,7 @@ test('Session mutual exclusion tears down the other session, manages session his
   const blockedContext = await shell.startContextPractice('pack-2');
   assert.equal(blockedContext.ok, false);
   assert.equal(blockedContext.blocked, true);
-  assert.deepEqual(toasts, []);
+  assert.deepEqual(fakePorts.toasts, []);
 
   // Leaving while busy is also blocked (go and popstate)
   assert.equal(shell.go('library'), false);
@@ -253,14 +327,14 @@ test('Failed session start after tearing down a prior session clears session sta
   const browser = createFakeBrowser();
   const studySession = createFakeSession();
   const contextPractice = createFakeSession();
-  const toasts = [];
+  const fakePorts = createFakePorts();
   let renders = 0;
 
   const shell = createWorkspaceShell({
     win: browser.win,
     studySession,
     contextPractice,
-    onToast: (msg) => toasts.push(msg),
+    ports: fakePorts.ports,
     onRender: () => { renders++; },
   });
 
@@ -277,7 +351,7 @@ test('Failed session start after tearing down a prior session clears session sta
     data: { view: 'dashboard' },
     url: '/',
   });
-  assert.match(toasts.at(-1), /No eligible placement subjects/);
+  assert.match(fakePorts.toasts.at(-1), /No eligible placement subjects/);
 
   // Active Study Session -> Practice in Context open fails -> Study Session is torn down and UI re-renders
   studySession.setView({ active: true, mode: 'lesson', phase: 'quiz' });
@@ -293,43 +367,41 @@ test('Failed session start after tearing down a prior session clears session sta
     data: { view: 'dashboard' },
     url: '/',
   });
-  assert.match(toasts.at(-1), /Pack unavailable/);
+  assert.match(fakePorts.toasts.at(-1), /Pack unavailable/);
 });
 
 test('Unified leave-guard checkpoints active Review and applies Review confirm/toast across Leave, popstate, and Placement', () => {
   const browser = createFakeBrowser();
   const studySession = createFakeSession();
   const contextPractice = createFakeSession();
-  const toasts = [];
-  let modalClosed = 0;
+  const fakePorts = createFakePorts();
 
   const shell = createWorkspaceShell({
     win: browser.win,
     studySession,
     contextPractice,
-    onToast: (msg) => toasts.push(msg),
-    onCloseModal: () => { modalClosed++; },
+    ports: fakePorts.ports,
   });
 
   // 1. Active Review + explicit Leave (cancel then confirm)
   studySession.setView({ active: true, mode: 'review', phase: 'quiz' });
-  browser.setConfirm(false);
+  fakePorts.setConfirm(false);
   assert.equal(shell.leaveSession(), false);
   assert.equal(studySession.calls.filter((c) => c.method === 'checkpoint').length, 1);
-  assert.match(browser.confirms.at(-1), /Leave this review session\?/);
-  assert.equal(toasts.length, 0);
+  assert.match(fakePorts.confirms.at(-1), /Leave this review session\?/);
+  assert.equal(fakePorts.toasts.length, 0);
 
-  browser.setConfirm(true);
+  fakePorts.setConfirm(true);
   assert.equal(shell.go('library'), true);
   assert.equal(studySession.calls.filter((c) => c.method === 'checkpoint').length, 2);
-  assert.match(toasts.at(-1), /Review session saved/);
+  assert.match(fakePorts.toasts.at(-1), /Review session saved/);
 
   // 2. Active Review + popstate (cancel restores history, confirm navigates and closes modal)
   studySession.setView({ active: true, mode: 'review', phase: 'quiz' });
-  browser.setConfirm(false);
+  fakePorts.setConfirm(false);
   assert.equal(shell.handlePopState({ state: { view: 'dashboard' } }), false);
   assert.equal(studySession.calls.filter((c) => c.method === 'checkpoint').length, 3);
-  assert.match(browser.confirms.at(-1), /Leave this review session\?/);
+  assert.match(fakePorts.confirms.at(-1), /Leave this review session\?/);
   assert.deepEqual(browser.historyCalls.at(-1), {
     method: 'pushState',
     data: { view: 'library', session: true },
@@ -337,35 +409,35 @@ test('Unified leave-guard checkpoints active Review and applies Review confirm/t
   });
   assert.equal(shell.state().view, 'library');
 
-  browser.setConfirm(true);
+  fakePorts.setConfirm(true);
   assert.equal(shell.handlePopState({ state: { view: 'guide' } }), true);
   assert.equal(studySession.calls.filter((c) => c.method === 'checkpoint').length, 4);
   assert.equal(shell.state().view, 'guide');
-  assert.equal(modalClosed, 1);
+  assert.equal(fakePorts.modalCloses, 1);
 
   // 3. Active Review + Placement launch uses the same unified leave-guard
   studySession.setView({ active: true, mode: 'review', phase: 'quiz' });
-  browser.setConfirm(false);
+  fakePorts.setConfirm(false);
   const cancelledPlacement = shell.startStudySession({ mode: 'placement' });
   assert.equal(cancelledPlacement.ok, false);
   assert.equal(cancelledPlacement.cancelled, true);
   assert.equal(studySession.calls.filter((c) => c.method === 'checkpoint').length, 5);
-  assert.match(browser.confirms.at(-1), /Leave this review session\?/);
+  assert.match(fakePorts.confirms.at(-1), /Leave this review session\?/);
 
-  browser.setConfirm(true);
+  fakePorts.setConfirm(true);
   const startedPlacement = shell.startStudySession({ mode: 'placement' });
   assert.equal(startedPlacement.ok, true);
   assert.equal(studySession.calls.filter((c) => c.method === 'checkpoint').length, 6);
 
   // 4. Completed sessions (phase === 'done') leave without prompting
-  const confirmsBeforeDone = browser.confirms.length;
+  const confirmsBeforeDone = fakePorts.confirms.length;
   studySession.setView({ active: true, mode: 'review', phase: 'done' });
   assert.equal(shell.go('settings'), true);
-  assert.equal(browser.confirms.length, confirmsBeforeDone);
+  assert.equal(fakePorts.confirms.length, confirmsBeforeDone);
 
   contextPractice.setView({ active: true, packId: 'pack-1', phase: 'done' });
   assert.equal(shell.go('dashboard'), true);
-  assert.equal(browser.confirms.length, confirmsBeforeDone);
+  assert.equal(fakePorts.confirms.length, confirmsBeforeDone);
 });
 
 test('Unified beforeunload checkpoints active Review, prevents unload only for unfinished sessions, and install/dispose cleans up listeners', () => {
@@ -602,7 +674,7 @@ test('Starting a Study Session or Practice in Context is refused with store noti
   });
   const studySession = createFakeSession();
   const contextPractice = createFakeSession();
-  const toasts = [];
+  const fakePorts = createFakePorts();
   let renders = 0;
 
   const shell = createWorkspaceShell({
@@ -610,7 +682,7 @@ test('Starting a Study Session or Practice in Context is refused with store noti
     profileStore,
     studySession,
     contextPractice,
-    onToast: (msg) => toasts.push(msg),
+    ports: fakePorts.ports,
     onRender: () => { renders++; },
   });
 
@@ -619,14 +691,14 @@ test('Starting a Study Session or Practice in Context is refused with store noti
   assert.equal(studyOut.blocked, true);
   assert.equal(studySession.calls.length, 0);
   assert.equal(renders, 0);
-  assert.deepEqual(toasts, [blockedNotice]);
+  assert.deepEqual(fakePorts.toasts, [blockedNotice]);
 
   const contextOut = await shell.startContextPractice('pack-1');
   assert.equal(contextOut.ok, false);
   assert.equal(contextOut.blocked, true);
   assert.equal(contextPractice.calls.length, 0);
   assert.equal(renders, 0);
-  assert.deepEqual(toasts, [blockedNotice, blockedNotice]);
+  assert.deepEqual(fakePorts.toasts, [blockedNotice, blockedNotice]);
 
   // Once cloud sync is resolved, both sessions can start
   profileStore.setView({
@@ -680,4 +752,203 @@ test('Workspace Shell refreshes Review Reminder when entering Settings via init,
 
   shell.handlePopState({ state: { view: 'dashboard' } });
   assert.equal(refreshes, 2);
+});
+
+test('dispatch returns {handled:false} for unknown commands and {handled:true, busy:true} while busy', async () => {
+  const browser = createFakeBrowser();
+  const profileStore = createFakeProfileStore();
+  const studySession = createFakeSession();
+  const contextPractice = createFakeSession();
+  const fakePorts = createFakePorts();
+  let renders = 0;
+
+  const shell = createWorkspaceShell({
+    win: browser.win,
+    profileStore,
+    studySession,
+    contextPractice,
+    ports: fakePorts.ports,
+    onRender: () => { renders++; },
+  });
+
+  assert.deepEqual(await shell.dispatch('not-a-real-command'), { handled: false });
+  assert.equal(renders, 0);
+
+  // While busy, known commands are silently rejected with { handled: true, busy: true }
+  profileStore.setView({ busy: true, busyMessage: 'Syncing…' });
+  assert.deepEqual(await shell.dispatch('nav', 'library'), { handled: true, busy: true });
+  assert.deepEqual(await shell.dispatch('lessons'), { handled: true, busy: true });
+  assert.deepEqual(await shell.dispatch('not-a-real-command'), { handled: false });
+  assert.equal(shell.state().view, 'dashboard');
+  assert.equal(studySession.calls.length, 0);
+  assert.equal(renders, 0);
+  assert.deepEqual(fakePorts.toasts, []);
+  assert.equal(fakePorts.scrollTops, 0);
+
+  // Once idle, nav handles the command
+  profileStore.setView({ busy: false, busyMessage: null });
+  assert.deepEqual(await shell.dispatch('nav', 'library'), { handled: true });
+  assert.equal(shell.state().view, 'library');
+  assert.equal(fakePorts.scrollTops, 1);
+});
+
+test('dispatch handles Study Library controls: set-filter, search, library-page, library-level', async () => {
+  const browser = createFakeBrowser({ hash: '#library' });
+  const fakePorts = createFakePorts();
+  let renders = 0;
+
+  const shell = createWorkspaceShell({
+    win: browser.win,
+    ports: fakePorts.ports,
+    onRender: () => { renders++; },
+  });
+  shell.init();
+
+  assert.deepEqual(await shell.dispatch('set-filter', 'kanji'), { handled: true });
+  assert.equal(shell.state().filter, 'kanji');
+  assert.equal(shell.state().libraryPage, 0);
+
+  assert.deepEqual(await shell.dispatch('search', 'sun'), { handled: true });
+  assert.equal(shell.state().search, 'sun');
+  assert.equal(fakePorts.focuses.at(-1), '#search');
+
+  assert.deepEqual(await shell.dispatch('library-page', 'next'), { handled: true });
+  assert.equal(shell.state().libraryPage, 1);
+  assert.equal(fakePorts.focuses.at(-1), '[data-page="next"]');
+
+  assert.deepEqual(await shell.dispatch('library-page', 'prev'), { handled: true });
+  assert.equal(shell.state().libraryPage, 0);
+  assert.equal(fakePorts.focuses.at(-1), '[data-page="prev"]');
+
+  assert.deepEqual(await shell.dispatch('library-level', 2), { handled: true });
+  assert.equal(shell.state().libraryLevel, 2);
+  assert.equal(shell.state().libraryPage, 0);
+  assert.equal(fakePorts.focuses.at(-1), '#library-level');
+
+  assert.deepEqual(await shell.dispatch('library-level', 'all'), { handled: true });
+  assert.equal(shell.state().libraryLevel, 'all');
+  assert.equal(fakePorts.focuses.at(-1), '#library-level');
+  assert.equal(renders, 6);
+});
+
+test('dispatch handles session start and exit commands: lessons, reviews, resume-reviews, placement, practice, context-practice, finish, exit-session', async () => {
+  const browser = createFakeBrowser();
+  const subjects = [
+    { id: 'r1', type: 'radical', level: 1, character: '一', meaning: 'Ground', meanings: ['Ground'] },
+    { id: 'k1', type: 'kanji', level: 1, character: '一', meaning: 'One', meanings: ['One'] },
+    { id: 'k2', type: 'kanji', level: 2, character: '二', meaning: 'Two', meanings: ['Two'] },
+  ];
+  const curriculum = createCurriculum({ subjects, availableLevels: [1, 2], loadedLevels: [1, 2] });
+  const profileStore = createFakeProfileStore({
+    profile: { progress: {} },
+  });
+  const studySession = createFakeSession();
+  const contextPractice = createFakeSession();
+  const fakePorts = createFakePorts();
+
+  const shell = createWorkspaceShell({
+    win: browser.win,
+    profileStore,
+    studySession,
+    contextPractice,
+    getCurriculum: () => curriculum,
+    ports: fakePorts.ports,
+  });
+
+  // lessons
+  assert.deepEqual(await shell.dispatch('lessons'), { handled: true });
+  assert.deepEqual(studySession.calls.at(-1), { method: 'start', opts: { mode: 'lesson' } });
+
+  // exit-session returns to dashboard
+  studySession.setView({ active: true, mode: 'lesson', phase: 'done' });
+  assert.deepEqual(await shell.dispatch('exit-session'), { handled: true });
+  assert.equal(studySession.view().active, false);
+  assert.equal(shell.state().view, 'dashboard');
+
+  // reviews and resume-reviews both start review mode
+  assert.deepEqual(await shell.dispatch('reviews'), { handled: true });
+  assert.deepEqual(studySession.calls.at(-1), { method: 'start', opts: { mode: 'review' } });
+
+  assert.deepEqual(await shell.dispatch('resume-reviews'), { handled: true });
+  assert.deepEqual(studySession.calls.at(-1), { method: 'start', opts: { mode: 'review' } });
+
+  // finish returns to dashboard
+  studySession.setView({ active: true, mode: 'review', phase: 'done' });
+  assert.deepEqual(await shell.dispatch('finish'), { handled: true });
+  assert.equal(studySession.view().active, false);
+  assert.equal(shell.state().view, 'dashboard');
+
+  // placement
+  assert.deepEqual(await shell.dispatch('placement'), { handled: true });
+  assert.deepEqual(studySession.calls.at(-1), { method: 'start', opts: { mode: 'placement' } });
+
+  // practice uses current library level (defaulting to learnerLevel), filter, search, and limit 10
+  studySession.setView({ active: false });
+  await shell.dispatch('set-filter', 'kanji');
+  await shell.dispatch('search', 'One');
+  assert.deepEqual(await shell.dispatch('practice'), { handled: true });
+  assert.deepEqual(studySession.calls.at(-1), {
+    method: 'start',
+    opts: {
+      mode: 'practice',
+      items: subjects.filter((s) => s.level === 1),
+      filter: 'kanji',
+      query: 'One',
+      limit: 10,
+    },
+  });
+
+  // practice with libraryLevel === 'all' passes all curriculum subjects
+  studySession.setView({ active: false });
+  await shell.dispatch('library-level', 'all');
+  assert.deepEqual(await shell.dispatch('practice'), { handled: true });
+  assert.equal(studySession.calls.at(-1).opts.items.length, 3);
+
+  // context-practice reads pack id from payload (dataset shape { pack })
+  studySession.setView({ active: false });
+  assert.deepEqual(await shell.dispatch('context-practice', { pack: 'pack-3' }), { handled: true });
+  assert.deepEqual(contextPractice.calls.at(-1), { method: 'open', packId: 'pack-3' });
+});
+
+test('focus and scrollTop port requests during dispatch run after the coalesced render', async () => {
+  const browser = createFakeBrowser();
+  const studySession = createFakeSession();
+  const contextPractice = createFakeSession();
+  const events = [];
+  const fakePorts = createFakePorts({
+    onEvent(name, value) {
+      events.push(value === undefined ? name : `${name}:${value}`);
+    },
+  });
+  const scheduler = createRenderScheduler(() => {
+    events.push('render');
+  });
+
+  const shell = createWorkspaceShell({
+    win: browser.win,
+    studySession,
+    contextPractice,
+    ports: fakePorts.ports,
+    onRender: scheduler.schedule,
+    afterRender: scheduler.afterRender,
+  });
+
+  // Navigation schedules render first, then scrollTop runs after render
+  await shell.dispatch('nav', 'library');
+  assert.deepEqual(events, ['render', 'scrollTop']);
+
+  // Library level change schedules render first, then focus runs after render
+  events.length = 0;
+  await shell.dispatch('library-level', 2);
+  assert.deepEqual(events, ['render', 'focus:#library-level']);
+
+  // Library pagination schedules render first, then focus runs after render
+  events.length = 0;
+  await shell.dispatch('library-page', 'next');
+  assert.deepEqual(events, ['render', 'focus:[data-page="next"]']);
+
+  // Starting a Study Session schedules render first, then scrollTop runs after render
+  events.length = 0;
+  await shell.dispatch('lessons');
+  assert.deepEqual(events, ['render', 'scrollTop']);
 });
