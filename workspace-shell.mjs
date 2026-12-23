@@ -742,6 +742,15 @@ export function createWorkspaceShell({
       download(`komorebi-${safeName}-${exportedAt.slice(0, 10)}.json`, serializeBackup(p, { exportedAt }));
       toast('Your progress backup is ready.');
     },
+    async 'import-backup'(payload) {
+      const file = (payload && typeof payload === 'object' && 'file' in payload) ? payload.file : payload;
+      if (!file) return;
+      const out = await profileStore?.importBackup?.(file);
+      if (!out) return;
+      if (out.notice && (!out.ok || profileStore?.view?.()?.mode === 'cloud')) {
+        toast(out.notice);
+      }
+    },
     'reload-page'() {
       if (!leaveSession()) return;
       teardownAllSessions();

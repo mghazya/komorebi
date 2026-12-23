@@ -2489,3 +2489,43 @@ test('shell.snapshot returns plain data without store or session handles and fee
   assert.deepEqual(projected.props.resumableReview, { remainingCount: 2 });
   assert.deepEqual(projected.props.contextCatalog, contextCatalog);
 });
+
+test('dispatch import-backup delegates to profileStore and toasts failures or cloud success without double-toasting guest success', async () => {
+  let mode = 'guest';
+  let nextOutcome = { ok: true, notice: 'Imported guest profile.' };
+  const importedFiles = [];
+  const { ports, toasts } = createFakePorts();
+  const profileStore = {
+    view: () => ({ mode, profile: newProfile('Aki'), busy: false, capabilities: { canSave: true } }),
+    async importBackup(file) {
+      importedFiles.push(file);
+      return nextOutcome;
+    },
+  };
+  const shell = createWorkspaceShell({
+    win: createFakeBrowser().win,
+    profileStore,
+    ports,
+  });
+
+  // Missing file is a no-op
+  assert.deepEqual(await shell.dispatch('import-backup', null), { handled: true });
+  assert.equal(importedFiles.length, 0);
+
+  // Guest success does not toast (owner-change hook announces it)
+  const fileA = { name: 'backup.json' };
+  assert.deepEqual(await shell.dispatch('import-backup', fileA), { handled: true });
+  assert.deepEqual(importedFiles, [fileA]);
+  assert.deepEqual(toasts, []);
+
+  // Guest failure toasts the error notice
+  nextOutcome = { ok: false, notice: 'Invalid backup file.' };
+  assert.deepEqual(await shell.dispatch('import-backup', fileA), { handled: true });
+  assert.deepEqual(toasts, ['Invalid backup file.']);
+
+  // Cloud success toasts the confirmation notice
+  mode = 'cloud';
+  nextOutcome = { ok: true, notice: 'Imported into your cloud account.' };
+  assert.deepEqual(await shell.dispatch('import-backup', fileA), { handled: true });
+  assert.deepEqual(toasts, ['Invalid backup file.', 'Imported into your cloud account.']);
+});
