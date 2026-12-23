@@ -9,6 +9,8 @@ import {
   installQuizViewport,
 } from '../workspace-shell.mjs';
 import { createCurriculum } from '../curriculum.mjs';
+import { createStudySession } from '../study-session.mjs';
+import { newProfile } from '../engine.mjs';
 
 function createFakeBrowser({ hash = '', pathname = '/', search = '' } = {}) {
   const listeners = new Map();
@@ -65,6 +67,8 @@ function createFakePorts({ onEvent } = {}) {
   const toasts = [];
   const confirms = [];
   const focuses = [];
+  const retryPrompts = [];
+  let retryDismissals = 0;
   const modals = [];
   const downloads = [];
   let scrollTops = 0;
@@ -90,6 +94,14 @@ function createFakePorts({ onEvent } = {}) {
     focus(selector) {
       focuses.push(selector);
       record('focus', selector);
+    },
+    showRetry(message) {
+      retryPrompts.push(message);
+      record('showRetry', message);
+    },
+    dismissRetry() {
+      retryDismissals++;
+      record('dismissRetry');
     },
     scrollTop() {
       scrollTops++;
@@ -129,11 +141,14 @@ function createFakePorts({ onEvent } = {}) {
     toasts,
     confirms,
     focuses,
+    retryPrompts,
     modals,
     downloads,
+    get retryDismissals() { return retryDismissals; },
     get scrollTops() { return scrollTops; },
     get modalCloses() { return modalCloses; },
     get reloads() { return reloads; },
+    get pendingTimerCount() { return timers.size; },
     setConfirm(val) { confirmResult = val; },
     advanceTime(ms) {
       nowMs += ms;
@@ -958,4 +973,361 @@ test('focus and scrollTop port requests during dispatch run after the coalesced 
   events.length = 0;
   await shell.dispatch('lessons');
   assert.deepEqual(events, ['render', 'scrollTop']);
+});
+
+function createRealStudyHarness({ subjects, progress = {}, saveOutcome = null } = {}) {
+  const browser = createFakeBrowser();
+  const events = [];
+  const fakePorts = createFakePorts({
+    onEvent(name, value) {
+      events.push(value === undefined ? name : `${name}:${value}`);
+    },
+  });
+  const curriculum = createCurriculum({
+    subjects,
+    availableLevels: [...new Set(subjects.map((s) => s.level))].sort((a, b) => a - b),
+    loadedLevels: [...new Set(subjects.map((s) => s.level))].sort((a, b) => a - b),
+  });
+  let profile = { ...newProfile('Learner'), progress: structuredClone(progress) };
+  const profileStore = createFakeProfileStore({ profile });
+  let nextSaveOutcome = saveOutcome;
+  const reviewStorage = new Map();
+  const reviewStore = {
+    getItem: (k) => (reviewStorage.has(k) ? reviewStorage.get(k) : null),
+    setItem: (k, v) => reviewStorage.set(k, String(v)),
+    removeItem: (k) => reviewStorage.delete(k),
+  };
+  const scheduler = createRenderScheduler(() => {
+    events.push('render');
+  });
+  const studySession = createStudySession({
+    getCurriculum: () => curriculum,
+    getProfile: () => profile,
+    saveProfile: async (nextProfile) => {
+      if (nextSaveOutcome) {
+        const out = typeof nextSaveOutcome === 'function' ? nextSaveOutcome(nextProfile) : nextSaveOutcome;
+        if (out.ok) {
+          profile = nextProfile;
+          profileStore.setView({ profile });
+        }
+        return out;
+      }
+      profile = nextProfile;
+      profileStore.setView({ profile });
+      return { ok: true, blocked: false, stale: false, notice: null };
+    },
+    reviewStore,
+    onChange: scheduler.schedule,
+    now: () => fakePorts.ports.clock.now(),
+    random: () => 0,
+  });
+  const contextPractice = createFakeSession();
+  const shell = createWorkspaceShell({
+    win: browser.win,
+    profileStore,
+    studySession,
+    contextPractice,
+    getCurriculum: () => curriculum,
+    ports: fakePorts.ports,
+    onRender: scheduler.schedule,
+    afterRender: scheduler.afterRender,
+  });
+
+  return {
+    browser,
+    events,
+    fakePorts,
+    curriculum,
+    profileStore,
+    studySession,
+    shell,
+    getProfile: () => profile,
+    setSaveOutcome: (out) => { nextSaveOutcome = out; },
+    flushRender: () => Promise.resolve(),
+  };
+}
+
+test('dispatch handles lesson stepping (next-lesson, previous-lesson, lesson-jump) with real Study Session', async () => {
+  const subjects = [
+    { id: 'r1', type: 'radical', level: 1, character: '一', meaning: 'Ground', meanings: ['Ground'] },
+    { id: 'r2', type: 'radical', level: 1, character: '丨', meaning: 'Stick', meanings: ['Stick'] },
+    { id: 'r3', type: 'radical', level: 1, character: '丶', meaning: 'Drop', meanings: ['Drop'] },
+  ];
+  const { shell, studySession, fakePorts, events, flushRender } = createRealStudyHarness({ subjects });
+
+  await shell.dispatch('lessons');
+  await flushRender();
+  assert.equal(studySession.view().phase, 'learn');
+  assert.equal(studySession.view().position, 0);
+
+  // previous-lesson at index 0 is a no-op and does not scroll
+  const scrollsBefore = fakePorts.scrollTops;
+  assert.deepEqual(await shell.dispatch('previous-lesson'), { handled: true });
+  await flushRender();
+  assert.equal(studySession.view().position, 0);
+  assert.equal(fakePorts.scrollTops, scrollsBefore);
+
+  // next-lesson advances and scrolls to top after render
+  events.length = 0;
+  assert.deepEqual(await shell.dispatch('next-lesson'), { handled: true });
+  await flushRender();
+  assert.equal(studySession.view().position, 1);
+  assert.deepEqual(events, ['render', 'scrollTop']);
+
+  // lesson-jump jumps to index 2 and scrolls to top
+  events.length = 0;
+  assert.deepEqual(await shell.dispatch('lesson-jump', 2), { handled: true });
+  await flushRender();
+  assert.equal(studySession.view().position, 2);
+  assert.deepEqual(events, ['render', 'scrollTop']);
+
+  // previous-lesson steps back to index 1 and scrolls to top
+  events.length = 0;
+  assert.deepEqual(await shell.dispatch('previous-lesson'), { handled: true });
+  await flushRender();
+  assert.equal(studySession.view().position, 1);
+  assert.deepEqual(events, ['render', 'scrollTop']);
+
+  // Invalid lesson-jump payloads do nothing
+  events.length = 0;
+  assert.deepEqual(await shell.dispatch('lesson-jump', ''), { handled: true });
+  assert.deepEqual(await shell.dispatch('lesson-jump', 99), { handled: true });
+  await flushRender();
+  assert.equal(studySession.view().position, 1);
+  assert.deepEqual(events, []);
+
+  // Stepping past the last lesson transitions to quiz phase
+  await shell.dispatch('lesson-jump', { index: 2 });
+  await shell.dispatch('next-lesson');
+  await flushRender();
+  assert.equal(studySession.view().phase, 'quiz');
+});
+
+test('dispatch handles toggle-wrapup with real Study Session in Review mode', async () => {
+  const subjects = Array.from({ length: 12 }, (_, idx) => ({
+    id: `r${idx + 1}`,
+    type: 'radical',
+    level: 1,
+    character: String.fromCodePoint(0x4e00 + idx),
+    meaning: `Radical ${idx + 1}`,
+    meanings: [`Radical ${idx + 1}`],
+  }));
+  const progress = Object.fromEntries(
+    subjects.map((s) => [s.id, { stage: 1, availableAt: 500_000 }]),
+  );
+  const { shell, studySession, fakePorts, flushRender } = createRealStudyHarness({ subjects, progress });
+
+  await shell.dispatch('reviews');
+  await flushRender();
+  assert.equal(studySession.view().mode, 'review');
+  assert.equal(studySession.view().wrapUp.available, true);
+  assert.equal(studySession.view().wrapUp.active, false);
+
+  // Toggle Wrap-up on -> active and toasts notice
+  assert.deepEqual(await shell.dispatch('toggle-wrapup'), { handled: true });
+  await flushRender();
+  assert.equal(studySession.view().wrapUp.active, true);
+  assert.equal(studySession.view().wrapUp.pausedCount, 2);
+  assert.equal(fakePorts.toasts.at(-1), 'Wrapping up: finishing your current items.');
+
+  // Toggle Wrap-up off -> inactive and toasts notice
+  assert.deepEqual(await shell.dispatch('toggle-wrapup'), { handled: true });
+  await flushRender();
+  assert.equal(studySession.view().wrapUp.active, false);
+  assert.equal(studySession.view().wrapUp.pausedCount, 0);
+  assert.equal(fakePorts.toasts.at(-1), 'Wrap up cancelled.');
+});
+
+test('dispatch handles submit-answer, dont-know, toggle-info, and continue-answer: Retry vs. wrong answer, failure toast, and continue focus', async () => {
+  const subjects = [
+    {
+      id: 'k1',
+      type: 'kanji',
+      level: 1,
+      character: '一',
+      meaning: 'One',
+      meanings: ['One'],
+      readingType: 'onyomi',
+      onyomi: ['いち'],
+      kunyomi: ['ひと'],
+      readings: ['いち'],
+    },
+  ];
+  const progress = { k1: { stage: 1, availableAt: 500_000 } };
+  const { shell, studySession, fakePorts, events, flushRender } = createRealStudyHarness({ subjects, progress });
+
+  await shell.dispatch('reviews');
+  await flushRender();
+  assert.equal(studySession.view().phase, 'quiz');
+
+  // If meaning is first, answer it and advance so we are on the reading question for the Retry check
+  if (studySession.view().kind === 'meaning') {
+    await shell.dispatch('submit-answer', 'One');
+    await shell.dispatch('continue-answer');
+    await flushRender();
+  }
+  assert.equal(studySession.view().kind, 'reading');
+
+  // 1. Empty answer fails and toasts notice without focusing continue
+  fakePorts.toasts.length = 0;
+  fakePorts.focuses.length = 0;
+  assert.deepEqual(await shell.dispatch('submit-answer', '   '), { handled: true });
+  await flushRender();
+  assert.equal(fakePorts.toasts.length, 1);
+  assert.match(fakePorts.toasts[0], /Enter an answer/);
+  assert.deepEqual(fakePorts.focuses, []);
+
+  // 2. Retry (kun'yomi entered when on'yomi is taught) shows retry prompt after render, does not toast, does not focus continue
+  events.length = 0;
+  fakePorts.toasts.length = 0;
+  fakePorts.retryPrompts.length = 0;
+  fakePorts.focuses.length = 0;
+  assert.deepEqual(await shell.dispatch('submit-answer', 'ひと'), { handled: true });
+  await flushRender();
+  assert.equal(studySession.view().feedback.retry, true);
+  assert.equal(fakePorts.retryPrompts.length, 1);
+  assert.ok(fakePorts.retryPrompts[0].length > 0);
+  assert.deepEqual(fakePorts.toasts, []);
+  assert.deepEqual(fakePorts.focuses, []);
+  // retry prompt fires after render
+  assert.ok(events.indexOf('render') !== -1);
+  assert.ok(events.indexOf(`showRetry:${fakePorts.retryPrompts[0]}`) > events.indexOf('render'));
+
+  // toggle-info is ignored while feedback is a Retry
+  await shell.dispatch('toggle-info');
+  assert.equal(studySession.view().infoOpen, false);
+
+  // 3. Wrong answer (wrong kana via submit-answer) dismisses retry, does not show retry prompt, focuses continue after render
+  events.length = 0;
+  fakePorts.retryPrompts.length = 0;
+  fakePorts.focuses.length = 0;
+  const dismissalsBefore = fakePorts.retryDismissals;
+  assert.deepEqual(await shell.dispatch('submit-answer', 'に'), { handled: true });
+  await flushRender();
+  assert.equal(fakePorts.retryDismissals, dismissalsBefore + 1);
+  assert.equal(studySession.view().feedback.correct, false);
+  assert.equal(studySession.view().feedback.retry, false);
+  assert.deepEqual(fakePorts.retryPrompts, []);
+  assert.deepEqual(fakePorts.focuses, ['[data-action="continue-answer"]']);
+  assert.ok(events.indexOf('focus:[data-action="continue-answer"]') > events.indexOf('render'));
+
+  // 4. toggle-info works once feedback is shown (not Retry)
+  assert.deepEqual(await shell.dispatch('toggle-info'), { handled: true });
+  assert.equal(studySession.view().infoOpen, true);
+  assert.deepEqual(await shell.dispatch('toggle-info'), { handled: true });
+  assert.equal(studySession.view().infoOpen, false);
+
+  // 5. continue-answer advances to next question and clears feedback
+  assert.deepEqual(await shell.dispatch('continue-answer'), { handled: true });
+  await flushRender();
+  assert.equal(studySession.view().feedback, null);
+
+  // 6. dont-know submits as incorrect and focuses continue
+  fakePorts.focuses.length = 0;
+  assert.deepEqual(await shell.dispatch('dont-know'), { handled: true });
+  await flushRender();
+  assert.equal(studySession.view().feedback.correct, false);
+  assert.equal(studySession.view().feedback.retry, false);
+  assert.deepEqual(fakePorts.focuses, ['[data-action="continue-answer"]']);
+});
+
+test('dispatch toasts level unlock when a Review answer unlocks the next level', async () => {
+  const subjects = [
+    {
+      id: 'k1',
+      type: 'kanji',
+      level: 1,
+      character: '一',
+      meaning: 'One',
+      meanings: ['One'],
+      readingType: 'onyomi',
+      onyomi: ['いち'],
+      readings: ['いち'],
+    },
+    { id: 'r2', type: 'radical', level: 2, character: '二', meaning: 'Two', meanings: ['Two'] },
+  ];
+  const progress = { k1: { stage: 4, availableAt: 500_000 } };
+  const { shell, studySession, fakePorts, flushRender } = createRealStudyHarness({ subjects, progress });
+
+  await shell.dispatch('reviews');
+  await flushRender();
+
+  // Answer both prompts for k1 (meaning + reading) to promote it from stage 4 to Guru I (stage 5)
+  for (let i = 0; i < 2; i++) {
+    const v = studySession.view();
+    const ans = v.kind === 'reading' ? v.item.readings[0] : v.item.meaning;
+    await shell.dispatch('submit-answer', ans);
+    await flushRender();
+    if (i === 0) {
+      await shell.dispatch('continue-answer');
+      await flushRender();
+    }
+  }
+
+  assert.ok(
+    fakePorts.toasts.includes('Level 2 is unlocked. New lessons are ready to grow.'),
+    `expected level-unlock toast, got: ${JSON.stringify(fakePorts.toasts)}`,
+  );
+  assert.ok(studySession.view().milestone);
+  assert.equal(studySession.view().milestone.stageAfter, 5);
+});
+
+test('dispatch auto-dismisses milestone after 3s on clock port and cancels timer on manual dismiss or session end', async () => {
+  const subjects = [
+    { id: 'r1', type: 'radical', level: 1, character: '一', meaning: 'Ground', meanings: ['Ground'] },
+    { id: 'r2', type: 'radical', level: 1, character: '丨', meaning: 'Stick', meanings: ['Stick'] },
+    { id: 'r3', type: 'radical', level: 1, character: '丶', meaning: 'Drop', meanings: ['Drop'] },
+  ];
+  const progress = {
+    r1: { stage: 4, availableAt: 500_000 },
+    r2: { stage: 4, availableAt: 500_001 },
+    r3: { stage: 4, availableAt: 500_002 },
+  };
+  const { shell, studySession, fakePorts, flushRender } = createRealStudyHarness({ subjects, progress });
+
+  await shell.dispatch('reviews');
+  await flushRender();
+
+  const answerCurrent = async () => {
+    const v = studySession.view();
+    await shell.dispatch('submit-answer', v.item.meaning);
+    await flushRender();
+  };
+
+  // 1. First milestone auto-dismisses at 3000ms (still visible at 2999ms)
+  await answerCurrent();
+  assert.ok(studySession.view().milestone);
+  assert.equal(fakePorts.pendingTimerCount, 1);
+
+  fakePorts.advanceTime(2999);
+  assert.ok(studySession.view().milestone, 'milestone must remain before 3000ms');
+  fakePorts.advanceTime(1);
+  await flushRender();
+  assert.equal(studySession.view().milestone, null);
+  assert.equal(fakePorts.pendingTimerCount, 0);
+
+  // 2. Manual dismissal clears milestone immediately and cancels the timer
+  await shell.dispatch('continue-answer');
+  await flushRender();
+  await answerCurrent();
+  assert.ok(studySession.view().milestone);
+  assert.equal(fakePorts.pendingTimerCount, 1);
+
+  assert.deepEqual(await shell.dispatch('dismiss-levelup'), { handled: true });
+  await flushRender();
+  assert.equal(studySession.view().milestone, null);
+  assert.equal(fakePorts.pendingTimerCount, 0);
+
+  // 3. Ending the session cancels the milestone timer
+  await shell.dispatch('continue-answer');
+  await flushRender();
+  await answerCurrent();
+  assert.ok(studySession.view().milestone);
+  assert.equal(fakePorts.pendingTimerCount, 1);
+
+  fakePorts.setConfirm(true);
+  await shell.dispatch('exit-session');
+  await flushRender();
+  assert.equal(studySession.view().active, false);
+  assert.equal(fakePorts.pendingTimerCount, 0);
 });

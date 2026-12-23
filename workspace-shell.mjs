@@ -96,6 +96,7 @@ export function createRenderScheduler(render) {
 }
 
 const DEFAULT_BUSY_MESSAGE = 'Saving your progress…';
+const MILESTONE_DISMISS_MS = 3000;
 
 const DEFAULT_CLOCK = Object.freeze({
   now: () => Date.now(),
@@ -115,7 +116,6 @@ export function createWorkspaceShell({
   isReady = () => true,
   onRender = () => {},
   afterRender = (fn) => fn?.(),
-  onTeardownStudy = () => {},
   libraryPageSize = 48,
 } = {}) {
   const history = win?.history || null;
@@ -123,6 +123,8 @@ export function createWorkspaceShell({
   const toast = ports?.toast || (() => {});
   const confirm = ports?.confirm || (() => true);
   const focus = ports?.focus || (() => {});
+  const showRetry = ports?.showRetry || (() => {});
+  const dismissRetry = ports?.dismissRetry || (() => {});
   const scrollTop = ports?.scrollTop || (() => {});
   const openModal = ports?.openModal || (() => {});
   const closeModal = ports?.closeModal || (() => {});
@@ -136,11 +138,11 @@ export function createWorkspaceShell({
   const currentCurriculum = () => (typeof getCurriculum === 'function' ? getCurriculum() : curriculum);
   const requestFocus = (selector, options) => afterRender(() => focus(selector, options));
   const requestScrollTop = () => afterRender(() => scrollTop());
-  // Keep unused-for-now ports referenced so the constructor contract is wired cleanly for tickets 10-14.
+  // Keep unused-for-now ports referenced so the constructor contract is wired cleanly for tickets 11-14.
   void openModal;
   void download;
   void reloadPage;
-  void clock;
+  let milestoneTimer = null;
   let view = 'dashboard';
   let filter = 'radical';
   let search = '';
@@ -177,8 +179,21 @@ export function createWorkspaceShell({
     return { message };
   }
 
+  function clearMilestoneTimer() {
+    if (milestoneTimer !== null) {
+      clock.clearTimeout(milestoneTimer);
+      milestoneTimer = null;
+    }
+  }
+
+  function notifyLevelUnlocked(level) {
+    if (level) {
+      toast(`Level ${level} is unlocked. New lessons are ready to grow.`);
+    }
+  }
+
   function teardownStudySession() {
-    onTeardownStudy?.();
+    clearMilestoneTimer();
     studySession?.leave?.({ force: true });
   }
 
@@ -416,6 +431,35 @@ export function createWorkspaceShell({
     return curr.subjects.filter((subject) => lvl === 'all' || lvl == null || subject.level === lvl);
   }
 
+  async function submitStudyAnswer({ answer = '', unknown = false } = {}) {
+    dismissRetry();
+    clearMilestoneTimer();
+    const sv = activeStudyView();
+    if (!sv || sv.phase !== 'quiz' || (sv.feedback && !sv.feedback.retry)) return;
+    const trimmed = String(answer ?? '').trim();
+    const outcome = await studySession?.submitAnswer?.({ answer: trimmed, unknown });
+    if (!outcome) return;
+    if (outcome.retry) {
+      const message = outcome.view?.feedback?.message || outcome.notice || 'Try again.';
+      afterRender(() => showRetry(message));
+      return;
+    }
+    if (!outcome.ok) {
+      if (outcome.notice) toast(outcome.notice);
+      return;
+    }
+    notifyLevelUnlocked(outcome.levelUnlocked);
+    if (outcome.milestone || outcome.view?.milestone) {
+      milestoneTimer = clock.setTimeout(() => {
+        milestoneTimer = null;
+        if (activeStudyView()?.milestone) {
+          studySession?.dismissMilestone?.();
+        }
+      }, MILESTONE_DISMISS_MS);
+    }
+    requestFocus('[data-action="continue-answer"]');
+  }
+
   const commands = {
     nav(payload) {
       const target = typeof payload === 'string' ? payload : (payload?.view ?? payload?.nav);
@@ -477,6 +521,55 @@ export function createWorkspaceShell({
     },
     'exit-session'() {
       go('dashboard');
+    },
+    'toggle-wrapup'() {
+      if (activeStudyView()?.mode !== 'review') return;
+      const out = studySession?.toggleWrapUp?.();
+      if (out?.ok && out.notice) toast(out.notice);
+    },
+    'next-lesson'() {
+      if (activeStudyView() && studySession?.stepLesson?.('next')?.ok) {
+        requestScrollTop();
+      }
+    },
+    'previous-lesson'() {
+      if (activeStudyView() && studySession?.stepLesson?.('prev')?.ok) {
+        requestScrollTop();
+      }
+    },
+    'lesson-jump'(payload) {
+      const raw = (payload && typeof payload === 'object')
+        ? (payload.index ?? payload.lessonJump ?? payload.value)
+        : payload;
+      if (raw === '' || raw == null) return;
+      const idx = Number(raw);
+      if (!Number.isNaN(idx) && activeStudyView() && studySession?.stepLesson?.(idx)?.ok) {
+        requestScrollTop();
+      }
+    },
+    'toggle-info'() {
+      if (activeStudyView()) studySession?.toggleInfo?.();
+    },
+    async 'submit-answer'(payload) {
+      const answer = (payload && typeof payload === 'object')
+        ? (payload.answer ?? payload.value ?? '')
+        : (payload ?? '');
+      await submitStudyAnswer({ answer, unknown: false });
+    },
+    async 'dont-know'() {
+      await submitStudyAnswer({ answer: '', unknown: true });
+    },
+    async 'continue-answer'() {
+      if (!activeStudyView()) return;
+      clearMilestoneTimer();
+      const out = await studySession?.continueAnswer?.();
+      if (!out) return;
+      notifyLevelUnlocked(out.levelUnlocked);
+      if (!out.ok && out.notice) toast(out.notice);
+    },
+    'dismiss-levelup'() {
+      clearMilestoneTimer();
+      if (activeStudyView()) studySession?.dismissMilestone?.();
     },
   };
 

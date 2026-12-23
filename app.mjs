@@ -66,13 +66,6 @@ const contextPractice = createContextPractice({
   onChange: scheduleRender,
   now: () => Date.now(),
 });
-let milestoneTimer = null;
-function clearMilestoneTimer() {
-  if (milestoneTimer) {
-    clearTimeout(milestoneTimer);
-    milestoneTimer = null;
-  }
-}
 const ports = {
   toast: (message) => toast(message),
   confirm: (text) => window.confirm(text),
@@ -81,6 +74,8 @@ const ports = {
     const el = $(selector);
     if (el) el.focus(options);
   },
+  showRetry: (message) => showRetryTooltip(message),
+  dismissRetry: () => dismissRetryTooltip(),
   scrollTop: () => window.scrollTo(0, 0),
   openModal: (name, payload) => {
     if (name === 'account') openAccount(typeof payload === 'string' ? payload : payload?.mode);
@@ -121,7 +116,6 @@ const shell = createWorkspaceShell({
   isReady: () => ready,
   onRender: scheduleRender,
   afterRender,
-  onTeardownStudy: () => clearMilestoneTimer(),
   libraryPageSize: LIBRARY_PAGE_SIZE,
 });
 const activeStudyView = () => shell.activeStudyView();
@@ -347,34 +341,6 @@ async function graduatePlacementLevel() {
   if (out.notice) toast(out.notice);
 }
 
-async function submitStudyAnswer(unknown = false) {
- dismissRetryTooltip();
- clearMilestoneTimer();
- const sv = activeStudyView();
- if (!sv || sv.phase !== 'quiz' || (sv.feedback && !sv.feedback.retry)) return;
- const inputEl = $('#answer');
- const answer = (inputEl ? inputEl.value : '').trim();
- const outcome = await studySession.submitAnswer({ answer, unknown });
- if (outcome.retry) {
-  afterRender(() => showRetryTooltip(outcome.view.feedback?.message || outcome.notice || 'Try again.'));
-  return;
- }
- if (!outcome.ok) {
-  if (outcome.notice) toast(outcome.notice);
-  return;
- }
- notifyLevelUnlocked(outcome.levelUnlocked);
- if (outcome.milestone || outcome.view.milestone) {
-  milestoneTimer = setTimeout(() => {
-   milestoneTimer = null;
-   if (activeStudyView()?.milestone) {
-    studySession.dismissMilestone();
-   }
-  }, 3000);
- }
- afterRender(() => $('[data-action="continue-answer"]')?.focus());
-}
-
 function showRetryTooltip(message) {
   const inputEl = $('#answer');
   if (!inputEl) return;
@@ -413,20 +379,8 @@ async function importProgress(file) {
     toast(out.notice);
   }
 }
-function dismissLevelUp(){
- clearMilestoneTimer();
- if(activeStudyView()){studySession.dismissMilestone();}
-}
 async function handleLegacyAction(action, button) {
-  const sv = activeStudyView();
   if (shell.busy()) return;
-  if (action === 'toggle-wrapup') {
-    if (sv?.mode === 'review') {
-      const out = studySession.toggleWrapUp();
-      if (out.ok && out.notice) toast(out.notice);
-      return;
-    }
-  }
   if (action === 'account') openAccount();
   if (action === 'change-password') openAccount('new-password');
   if (action === 'retry-cloud') { const out = await profileStore.retry(); if (out.needsAuth) openAccount(); else if (out.notice) toast(out.notice); }
@@ -462,12 +416,6 @@ async function handleLegacyAction(action, button) {
   if (action === 'toggle-reminders') { await reviewNotifications.toggle(); return; }
   if (action === 'refresh-reminders') { await reviewNotifications.refresh(); return; }
   if (action === 'reload-page' && shell.leaveSession()) location.reload();
-  if (action === 'next-lesson') { if (sv && studySession.stepLesson('next').ok) afterRender(() => window.scrollTo(0, 0)); return; }
-  if (action === 'previous-lesson') { if (sv && studySession.stepLesson('prev').ok) afterRender(() => window.scrollTo(0, 0)); return; }
-  if (action === 'toggle-info') { if (sv) studySession.toggleInfo(); return; }
-  if (action === 'dismiss-levelup') dismissLevelUp();
-  if (action === 'continue-answer') { if (sv) { clearMilestoneTimer(); const out = await studySession.continueAnswer(); notifyLevelUnlocked(out.levelUnlocked); if (!out.ok && out.notice) toast(out.notice); } return; }
-  if (action === 'dont-know') { if (sv) await submitStudyAnswer(true); return; }
   if (action === 'prev-dashboard-level') {
     const userLvl = curriculum.learnerLevel(profile());
     const avail = (curriculum.availableLevels.length ? curriculum.availableLevels : [userLvl]).filter((l) => l <= userLvl);
@@ -509,10 +457,7 @@ function bind(){
  };
  document.querySelectorAll('[data-lesson-jump]').forEach(b=>{
   b.onclick=()=>{
-   const idx=Number(b.dataset.lessonJump);
-   if(!Number.isNaN(idx)&&studySession.stepLesson(idx).ok){
-    afterRender(()=>window.scrollTo(0,0));
-   }
+   shell.dispatch('lesson-jump', Number(b.dataset.lessonJump));
   };
  });
  document.querySelectorAll('[data-context-choice]').forEach(b=>{
@@ -532,7 +477,7 @@ function bind(){
    }
   };
  });
- if($('#answer-form'))$('#answer-form').onsubmit=e=>{e.preventDefault();submitStudyAnswer();};
+ if($('#answer-form'))$('#answer-form').onsubmit=e=>{e.preventDefault();const inputEl=$('#answer');shell.dispatch('submit-answer',inputEl?inputEl.value:'');};
  if($('#answer'))$('#answer').addEventListener('input',dismissRetryTooltip);
  const activeKind = activeStudyView()?.kind;
  if($('#answer')&&activeKind==='reading'){
@@ -623,7 +568,7 @@ window.addEventListener('keydown',e=>{
  const sv = activeStudyView();
  if((e.key === 'f' || e.key === 'F') && sv && sv.phase === 'quiz' && sv.feedback && !sv.feedback.retry) {
   e.preventDefault();
-  studySession.toggleInfo();
+  shell.dispatch('toggle-info');
  }
 });
 setInterval(()=>{if(ready && !activeStudyView() && !activeContextView() && shell.state().view==='dashboard'&&!$('#modal').open)scheduleRender();},60000);
