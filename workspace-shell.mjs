@@ -484,7 +484,7 @@ export function createWorkspaceShell({
     }
   }
 
-  function parseNumberPayload(payload, key = 'value') {
+  function parseNumberPayload(payload, key) {
     const raw = payload?.[key];
     if (typeof raw === 'number') return raw;
     if (typeof raw === 'string' && raw.trim() !== '') return Number(raw);
@@ -584,13 +584,8 @@ export function createWorkspaceShell({
       requestFocus(`[data-page="${dir}"]`);
     },
     'library-level'(payload) {
-      if (payload?.value === 'all') {
-        setLibraryLevel('all');
-        requestFocus('#library-level');
-        return;
-      }
-      const level = parseNumberPayload(payload, 'value');
-      if (Number.isInteger(level) && level >= 1) {
+      const level = payload?.value === 'all' ? 'all' : parseNumberPayload(payload, 'value');
+      if (level === 'all' || (Number.isInteger(level) && level >= 1)) {
         setLibraryLevel(level);
         requestFocus('#library-level');
       }

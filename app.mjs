@@ -206,22 +206,23 @@ function dismissRetryTooltip() {
 }
 
 const appRoot = $('#app');
+const dispatchDataset = (command) => (el) => shell.dispatch(command, { ...el.dataset });
 const CLICK_HANDLERS = [
   ['[data-action]', (el) => shell.dispatch(el.dataset.action, { ...el.dataset })],
-  ['[data-nav]', (el) => shell.dispatch('nav', { ...el.dataset })],
+  ['[data-nav]', dispatchDataset('nav')],
   ['.brand', (_el, event) => { event.preventDefault(); shell.dispatch('nav', { nav: 'dashboard' }); }],
   ['.skip-link', (_el, event) => { event.preventDefault(); const main = $('#main'); main.focus(); main.scrollIntoView({ block: 'start' }); }],
-  ['[data-filter]', (el) => shell.dispatch('set-filter', { ...el.dataset })],
+  ['[data-filter]', dispatchDataset('set-filter')],
   ['[data-page]', async (el) => {
     const out = await shell.dispatch('library-page', { ...el.dataset });
     if (out.handled && !out.busy) afterRender(() => $('.library-count')?.scrollIntoView({ block: 'nearest' }));
   }],
-  ['[data-item]', (el) => shell.dispatch('view-subject', { ...el.dataset })],
-  ['[data-batch]', (el) => shell.dispatch('set-batch-size', { ...el.dataset })],
-  ['[data-daily-target]', (el) => shell.dispatch('set-daily-target', { ...el.dataset })],
-  ['[data-review-batch]', (el) => shell.dispatch('set-review-batch-size', { ...el.dataset })],
-  ['[data-lesson-jump]', (el) => shell.dispatch('lesson-jump', { ...el.dataset })],
-  ['[data-context-choice]', (el) => shell.dispatch('context-choice', { ...el.dataset })],
+  ['[data-item]', dispatchDataset('view-subject')],
+  ['[data-batch]', dispatchDataset('set-batch-size')],
+  ['[data-daily-target]', dispatchDataset('set-daily-target')],
+  ['[data-review-batch]', dispatchDataset('set-review-batch-size')],
+  ['[data-lesson-jump]', dispatchDataset('lesson-jump')],
+  ['[data-context-choice]', dispatchDataset('context-choice')],
 ];
 const CLICK_SELECTOR = CLICK_HANDLERS.map(([selector]) => selector).join(', ');
 
