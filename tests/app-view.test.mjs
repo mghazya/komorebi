@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { icon, glyph, renderContextSession, renderLevelUpTooltip, renderStudySession, renderDashboard, renderStudyLibrary, renderGuide, renderSettings, renderAccountBanner, renderDataBanner, renderWorkspaceShell, renderGuestProfilesModal, renderCloudAccountModal } from '../app-view.mjs';
+import { icon, glyph, renderContextSession, renderLevelUpTooltip, renderStudySession, renderDashboard, renderStudyLibrary, renderGuide, renderSettings, renderReviewReminderPanel, renderAccountBanner, renderDataBanner, renderWorkspaceShell, renderGuestProfilesModal, renderCloudAccountModal } from '../app-view.mjs';
 
 test('icon renders known SVG icons with extra classes and falls back to leaf', () => {
   const checkHtml = icon('check', 'status-icon');
@@ -986,4 +986,68 @@ test('renderCloudAccountModal renders signin, signup, reset, new-password, and r
   assert.doesNotMatch(recoveryHtml, /id="auth-current-password"/);
   assert.match(recoveryHtml, /id="auth-password-confirm"[^>]*minlength="12"/);
   assert.match(recoveryHtml, /id="auth-submit">Save new password /);
+});
+
+test('renderReviewReminderPanel renders unavailable, disabled, enabled, pending, and error states with escaping', () => {
+  const unavailableHtml = renderReviewReminderPanel({
+    message: 'Sign in to receive reminders <now>.',
+    canEnable: false,
+    enabled: false,
+    pending: false,
+    error: null,
+  });
+  assert.match(unavailableHtml, /id="notification-settings"/);
+  assert.match(unavailableHtml, /<p>Sign in to receive reminders &lt;now&gt;\.<\/p>/);
+  assert.doesNotMatch(unavailableHtml, /data-action="toggle-reminders"/);
+  assert.doesNotMatch(unavailableHtml, /data-action="refresh-reminders"/);
+
+  const disabledHtml = renderReviewReminderPanel({
+    message: 'Get a reminder when reviews are due.',
+    canEnable: true,
+    enabled: false,
+    pending: false,
+    error: null,
+  });
+  assert.match(disabledHtml, /data-action="toggle-reminders">Enable on this device<\/button>/);
+  assert.doesNotMatch(disabledHtml, /data-action="toggle-reminders" disabled/);
+
+  const enabledHtml = renderReviewReminderPanel({
+    message: 'Reminders are on for this device.',
+    canEnable: true,
+    enabled: true,
+    pending: false,
+    error: null,
+  });
+  assert.match(enabledHtml, /data-action="toggle-reminders">Turn off on this device<\/button>/);
+
+  const pendingHtml = renderReviewReminderPanel({
+    message: 'Reminders are on for this device.',
+    canEnable: true,
+    enabled: true,
+    pending: true,
+    error: null,
+  });
+  assert.match(pendingHtml, /data-action="toggle-reminders" disabled>Turn off on this device<\/button>/);
+
+  const errorHtml = renderReviewReminderPanel({
+    message: 'Account changed <err>.',
+    canEnable: false,
+    enabled: false,
+    pending: false,
+    error: 'Account changed <err>.',
+  });
+  assert.match(errorHtml, /<p role="alert">Account changed &lt;err&gt;\.<\/p>/);
+  assert.match(errorHtml, /data-action="refresh-reminders">Back to reminder settings<\/button>/);
+  assert.doesNotMatch(errorHtml, /data-action="toggle-reminders"/);
+
+  const settingsHtml = renderSettings({
+    reviewReminder: {
+      message: 'Reminders are on for this device.',
+      canEnable: true,
+      enabled: true,
+      pending: false,
+      error: null,
+    },
+  });
+  assert.match(settingsHtml, /data-action="toggle-reminders">Turn off on this device<\/button>/);
 });

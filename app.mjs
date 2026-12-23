@@ -15,17 +15,20 @@ import { icon, glyph as renderSubjectGlyph, renderContextSession, renderStudySes
 import { createCloudClient, MIN_PASSWORD_LENGTH } from './cloud.mjs';
 import { CLOUD_CONFIG } from './config.js';
 const cloud = createCloudClient(CLOUD_CONFIG);
-const reviewNotifications = createReviewNotifications({cloud,publicKey:PUSH_PUBLIC_KEY});
-let notificationPanelEpoch = 0;
 const { schedule: scheduleRender, afterRender } = createRenderScheduler(() => {
   syncBusyCover();
   if (ready) render();
+});
+const reviewNotifications = createReviewNotifications({
+  cloud,
+  publicKey: PUSH_PUBLIC_KEY,
+  onChange: scheduleRender,
 });
 const profileStore = createProfileStore({
   cloud,
   storage: typeof localStorage !== 'undefined' ? localStorage : undefined,
   events: typeof window !== 'undefined' ? window : undefined,
-  cleanupNotifications: () => (PUSH_PUBLIC_KEY ? reviewNotifications.cleanupForSignOut() : { ok: true }),
+  cleanupNotifications: reviewNotifications.cleanupForSignOut,
   newProfile,
   canBackgroundRefresh: () => !activeStudyView() && !activeContextView(),
   redirectTo: () => (typeof location !== 'undefined' ? location.origin + location.pathname : ''),
@@ -33,6 +36,7 @@ const profileStore = createProfileStore({
     onChange: scheduleRender,
     onOwnerChange: ({ reason, notice }) => {
       shell.resetAllSessions();
+      reviewNotifications.refresh();
       if (reason === 'external-auth' || reason === 'external-guest') {
         const modal = $('#modal');
         if (modal?.open) modal.close();
@@ -74,6 +78,7 @@ const shell = createWorkspaceShell({
   profileStore,
   studySession,
   contextPractice,
+  reviewNotifications,
   isReady: () => ready,
   onRender: scheduleRender,
   onToast: (message) => toast(message),
@@ -187,6 +192,7 @@ function render() {
       unknownCount: unknownProgressIds(p, curriculum.knownIds).length,
       counts: curriculum.counts,
       loadedLevels: curriculum.loadedLevels,
+      reviewReminder: reviewNotifications.view(),
     });
   }
  $('#app').innerHTML = renderWorkspaceShell({
@@ -201,7 +207,6 @@ function render() {
    mainContent,
  });
  bind();
- if ($('#notification-settings')) mountNotificationSettings();
  if(sv?.phase==='quiz' && (!sv.feedback || sv.feedback.retry)) {
   requestAnimationFrame(()=>{
    const ans = $('#answer');
@@ -446,6 +451,8 @@ function bind(){
   if(action==='mark-known'){const id=b.dataset.item;if(id)await markKnown(id);}
   if(action==='graduate-level')await graduatePlacementLevel();
   if(action==='export')exportProgress();
+  if(action==='toggle-reminders'){await reviewNotifications.toggle();return;}
+  if(action==='refresh-reminders'){await reviewNotifications.refresh();return;}
   if(action==='reload-page'&&shell.leaveSession())location.reload();
   if(action==='next-lesson'){if(sv&&studySession.stepLesson('next').ok)afterRender(()=>window.scrollTo(0,0));return;}
   if(action==='previous-lesson'){if(sv&&studySession.stepLesson('prev').ok)afterRender(()=>window.scrollTo(0,0));return;}
@@ -521,17 +528,6 @@ function bind(){
  if($('#rename-form'))$('#rename-form').onsubmit=async e=>{e.preventDefault();const name=$('#profile-name').value.trim();if(name)await saveSettingsUpdate(p=>({...p,name}),'Your name has been updated.');};
  if($('#days-studied-form'))$('#days-studied-form').onsubmit=async e=>{e.preventDefault();const days=parseInt($('#days-studied-input').value,10);if(!isNaN(days)&&days>=0)await saveSettingsUpdate(p=>({...p,daysStudied:days}),'Total days studied has been updated.');};
  if($('#import-file'))$('#import-file').onchange=e=>importProgress(e.target.files[0]);
-}
-async function mountNotificationSettings(){
- const epoch=++notificationPanelEpoch, panel=$('#notification-settings');
- if(!panel)return;
- try{
-  const result=await reviewNotifications.status();
-  if(epoch!==notificationPanelEpoch||!panel.isConnected)return;
-  panel.innerHTML=`<p>${esc(result.message)}</p>${result.canEnable?`<button class="button secondary full-width" id="toggle-notifications">${result.enabled?'Turn off on this device':'Enable on this device'}</button>`:''}`;
-  const button=$('#toggle-notifications');
-  if(button)button.onclick=async()=>{button.disabled=true;try{await reviewNotifications[result.enabled?'disable':'enable']();await mountNotificationSettings();}catch(error){if(panel.isConnected)panel.innerHTML=`<p role="alert">${esc(error.message)}</p><button class="text-button" id="retry-notifications">Back to reminder settings</button>`;$('#retry-notifications')?.addEventListener('click',mountNotificationSettings);}};
- }catch{if(epoch===notificationPanelEpoch&&panel.isConnected)panel.textContent='Reminders could not connect. Your study progress is unchanged. Try opening Settings again.';}
 }
 async function confirmAndReloadCloud(){
  const c=profileStore.view().cloud;

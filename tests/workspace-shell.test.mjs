@@ -635,3 +635,49 @@ test('Starting a Study Session or Practice in Context is refused with store noti
   assert.equal(shell.startStudySession({ mode: 'lesson' }).ok, true);
   assert.equal((await shell.startContextPractice('pack-1')).ok, true);
 });
+
+test('Workspace Shell refreshes Review Reminder when entering Settings via init, go, or popstate', () => {
+  // 1. init() on #settings triggers refresh once
+  let refreshes = 0;
+  const reviewNotifications = { refresh() { refreshes++; } };
+  const browserSettings = createFakeBrowser({ hash: '#settings' });
+  const shellSettings = createWorkspaceShell({
+    win: browserSettings.win,
+    reviewNotifications,
+  });
+  shellSettings.init();
+  assert.equal(refreshes, 1);
+
+  // 2. init() on #dashboard does not refresh; go('settings') does; repeated go('settings') does not
+  refreshes = 0;
+  const browser = createFakeBrowser({ hash: '#dashboard' });
+  const studySession = createFakeSession();
+  const contextPractice = createFakeSession();
+  const shell = createWorkspaceShell({
+    win: browser.win,
+    studySession,
+    contextPractice,
+    reviewNotifications,
+  });
+  shell.init();
+  assert.equal(refreshes, 0);
+
+  shell.go('library');
+  assert.equal(refreshes, 0);
+
+  shell.go('settings');
+  assert.equal(refreshes, 1);
+
+  shell.go('settings');
+  assert.equal(refreshes, 1);
+
+  // 3. popstate to settings refreshes; popstate to dashboard does not
+  shell.go('dashboard');
+  assert.equal(refreshes, 1);
+
+  shell.handlePopState({ state: { view: 'settings' } });
+  assert.equal(refreshes, 2);
+
+  shell.handlePopState({ state: { view: 'dashboard' } });
+  assert.equal(refreshes, 2);
+});
