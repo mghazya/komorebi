@@ -19,6 +19,7 @@ export const CONTEXT_PACK_8_PATH = './data/context-pack-8.json';
 export const CONTEXT_PACK_9_PATH = './data/context-pack-9.json';
 export const CONTEXT_PACK_10_PATH = './data/context-pack-10.json';
 export const CONTEXT_PACK_11_PATH = './data/context-pack-11.json';
+export const CONTEXT_PACK_12_PATH = './data/context-pack-12.json';
 
 export const ALL_PACKS_PRACTISED_MESSAGE =
   'You’ve practised all currently available packs. Keep reviewing; more lessons are being added.';
@@ -154,6 +155,18 @@ export const CONTEXT_PACKS = Object.freeze([
     questionsCount: 6,
     prerequisites: Object.freeze(['pack:beginner-3', 'pack:beginner-7', 'pack:beginner-9']),
     path: CONTEXT_PACK_11_PATH,
+    status: 'live',
+  }),
+  Object.freeze({
+    id: 'pack:beginner-12',
+    title: 'Beginner Pack 12',
+    subtitle: 'Action Desires & Polite Invitations',
+    label: '3 patterns · 6 questions',
+    patternsSummary: '〜たいです / たくないです, 〜ましょう, 〜ませんか',
+    patternsCount: 3,
+    questionsCount: 6,
+    prerequisites: Object.freeze(['pack:beginner-4', 'pack:beginner-8', 'pack:beginner-9']),
+    path: CONTEXT_PACK_12_PATH,
     status: 'live',
   }),
 ]);

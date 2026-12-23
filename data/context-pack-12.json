@@ -1,0 +1,694 @@
+{
+  "schemaVersion": 1,
+  "id": "pack:beginner-12",
+  "title": "Beginner Pack 12",
+  "subtitle": "Action Desires & Polite Invitations",
+  "label": "3 patterns · 6 questions",
+  "level": 2,
+  "prerequisites": [
+    "pack:beginner-4",
+    "pack:beginner-8",
+    "pack:beginner-9"
+  ],
+  "rationale": "Builds on Pack 4’s polite verb stems (〜ます), Pack 9’s object desire (ほしいです), and Packs 8 & 10’s A:/B: dialogues: (1) 〜たいです / 〜たくないです expresses wanting or not wanting to perform an action, (2) 〜ましょう proposes doing an action together (“Let’s …”), and (3) 〜ませんか extends a polite invitation (“Would you like to …?”) in natural A:/B: exchanges.",
+  "description": "Say what you want to do with 〜たいです / 〜たくないです, suggest shared actions with 〜ましょう, and make polite invitations with 〜ませんか.",
+  "sources": [
+    "Original Komorebi sentences, dialogues, explanations, glosses, distractors, follow-ups, and worked examples.",
+    "Planned against Renshuu N5 grammar inventory IDs 5#1, 337#1, and 338#1."
+  ],
+  "patterns": [
+    {
+      "id": "grammar:tai-desu",
+      "order": 1,
+      "renshuuGrammarId": "5",
+      "renshuuMeaningIndex": 1,
+      "renshuuRef": "5#1",
+      "pattern": "[Verb ます-stem] たいです / たくないです",
+      "gloss": "want to do / do not want to do",
+      "readingNote": "Take the verb stem before ます (読みます → 読み) and attach たいです (“want to”) or たくないです (“do not want to”).",
+      "summary": "In Pack 9, ほしいです expressed wanting a noun (“I want water”). To express wanting to DO an action, attach たいです to the verb’s ます-stem (読みたいです = “I want to read”). Because 〜たい conjugates like an い-adjective, its polite negative is 〜たくないです.",
+      "subjectIds": [
+        "kanji:本",
+        "kanji:外",
+        "kanji:出",
+        "vocabulary:本",
+        "vocabulary:外"
+      ],
+      "examples": [
+        {
+          "id": "example:tai-desu-1",
+          "japanese": "私は日本語の本を読みたいです。",
+          "reading": "わたしは にほんごの ほんを よみたいです。",
+          "gloss": "私 I · 日本語の本 Japanese book · 読みたいです want to read",
+          "english": "I want to read a Japanese book."
+        },
+        {
+          "id": "example:tai-desu-2",
+          "japanese": "今日は外に出たくないです。",
+          "reading": "きょうは そとに でたくないです。",
+          "gloss": "今日 today · 外に outside · 出たくないです do not want to go out",
+          "english": "I do not want to go outside today."
+        }
+      ],
+      "questions": [
+        {
+          "id": "question:tai-desu-1",
+          "patternId": "grammar:tai-desu",
+          "kind": "cloze",
+          "isFreshSentence": false,
+          "prompt": "Choose the form meaning “want to read”:",
+          "japanese": "私は日本語の本を（　）。",
+          "targetMeaning": "I want to read a Japanese book.",
+          "reading": "わたしは にほんごの ほんを（　）。",
+          "gloss": "私 I · 日本語の本 Japanese book",
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "読みたいです",
+              "lang": "ja",
+              "explanation": "That’s right! Attach たいです to the ます-stem 読み (from 読みます) to express “want to read.”"
+            },
+            {
+              "id": "B",
+              "text": "読みほしいです",
+              "lang": "ja",
+              "explanation": "Not quite. ほしいです is for wanting nouns (本がほしいです); verbs take 〜たいです instead."
+            },
+            {
+              "id": "C",
+              "text": "読みます",
+              "lang": "ja",
+              "explanation": "Not quite. 読みます simply means “I read / will read,” without expressing desire (“want to”)."
+            }
+          ],
+          "words": [
+            { "text": "私", "kana": "わたし", "romaji": "watashi", "meaning": "I; me" },
+            { "text": "は", "kana": "わ", "romaji": "wa", "meaning": "topic marker" },
+            { "text": "日本語", "kana": "にほんご", "romaji": "nihongo", "meaning": "Japanese language" },
+            { "text": "の", "kana": "の", "romaji": "no", "meaning": "noun-linking particle" },
+            { "text": "本", "kana": "ほん", "romaji": "hon", "meaning": "book" },
+            { "text": "を", "kana": "を", "romaji": "o", "meaning": "direct object marker" },
+            { "text": "（　）", "blank": true },
+            { "text": "。", "punctuation": true }
+          ],
+          "followUp": {
+            "id": "followup:tai-desu-1",
+            "kind": "cloze",
+            "prompt": "Follow-up check — Choose the form meaning “want to rest”:",
+            "japanese": "私は公園で（　）。",
+            "targetMeaning": "I want to rest in the park.",
+            "reading": "わたしは こうえんで（　）。",
+            "gloss": "私 I · 公園で in the park",
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "休みほしいです",
+                "lang": "ja",
+                "explanation": "Not quite. ほしいです cannot attach to a verb stem; use 〜たいです for actions."
+              },
+              {
+                "id": "B",
+                "text": "休みたいです",
+                "lang": "ja",
+                "explanation": "That’s right! 休み (stem of 休みます) + たいです means “want to rest.”"
+              },
+              {
+                "id": "C",
+                "text": "休みでした",
+                "lang": "ja",
+                "explanation": "Not quite. 休みでした means “was a day off,” not “I want to rest.”"
+              }
+            ],
+            "workedExample": {
+              "japanese": "私は公園で休みたいです。",
+              "reading": "わたしは こうえんで やすみたいです。",
+              "english": "I want to rest in the park.",
+              "breakdown": "Step 1: Start from polite verb 休みます (“rest”). Step 2: Drop ます → stem 休み. Step 3: Add たいです → 休みたいです (“want to rest”)."
+            },
+            "words": [
+              { "text": "私", "kana": "わたし", "romaji": "watashi", "meaning": "I; me" },
+              { "text": "は", "kana": "わ", "romaji": "wa", "meaning": "topic marker" },
+              { "text": "公園", "kana": "こうえん", "romaji": "kouen", "meaning": "park" },
+              { "text": "で", "kana": "で", "romaji": "de", "meaning": "action location marker" },
+              { "text": "（　）", "blank": true },
+              { "text": "。", "punctuation": true }
+            ]
+          }
+        },
+        {
+          "id": "question:tai-desu-2",
+          "patternId": "grammar:tai-desu",
+          "kind": "comprehension",
+          "isFreshSentence": true,
+          "prompt": "What does this sentence mean?",
+          "japanese": "今日は外に出たくないです。",
+          "reading": "きょうは そとに でたくないです。",
+          "gloss": "今日 today · 外に outside · 出たくないです do not want to go out",
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "I want to go outside today.",
+              "lang": "en",
+              "explanation": "Not quite. 出たくないです is negative (〜たくないです = “do not want to”)."
+            },
+            {
+              "id": "B",
+              "text": "I do not want to go outside today.",
+              "lang": "en",
+              "explanation": "That’s right! 出たくないです negates 出たい (“want to go out”) just like an い-adjective."
+            },
+            {
+              "id": "C",
+              "text": "I did not go outside yesterday.",
+              "lang": "en",
+              "explanation": "Not quite. 今日 means “today,” and 出たくないです expresses not wanting to go out, not past action."
+            }
+          ],
+          "words": [
+            { "text": "今日", "kana": "きょう", "romaji": "kyou", "meaning": "today" },
+            { "text": "は", "kana": "わ", "romaji": "wa", "meaning": "topic marker" },
+            { "text": "外", "kana": "そと", "romaji": "soto", "meaning": "outside" },
+            { "text": "に", "kana": "に", "romaji": "ni", "meaning": "direction marker" },
+            { "text": "出たくない", "kana": "でたくない", "romaji": "detakunai", "meaning": "do not want to go out" },
+            { "text": "です", "kana": "です", "romaji": "desu", "meaning": "polite ending" },
+            { "text": "。", "punctuation": true }
+          ],
+          "followUp": {
+            "id": "followup:tai-desu-2",
+            "kind": "comprehension",
+            "prompt": "Follow-up check — What does this new sentence mean?",
+            "japanese": "私は高い時計を買いたくないです。",
+            "reading": "わたしは たかい とけいを かいたくないです。",
+            "gloss": "私 I · 高い時計 expensive watch · 買いたくないです do not want to buy",
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "I want to buy an expensive watch.",
+                "lang": "en",
+                "explanation": "Not quite. 買いたくないです uses the negative 〜たくないです (“do not want to buy”)."
+              },
+              {
+                "id": "B",
+                "text": "I bought an expensive watch.",
+                "lang": "en",
+                "explanation": "Not quite. “Bought” would be 買いました; 買いたくないです expresses not wanting to buy."
+              },
+              {
+                "id": "C",
+                "text": "I do not want to buy an expensive watch.",
+                "lang": "en",
+                "explanation": "That’s right! 買い (stem of 買います) + たくないです means “do not want to buy.”"
+              }
+            ],
+            "workedExample": {
+              "japanese": "私は高い時計を買いたくないです。",
+              "reading": "わたしは たかい とけいを かいたくないです。",
+              "english": "I do not want to buy an expensive watch.",
+              "breakdown": "Step 1: 高い時計を marks “an expensive watch.” Step 2: 買いたい means “want to buy.” Step 3: Change final い to くないです → 買いたくないです (“do not want to buy”)."
+            },
+            "words": [
+              { "text": "私", "kana": "わたし", "romaji": "watashi", "meaning": "I; me" },
+              { "text": "は", "kana": "わ", "romaji": "wa", "meaning": "topic marker" },
+              { "text": "高い", "kana": "たかい", "romaji": "takai", "meaning": "expensive; high" },
+              { "text": "時計", "kana": "とけい", "romaji": "tokei", "meaning": "watch; clock" },
+              { "text": "を", "kana": "を", "romaji": "o", "meaning": "direct object marker" },
+              { "text": "買いたくない", "kana": "かいたくない", "romaji": "kaitakunai", "meaning": "do not want to buy" },
+              { "text": "です", "kana": "です", "romaji": "desu", "meaning": "polite ending" },
+              { "text": "。", "punctuation": true }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "grammar:mashou",
+      "order": 2,
+      "renshuuGrammarId": "337",
+      "renshuuMeaningIndex": 1,
+      "renshuuRef": "337#1",
+      "pattern": "[Verb ます-stem] ましょう",
+      "gloss": "Let’s do [action] (together)",
+      "readingNote": "Replace ます with ましょう (歩きます → 歩きましょう) to suggest doing an action together (“Let’s walk”).",
+      "summary": "To propose doing something together with the listener, replace a verb’s ます ending with ましょう (休みましょう = “Let’s rest”). Note: this pack teaches shared proposals 〜ましょう (distinct from offering help with 〜ましょうか).",
+      "subjectIds": [
+        "kanji:入",
+        "vocabulary:入る"
+      ],
+      "examples": [
+        {
+          "id": "example:mashou-1",
+          "japanese": "駅まで一緒に歩きましょう。",
+          "reading": "えきまで いっしょに あるきましょう。",
+          "gloss": "駅まで to the station · 一緒に together · 歩きましょう let’s walk",
+          "english": "Let’s walk to the station together."
+        },
+        {
+          "id": "example:mashou-2",
+          "japanese": "ここで少し休みましょう。",
+          "reading": "ここで すこし やすみましょう。",
+          "gloss": "ここで here · 少し a little · 休みましょう let’s rest",
+          "english": "Let’s rest here a little."
+        }
+      ],
+      "questions": [
+        {
+          "id": "question:mashou-1",
+          "patternId": "grammar:mashou",
+          "kind": "cloze",
+          "isFreshSentence": false,
+          "prompt": "Choose the form meaning “Let’s walk”:",
+          "japanese": "駅まで一緒に（　）。",
+          "targetMeaning": "Let’s walk to the station together.",
+          "reading": "えきまで いっしょに（　）。",
+          "gloss": "駅まで to the station · 一緒に together",
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "歩きます",
+              "lang": "ja",
+              "explanation": "Not quite. 歩きます is a plain statement (“walk / will walk”), not a “Let’s …” suggestion."
+            },
+            {
+              "id": "B",
+              "text": "歩きました",
+              "lang": "ja",
+              "explanation": "Not quite. 歩きました is past tense (“walked”), not “Let’s walk.”"
+            },
+            {
+              "id": "C",
+              "text": "歩きましょう",
+              "lang": "ja",
+              "explanation": "That’s right! Replacing ます with ましょう makes the shared suggestion “Let’s walk.”"
+            }
+          ],
+          "words": [
+            { "text": "駅", "kana": "えき", "romaji": "eki", "meaning": "station" },
+            { "text": "まで", "kana": "まで", "romaji": "made", "meaning": "until; to" },
+            { "text": "一緒に", "kana": "いっしょに", "romaji": "issho ni", "meaning": "together" },
+            { "text": "（　）", "blank": true },
+            { "text": "。", "punctuation": true }
+          ],
+          "followUp": {
+            "id": "followup:mashou-1",
+            "kind": "cloze",
+            "prompt": "Follow-up check — Choose the form meaning “Let’s study”:",
+            "japanese": "図書館で日本語を（　）。",
+            "targetMeaning": "Let’s study Japanese at the library.",
+            "reading": "としょかんで にほんごを（　）。",
+            "gloss": "図書館で at the library · 日本語を Japanese",
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "勉強しましょう",
+                "lang": "ja",
+                "explanation": "That’s right! 勉強しましょう replaces ます with ましょう to suggest “Let’s study.”"
+              },
+              {
+                "id": "B",
+                "text": "勉強します",
+                "lang": "ja",
+                "explanation": "Not quite. 勉強します states “study / will study” rather than proposing “Let’s study.”"
+              },
+              {
+                "id": "C",
+                "text": "勉強しません",
+                "lang": "ja",
+                "explanation": "Not quite. 勉強しません is negative (“do not study”), not “Let’s study.”"
+              }
+            ],
+            "workedExample": {
+              "japanese": "図書館で日本語を勉強しましょう。",
+              "reading": "としょかんで にほんごを べんきょうしましょう。",
+              "english": "Let’s study Japanese at the library.",
+              "breakdown": "Step 1: Start from 勉強します (“study”). Step 2: Replace ます with ましょう → 勉強しましょう (“Let’s study”)."
+            },
+            "words": [
+              { "text": "図書館", "kana": "としょかん", "romaji": "toshokan", "meaning": "library" },
+              { "text": "で", "kana": "で", "romaji": "de", "meaning": "action location marker" },
+              { "text": "日本語", "kana": "にほんご", "romaji": "nihongo", "meaning": "Japanese language" },
+              { "text": "を", "kana": "を", "romaji": "o", "meaning": "direct object marker" },
+              { "text": "（　）", "blank": true },
+              { "text": "。", "punctuation": true }
+            ]
+          }
+        },
+        {
+          "id": "question:mashou-2",
+          "patternId": "grammar:mashou",
+          "kind": "comprehension",
+          "isFreshSentence": true,
+          "prompt": "What does this sentence mean?",
+          "japanese": "ここで少し休みましょう。",
+          "reading": "ここで すこし やすみましょう。",
+          "gloss": "ここで here · 少し a little · 休みましょう let’s rest",
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "Let’s rest here a little.",
+              "lang": "en",
+              "explanation": "That’s right! 休みましょう proposes resting together: “Let’s rest here a little.”"
+            },
+            {
+              "id": "B",
+              "text": "I rested here a little.",
+              "lang": "en",
+              "explanation": "Not quite. “Rested” would be 休みました; 休みましょう means “Let’s rest.”"
+            },
+            {
+              "id": "C",
+              "text": "Do you rest here?",
+              "lang": "en",
+              "explanation": "Not quite. That would be ここで休みますか; 休みましょう is a suggestion (“Let’s …”)."
+            }
+          ],
+          "words": [
+            { "text": "ここ", "kana": "ここ", "romaji": "koko", "meaning": "here" },
+            { "text": "で", "kana": "で", "romaji": "de", "meaning": "action location marker" },
+            { "text": "少し", "kana": "すこし", "romaji": "sukoshi", "meaning": "a little; a bit" },
+            { "text": "休みましょう", "kana": "やすみましょう", "romaji": "yasumimashou", "meaning": "let’s rest" },
+            { "text": "。", "punctuation": true }
+          ],
+          "followUp": {
+            "id": "followup:mashou-2",
+            "kind": "comprehension",
+            "prompt": "Follow-up check — What does this new sentence mean?",
+            "japanese": "新しい店に入りましょう。",
+            "reading": "あたらしい みせに はいりましょう。",
+            "gloss": "新しい店 new shop · に入りましょう let’s enter",
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "I do not enter the new shop.",
+                "lang": "en",
+                "explanation": "Not quite. That would be 入りません; 入りましょう suggests going in together."
+              },
+              {
+                "id": "B",
+                "text": "Is that a new shop?",
+                "lang": "en",
+                "explanation": "Not quite. 入りましょう is a verb suggestion (“Let’s enter”), not a question."
+              },
+              {
+                "id": "C",
+                "text": "Let’s go into the new shop.",
+                "lang": "en",
+                "explanation": "That’s right! 入りましょう replaces ます with ましょう: “Let’s go into the new shop.”"
+              }
+            ],
+            "workedExample": {
+              "japanese": "新しい店に入りましょう。",
+              "reading": "あたらしい みせに はいりましょう。",
+              "english": "Let’s go into the new shop.",
+              "breakdown": "Step 1: 新しい店に marks “into the new shop.” Step 2: Replace ます in 入ります with ましょう → 入りましょう (“Let’s enter”)."
+            },
+            "words": [
+              { "text": "新しい", "kana": "あたらしい", "romaji": "atarashii", "meaning": "new" },
+              { "text": "店", "kana": "みせ", "romaji": "mise", "meaning": "shop" },
+              { "text": "に", "kana": "に", "romaji": "ni", "meaning": "destination marker" },
+              { "text": "入りましょう", "kana": "はいりましょう", "romaji": "hairimashou", "meaning": "let’s enter" },
+              { "text": "。", "punctuation": true }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "grammar:masen-ka-invitation",
+      "order": 3,
+      "renshuuGrammarId": "338",
+      "renshuuMeaningIndex": 1,
+      "renshuuRef": "338#1",
+      "pattern": "[Verb ます-stem] ませんか",
+      "gloss": "Would you like to …? / Won’t you …? (polite invitation)",
+      "readingNote": "Using the negative question 〜ませんか softens an invitation (“Won’t you …?” / “Would you like to …?”). A natural positive reply is はい、〜ましょう.",
+      "summary": "To invite someone politely while leaving room for them to decide, use 〜ませんか (飲みませんか = “Would you like to drink …?”). It is softer than 〜ましょう, and the listener commonly accepts with はい、〜ましょう (“Yes, let’s!”).",
+      "subjectIds": [
+        "kanji:人",
+        "vocabulary:人"
+      ],
+      "examples": [
+        {
+          "id": "example:masen-ka-invitation-1",
+          "japanese": "A: 一緒にお茶を飲みませんか。 B: はい、飲みましょう。",
+          "reading": "A: いっしょに おちゃを のみませんか。 B: はい、のみましょう。",
+          "gloss": "一緒に together · お茶を tea · 飲みませんか would you like to drink · 飲みましょう let’s drink",
+          "english": "A: Would you like to drink tea together? / B: Yes, let’s!"
+        },
+        {
+          "id": "example:masen-ka-invitation-2",
+          "japanese": "A: 今日、一緒に図書館に行きませんか。 B: はい、行きましょう。",
+          "reading": "A: きょう、いっしょに としょかんに いきませんか。 B: はい、いきましょう。",
+          "gloss": "今日 today · 一緒に together · 図書館に to the library · 行きませんか would you like to go",
+          "english": "A: Would you like to go to the library together today? / B: Yes, let’s go!"
+        }
+      ],
+      "questions": [
+        {
+          "id": "question:masen-ka-invitation-1",
+          "patternId": "grammar:masen-ka-invitation",
+          "kind": "comprehension",
+          "isFreshSentence": false,
+          "prompt": "What does this short conversation mean?",
+          "japanese": "A: 一緒にお茶を飲みませんか。 B: はい、飲みましょう。",
+          "reading": "A: いっしょに おちゃを のみませんか。 B: はい、のみましょう。",
+          "gloss": "一緒に together · お茶 tea · 飲みませんか would you like to drink · 飲みましょう let’s drink",
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "A: Don’t you drink tea? / B: Yes, I drink it.",
+              "lang": "en",
+              "explanation": "Not quite. With 一緒に (“together”) and the reply 飲みましょう (“let’s drink”), 飲みませんか is a polite invitation, not a factual question."
+            },
+            {
+              "id": "B",
+              "text": "A: Would you like to drink tea together? / B: Yes, let’s!",
+              "lang": "en",
+              "explanation": "That’s right! 〜ませんか extends a polite invitation, and はい、〜ましょう accepts it enthusiastically."
+            },
+            {
+              "id": "C",
+              "text": "A: Did you drink tea? / B: No, I didn’t.",
+              "lang": "en",
+              "explanation": "Not quite. Neither speaker uses past tense; A is inviting B with 飲みませんか."
+            }
+          ],
+          "dialogue": [
+            {
+              "speaker": "A",
+              "japanese": "一緒にお茶を飲みませんか。",
+              "reading": "いっしょに おちゃを のみませんか。",
+              "words": [
+                { "text": "一緒に", "kana": "いっしょに", "romaji": "issho ni", "meaning": "together" },
+                { "text": "お茶", "kana": "おちゃ", "romaji": "ocha", "meaning": "tea" },
+                { "text": "を", "kana": "を", "romaji": "o", "meaning": "direct object marker" },
+                { "text": "飲みませんか", "kana": "のみませんか", "romaji": "nomimasen ka", "meaning": "would you like to drink?" },
+                { "text": "。", "punctuation": true }
+              ]
+            },
+            {
+              "speaker": "B",
+              "japanese": "はい、飲みましょう。",
+              "reading": "はい、のみましょう。",
+              "words": [
+                { "text": "はい", "kana": "はい", "romaji": "hai", "meaning": "yes" },
+                { "text": "、", "punctuation": true },
+                { "text": "飲みましょう", "kana": "のみましょう", "romaji": "nomimashou", "meaning": "let’s drink" },
+                { "text": "。", "punctuation": true }
+              ]
+            }
+          ],
+          "followUp": {
+            "id": "followup:masen-ka-invitation-1",
+            "kind": "comprehension",
+            "prompt": "Follow-up check — What does this new conversation mean?",
+            "japanese": "A: 公園を歩きませんか。 B: はい、歩きましょう。",
+            "reading": "A: こうえんを あるきませんか。 B: はい、あるきましょう。",
+            "gloss": "公園 park · 歩きませんか would you like to walk · 歩きましょう let’s walk",
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "A: Would you like to walk in the park? / B: Yes, let’s!",
+                "lang": "en",
+                "explanation": "That’s right! 歩きませんか invites B to walk in the park, and はい、歩きましょう accepts."
+              },
+              {
+                "id": "B",
+                "text": "A: Are you walking in the park? / B: No, I am resting.",
+                "lang": "en",
+                "explanation": "Not quite. A is making an invitation with 歩きませんか, and B accepts with はい、歩きましょう."
+              },
+              {
+                "id": "C",
+                "text": "A: Let’s not walk in the park. / B: Yes, let’s walk.",
+                "lang": "en",
+                "explanation": "Not quite. 〜ませんか is a polite invitation (“Would you like to …?”), not a negative suggestion."
+              }
+            ],
+            "workedExample": {
+              "japanese": "A: 公園を歩きませんか。 B: はい、歩きましょう。",
+              "reading": "A: こうえんを あるきませんか。 B: はい、あるきましょう。",
+              "english": "A: Would you like to walk in the park? / B: Yes, let’s!",
+              "breakdown": "Step 1: Speaker A uses verb stem + ませんか (歩きませんか) to invite politely. Step 2: Speaker B accepts with はい and 〜ましょう (歩きましょう)."
+            },
+            "dialogue": [
+              {
+                "speaker": "A",
+                "japanese": "公園を歩きませんか。",
+                "reading": "こうえんを あるきませんか。",
+                "words": [
+                  { "text": "公園", "kana": "こうえん", "romaji": "kouen", "meaning": "park" },
+                  { "text": "を", "kana": "を", "romaji": "o", "meaning": "path / area marker" },
+                  { "text": "歩きませんか", "kana": "あるきませんか", "romaji": "arukimasen ka", "meaning": "would you like to walk?" },
+                  { "text": "。", "punctuation": true }
+                ]
+              },
+              {
+                "speaker": "B",
+                "japanese": "はい、歩きましょう。",
+                "reading": "はい、あるきましょう。",
+                "words": [
+                  { "text": "はい", "kana": "はい", "romaji": "hai", "meaning": "yes" },
+                  { "text": "、", "punctuation": true },
+                  { "text": "歩きましょう", "kana": "あるきましょう", "romaji": "arukimashou", "meaning": "let’s walk" },
+                  { "text": "。", "punctuation": true }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "question:masen-ka-invitation-2",
+          "patternId": "grammar:masen-ka-invitation",
+          "kind": "cloze",
+          "isFreshSentence": true,
+          "prompt": "Choose the polite invitation ending for Speaker A:",
+          "japanese": "A: 今日、一緒に図書館に（　）。 B: はい、行きましょう。",
+          "targetMeaning": "A: Would you like to go to the library together today? / B: Yes, let’s go.",
+          "reading": "A: きょう、いっしょに としょかんに（　）。 B: はい、いきましょう。",
+          "gloss": "今日 today · 一緒に together · 図書館 library · 行きましょう let’s go",
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "行きました",
+              "lang": "ja",
+              "explanation": "Not quite. 行きました is past tense (“went”), which does not fit an invitation to go together."
+            },
+            {
+              "id": "B",
+              "text": "行きたいです",
+              "lang": "ja",
+              "explanation": "Not quite. 行きたいです states the speaker’s own wish (“I want to go”), whereas 〜ませんか invites the listener."
+            },
+            {
+              "id": "C",
+              "text": "行きませんか",
+              "lang": "ja",
+              "explanation": "That’s right! 行きませんか politely invites Speaker B (“Would you like to go together?”)."
+            }
+          ],
+          "dialogue": [
+            {
+              "speaker": "A",
+              "japanese": "今日、一緒に図書館に（　）。",
+              "reading": "きょう、いっしょに としょかんに（　）。",
+              "words": [
+                { "text": "今日", "kana": "きょう", "romaji": "kyou", "meaning": "today" },
+                { "text": "、", "punctuation": true },
+                { "text": "一緒に", "kana": "いっしょに", "romaji": "issho ni", "meaning": "together" },
+                { "text": "図書館", "kana": "としょかん", "romaji": "toshokan", "meaning": "library" },
+                { "text": "に", "kana": "に", "romaji": "ni", "meaning": "destination marker" },
+                { "text": "（　）", "blank": true },
+                { "text": "。", "punctuation": true }
+              ]
+            },
+            {
+              "speaker": "B",
+              "japanese": "はい、行きましょう。",
+              "reading": "はい、いきましょう。",
+              "words": [
+                { "text": "はい", "kana": "はい", "romaji": "hai", "meaning": "yes" },
+                { "text": "、", "punctuation": true },
+                { "text": "行きましょう", "kana": "いきましょう", "romaji": "ikimashou", "meaning": "let’s go" },
+                { "text": "。", "punctuation": true }
+              ]
+            }
+          ],
+          "followUp": {
+            "id": "followup:masen-ka-invitation-2",
+            "kind": "cloze",
+            "prompt": "Follow-up check — Choose the polite invitation ending for Speaker A:",
+            "japanese": "A: あの店でパンを（　）。 B: はい、食べましょう。",
+            "targetMeaning": "A: Would you like to eat bread at that shop? / B: Yes, let’s eat.",
+            "reading": "A: あの みせで パンを（　）。 B: はい、たべましょう。",
+            "gloss": "あの店で at that shop · パンを bread · 食べましょう let’s eat",
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "食べました",
+                "lang": "ja",
+                "explanation": "Not quite. 食べました is past tense (“ate”), not a polite invitation."
+              },
+              {
+                "id": "B",
+                "text": "食べませんか",
+                "lang": "ja",
+                "explanation": "That’s right! 食べませんか invites Speaker B politely (“Would you like to eat bread at that shop?”)."
+              },
+              {
+                "id": "C",
+                "text": "食べたいです",
+                "lang": "ja",
+                "explanation": "Not quite. 食べたいです expresses the speaker’s own desire (“I want to eat”), not an invitation to B."
+              }
+            ],
+            "workedExample": {
+              "japanese": "A: あの店でパンを食べませんか。 B: はい、食べましょう。",
+              "reading": "A: あの みせで パンを たべませんか。 B: はい、たべましょう。",
+              "english": "A: Would you like to eat bread at that shop? / B: Yes, let’s eat.",
+              "breakdown": "Step 1: Start from 食べます (“eat”). Step 2: Change ます to ませんか → 食べませんか (“Would you like to eat?”). Step 3: B accepts with はい、食べましょう."
+            },
+            "dialogue": [
+              {
+                "speaker": "A",
+                "japanese": "あの店でパンを（　）。",
+                "reading": "あの みせで パンを（　）。",
+                "words": [
+                  { "text": "あの", "kana": "あの", "romaji": "ano", "meaning": "that (over there)" },
+                  { "text": "店", "kana": "みせ", "romaji": "mise", "meaning": "shop" },
+                  { "text": "で", "kana": "で", "romaji": "de", "meaning": "action location marker" },
+                  { "text": "パン", "kana": "パン", "romaji": "pan", "meaning": "bread" },
+                  { "text": "を", "kana": "を", "romaji": "o", "meaning": "direct object marker" },
+                  { "text": "（　）", "blank": true },
+                  { "text": "。", "punctuation": true }
+                ]
+              },
+              {
+                "speaker": "B",
+                "japanese": "はい、食べましょう。",
+                "reading": "はい、たべましょう。",
+                "words": [
+                  { "text": "はい", "kana": "はい", "romaji": "hai", "meaning": "yes" },
+                  { "text": "、", "punctuation": true },
+                  { "text": "食べましょう", "kana": "たべましょう", "romaji": "tabemashou", "meaning": "let’s eat" },
+                  { "text": "。", "punctuation": true }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

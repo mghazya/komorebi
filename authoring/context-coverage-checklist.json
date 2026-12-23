@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "title": "Komorebi Practice in Context — Grammar Coverage Checklist",
-  "updatedAt": "2026-12-23T02:45:00.000Z",
+  "updatedAt": "2026-12-23T07:40:00.000Z",
   "policy": {
     "unitOfTracking": "Tracked by (renshuuGrammarId, meaningIndex) because a single Renshuu grammar ID can cover multiple distinct meanings/uses.",
     "taughtRule": "A grammar meaning is counted as taught (taught: true) ONLY when it is linked to at least one validated primary question and distinct follow-up exercise in a pack.",
@@ -230,15 +230,35 @@
       ],
       "questionsCount": 6,
       "followUpsCount": 6
+    },
+    {
+      "packId": "pack:beginner-12",
+      "title": "Beginner Pack 12",
+      "subtitle": "Action Desires & Polite Invitations",
+      "path": "./data/context-pack-12.json",
+      "status": "validated",
+      "patterns": [
+        "grammar:tai-desu",
+        "grammar:mashou",
+        "grammar:masen-ka-invitation"
+      ],
+      "renshuuMeaningsCovered": [
+        "renshuu:5#1",
+        "renshuu:337#1",
+        "renshuu:338#1"
+      ],
+      "questionsCount": 6,
+      "followUpsCount": 6
     }
   ],
   "summary": {
     "totalN5GrammarIds": 69,
     "totalN5Meanings": 147,
-    "taughtMeaningsCount": 39,
-    "distinctPatternsTaught": 33,
+    "taughtMeaningsCount": 42,
+    "distinctPatternsTaught": 36,
     "byStatus": {
-      "planned": 108,
+      "validated": 3,
+      "planned": 105,
       "live": 39
     },
     "flaggedMeaningsCount": 11
@@ -253,12 +273,20 @@
       "prerequisites": [
         "renshuu:735#1"
       ],
-      "linkedWords": [],
-      "packId": null,
-      "patternId": null,
-      "status": "planned",
-      "taught": false,
-      "exerciseIds": [],
+      "linkedWords": [
+        "vocabulary:本",
+        "vocabulary:外"
+      ],
+      "packId": "pack:beginner-12",
+      "patternId": "grammar:tai-desu",
+      "status": "validated",
+      "taught": true,
+      "exerciseIds": [
+        "question:tai-desu-1",
+        "followup:tai-desu-1",
+        "question:tai-desu-2",
+        "followup:tai-desu-2"
+      ],
       "sourcePolicy": "original-komorebi-content (local Renshuu export used only as structural ID/meaning planning reference; raw exports never uploaded)",
       "flags": []
     },
@@ -1874,12 +1902,19 @@
       "prerequisites": [
         "renshuu:735#1"
       ],
-      "linkedWords": [],
-      "packId": null,
-      "patternId": null,
-      "status": "planned",
-      "taught": false,
-      "exerciseIds": [],
+      "linkedWords": [
+        "vocabulary:入る"
+      ],
+      "packId": "pack:beginner-12",
+      "patternId": "grammar:mashou",
+      "status": "validated",
+      "taught": true,
+      "exerciseIds": [
+        "question:mashou-1",
+        "followup:mashou-1",
+        "question:mashou-2",
+        "followup:mashou-2"
+      ],
       "sourcePolicy": "original-komorebi-content (local Renshuu export used only as structural ID/meaning planning reference; raw exports never uploaded)",
       "flags": []
     },
@@ -1910,12 +1945,19 @@
       "prerequisites": [
         "renshuu:735#1"
       ],
-      "linkedWords": [],
-      "packId": null,
-      "patternId": null,
-      "status": "planned",
-      "taught": false,
-      "exerciseIds": [],
+      "linkedWords": [
+        "vocabulary:人"
+      ],
+      "packId": "pack:beginner-12",
+      "patternId": "grammar:masen-ka-invitation",
+      "status": "validated",
+      "taught": true,
+      "exerciseIds": [
+        "question:masen-ka-invitation-1",
+        "followup:masen-ka-invitation-1",
+        "question:masen-ka-invitation-2",
+        "followup:masen-ka-invitation-2"
+      ],
       "sourcePolicy": "original-komorebi-content (local Renshuu export used only as structural ID/meaning planning reference; raw exports never uploaded)",
       "flags": []
     },
