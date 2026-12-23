@@ -8,9 +8,17 @@ import { clampDashboardLevel } from './workspace-projection.mjs';
 
 /**
  * DOM-free Workspace Shell coordinator.
- * Owns URL hash routing, workspace view/filter/pagination state,
- * session mutual exclusion, unified leave-guard and beforeunload policy,
- * mobile quiz viewport sizing, and coalesced render scheduling.
+ * Owns:
+ * - routing and view state (URL hash, view, filter, search, dashboard/library level, pagination);
+ * - the leave guard (session mutual exclusion, leave confirmation, beforeunload);
+ * - the mobile quiz viewport;
+ * - coalesced render scheduling;
+ * - busy aggregation;
+ * - the `dispatch` command table (Study Session, Practice in Context, settings,
+ *   Progress Backup export and import, Cloud Account recovery, modal requests,
+ *   and Review Reminder);
+ * - injected browser ports;
+ * - `snapshot()` for Workspace Projection.
  */
 
 export const VIEWS = Object.freeze(['dashboard', 'library', 'guide', 'settings']);
@@ -476,10 +484,8 @@ export function createWorkspaceShell({
     }
   }
 
-  function parseNumberPayload(payload, key) {
-    const raw = (payload && typeof payload === 'object')
-      ? (payload.value ?? (key ? payload[key] : undefined))
-      : payload;
+  function parseNumberPayload(payload, key = 'value') {
+    const raw = payload?.[key];
     if (typeof raw === 'number') return raw;
     if (typeof raw === 'string' && raw.trim() !== '') return Number(raw);
     return NaN;
@@ -531,33 +537,60 @@ export function createWorkspaceShell({
     requestFocus('[data-action="continue-answer"]');
   }
 
+  const returnToDashboard = () => {
+    go('dashboard');
+  };
+  const startReviews = () => {
+    startStudySession({ mode: 'review' });
+  };
+
+  /**
+   * Command -> payload table (one payload shape per command):
+   * - Markup actions and data-* click bindings receive the element's dataset object:
+   *   nav: { nav }
+   *   set-filter: { filter }
+   *   library-page: { page }
+   *   context-practice: { pack }
+   *   lesson-jump: { lessonJump }
+   *   mark-known: { item }
+   *   view-subject: { item }
+   *   context-choice: { contextChoice }
+   *   context-word-help: { wordIndex }
+   *   set-batch-size: { batch }
+   *   set-daily-target: { dailyTarget }
+   *   set-review-batch-size: { reviewBatch }
+   * - Form and input bindings receive { value }:
+   *   search, library-level, dashboard-level, submit-answer, rename, set-days-studied
+   * - File import receives { file }:
+   *   import-backup
+   * - All other commands take no payload.
+   */
   const commands = {
     nav(payload) {
-      const target = typeof payload === 'string' ? payload : (payload?.view ?? payload?.nav);
-      go(target);
+      go(payload?.nav);
     },
     'set-filter'(payload) {
-      const nextFilter = typeof payload === 'string' ? payload : (payload?.filter ?? payload?.value);
-      setFilter(nextFilter);
+      setFilter(payload?.filter);
     },
     search(payload) {
-      const nextSearch = typeof payload === 'string' ? payload : (payload?.query ?? payload?.value ?? '');
-      setSearch(nextSearch);
+      setSearch(payload?.value ?? '');
       requestFocus('#search');
     },
     'library-page'(payload) {
-      const dir = typeof payload === 'string' ? payload : (payload?.page ?? payload?.direction);
-      const delta = dir === 'next' ? 1 : dir === 'prev' ? -1 : Number(dir) || 0;
+      const dir = payload?.page;
+      const delta = dir === 'next' ? 1 : dir === 'prev' ? -1 : 0;
+      if (!delta) return;
       stepLibraryPage(delta);
-      if (dir === 'next' || dir === 'prev') {
-        requestFocus(`[data-page="${dir}"]`);
-      }
+      requestFocus(`[data-page="${dir}"]`);
     },
     'library-level'(payload) {
-      const raw = (payload && typeof payload === 'object') ? (payload.level ?? payload.value) : payload;
-      if (raw === '' || raw == null) return;
-      const level = raw === 'all' ? 'all' : Number(raw);
-      if (level === 'all' || (Number.isInteger(level) && level >= 1)) {
+      if (payload?.value === 'all') {
+        setLibraryLevel('all');
+        requestFocus('#library-level');
+        return;
+      }
+      const level = parseNumberPayload(payload, 'value');
+      if (Number.isInteger(level) && level >= 1) {
         setLibraryLevel(level);
         requestFocus('#library-level');
       }
@@ -565,12 +598,8 @@ export function createWorkspaceShell({
     lessons() {
       startStudySession({ mode: 'lesson' });
     },
-    reviews() {
-      startStudySession({ mode: 'review' });
-    },
-    'resume-reviews'() {
-      startStudySession({ mode: 'review' });
-    },
+    reviews: startReviews,
+    'resume-reviews': startReviews,
     placement() {
       startStudySession({ mode: 'placement' });
     },
@@ -584,15 +613,10 @@ export function createWorkspaceShell({
       });
     },
     async 'context-practice'(payload) {
-      const packId = typeof payload === 'string' ? payload : (payload?.pack ?? payload?.packId);
-      await startContextPractice(packId);
+      await startContextPractice(payload?.pack);
     },
-    finish() {
-      go('dashboard');
-    },
-    'exit-session'() {
-      go('dashboard');
-    },
+    finish: returnToDashboard,
+    'exit-session': returnToDashboard,
     'toggle-wrapup'() {
       if (activeStudyView()?.mode !== 'review') return;
       const out = studySession?.toggleWrapUp?.();
@@ -605,21 +629,14 @@ export function createWorkspaceShell({
       stepLesson('prev');
     },
     'lesson-jump'(payload) {
-      const raw = (payload && typeof payload === 'object')
-        ? (payload.index ?? payload.lessonJump ?? payload.value)
-        : payload;
-      if (raw === '' || raw == null) return;
-      const idx = Number(raw);
+      const idx = parseNumberPayload(payload, 'lessonJump');
       if (!Number.isNaN(idx)) stepLesson(idx);
     },
     'toggle-info'() {
       if (activeStudyView()) studySession?.toggleInfo?.();
     },
     async 'submit-answer'(payload) {
-      const answer = (payload && typeof payload === 'object')
-        ? (payload.answer ?? payload.value ?? '')
-        : (payload ?? '');
-      await submitStudyAnswer({ answer, unknown: false });
+      await submitStudyAnswer({ answer: payload?.value ?? '', unknown: false });
     },
     async 'dont-know'() {
       await submitStudyAnswer({ answer: '', unknown: true });
@@ -637,7 +654,7 @@ export function createWorkspaceShell({
       if (activeStudyView()) studySession?.dismissMilestone?.();
     },
     async 'mark-known'(payload) {
-      const subjectId = typeof payload === 'string' ? payload : (payload?.item ?? payload?.id);
+      const subjectId = payload?.item;
       const curr = currentCurriculum();
       const subject = subjectId ? curr?.get?.(subjectId) : null;
       const p = profileStore?.view?.()?.profile;
@@ -676,9 +693,7 @@ export function createWorkspaceShell({
       notifyLevelUnlocked(out.levelUnlocked);
     },
     'context-choice'(payload) {
-      const choiceId = typeof payload === 'string'
-        ? payload
-        : (payload?.choice ?? payload?.contextChoice ?? payload?.value);
+      const choiceId = payload?.contextChoice;
       if (!choiceId) return;
       const out = contextPractice?.choose?.(choiceId);
       if (out?.ok) {
@@ -699,11 +714,7 @@ export function createWorkspaceShell({
       contextPractice?.toggleReading?.();
     },
     'context-word-help'(payload) {
-      const raw = (payload && typeof payload === 'object')
-        ? (payload.wordIndex ?? payload.index ?? payload.value)
-        : payload;
-      if (raw === '' || raw == null) return;
-      const idx = Number(raw);
+      const idx = parseNumberPayload(payload, 'wordIndex');
       if (!Number.isNaN(idx)) contextPractice?.setWordHelp?.(idx);
     },
     'close-context-word-help'() {
@@ -725,13 +736,12 @@ export function createWorkspaceShell({
       await setAllowedSetting(payload, 'reviewBatch', REVIEW_BATCH_SIZES, 'reviewBatchSize');
     },
     async rename(payload) {
-      const raw = (payload && typeof payload === 'object') ? (payload.name ?? payload.value) : payload;
-      const name = typeof raw === 'string' ? raw.trim() : '';
+      const name = typeof payload?.value === 'string' ? payload.value.trim() : '';
       if (!name) return;
       await saveSettingsUpdate((p) => ({ ...p, name }), 'Your name has been updated.');
     },
     async 'set-days-studied'(payload) {
-      const days = parseNumberPayload(payload, 'days');
+      const days = parseNumberPayload(payload, 'value');
       if (!Number.isInteger(days) || days < 0) return;
       await saveSettingsUpdate((p) => ({ ...p, daysStudied: days }), 'Total days studied has been updated.');
     },
@@ -744,7 +754,7 @@ export function createWorkspaceShell({
       toast('Your progress backup is ready.');
     },
     async 'import-backup'(payload) {
-      const file = (payload && typeof payload === 'object' && 'file' in payload) ? payload.file : payload;
+      const file = payload?.file;
       if (!file) return;
       const out = await profileStore?.importBackup?.(file);
       if (!out) return;
@@ -785,7 +795,7 @@ export function createWorkspaceShell({
       openModal('profiles');
     },
     'view-subject'(payload) {
-      const id = typeof payload === 'string' ? payload : (payload?.item ?? payload?.id);
+      const id = payload?.item;
       if (id) openModal('subject', { id });
     },
     async 'toggle-reminders'() {
@@ -801,17 +811,19 @@ export function createWorkspaceShell({
       stepDashboardLevel(1);
     },
     'dashboard-level'(payload) {
-      const requested = parseNumberPayload(payload, 'level');
+      const requested = parseNumberPayload(payload, 'value');
       if (!Number.isInteger(requested)) return;
       const bounds = dashboardBoundsFor(requested);
       if (bounds) setDashboardLevel(bounds.selectedLevel);
     },
   };
 
+  const BUSY_EXEMPT_COMMANDS = new Set(['search']);
+
   async function dispatch(command, payload) {
     const handler = Object.prototype.hasOwnProperty.call(commands, command) ? commands[command] : null;
     if (!handler) return { handled: false };
-    if (busy()) return { handled: true, busy: true };
+    if (busy() && !BUSY_EXEMPT_COMMANDS.has(command)) return { handled: true, busy: true };
     await handler(payload);
     return { handled: true };
   }

@@ -664,7 +664,7 @@ test('busy() aggregates Profile Store and active sessions only, with message pre
   // -> busy() is null and other commands dispatch normally
   contextPractice.setView({ active: false, busy: true, busyMessage: 'Opening practice pack…' });
   assert.equal(shell.busy(), null);
-  const dispatched = await shell.dispatch('set-filter', 'kanji');
+  const dispatched = await shell.dispatch('set-filter', { filter: 'kanji' });
   assert.deepEqual(dispatched, { handled: true });
   assert.equal(shell.state().filter, 'kanji');
 
@@ -810,7 +810,7 @@ test('dispatch returns {handled:false} for unknown commands and {handled:true, b
 
   // While busy, known commands are silently rejected with { handled: true, busy: true }
   profileStore.setView({ busy: true, busyMessage: 'Syncing…' });
-  assert.deepEqual(await shell.dispatch('nav', 'library'), { handled: true, busy: true });
+  assert.deepEqual(await shell.dispatch('nav', { nav: 'library' }), { handled: true, busy: true });
   assert.deepEqual(await shell.dispatch('lessons'), { handled: true, busy: true });
   assert.deepEqual(await shell.dispatch('not-a-real-command'), { handled: false });
   assert.equal(shell.state().view, 'dashboard');
@@ -819,9 +819,14 @@ test('dispatch returns {handled:false} for unknown commands and {handled:true, b
   assert.deepEqual(fakePorts.toasts, []);
   assert.equal(fakePorts.scrollTops, 0);
 
+  // search is exempt from busy rejection so typed text is preserved while the busy cover shows
+  assert.deepEqual(await shell.dispatch('search', { value: 'mountain' }), { handled: true });
+  assert.equal(shell.state().search, 'mountain');
+  assert.equal(renders, 1);
+
   // Once idle, nav handles the command
   profileStore.setView({ busy: false, busyMessage: null });
-  assert.deepEqual(await shell.dispatch('nav', 'library'), { handled: true });
+  assert.deepEqual(await shell.dispatch('nav', { nav: 'library' }), { handled: true });
   assert.equal(shell.state().view, 'library');
   assert.equal(fakePorts.scrollTops, 1);
 });
@@ -838,36 +843,36 @@ test('dispatch handles Study Library controls: set-filter, search, library-page,
   });
   shell.init();
 
-  assert.deepEqual(await shell.dispatch('set-filter', 'kanji'), { handled: true });
+  assert.deepEqual(await shell.dispatch('set-filter', { filter: 'kanji' }), { handled: true });
   assert.equal(shell.state().filter, 'kanji');
   assert.equal(shell.state().libraryPage, 0);
 
-  assert.deepEqual(await shell.dispatch('search', 'sun'), { handled: true });
+  assert.deepEqual(await shell.dispatch('search', { value: 'sun' }), { handled: true });
   assert.equal(shell.state().search, 'sun');
   assert.equal(fakePorts.focuses.at(-1), '#search');
 
-  assert.deepEqual(await shell.dispatch('library-page', 'next'), { handled: true });
+  assert.deepEqual(await shell.dispatch('library-page', { page: 'next' }), { handled: true });
   assert.equal(shell.state().libraryPage, 1);
   assert.equal(fakePorts.focuses.at(-1), '[data-page="next"]');
 
-  assert.deepEqual(await shell.dispatch('library-page', 'prev'), { handled: true });
+  assert.deepEqual(await shell.dispatch('library-page', { page: 'prev' }), { handled: true });
   assert.equal(shell.state().libraryPage, 0);
   assert.equal(fakePorts.focuses.at(-1), '[data-page="prev"]');
 
-  assert.deepEqual(await shell.dispatch('library-level', 2), { handled: true });
+  assert.deepEqual(await shell.dispatch('library-level', { value: '2' }), { handled: true });
   assert.equal(shell.state().libraryLevel, 2);
   assert.equal(shell.state().libraryPage, 0);
   assert.equal(fakePorts.focuses.at(-1), '#library-level');
 
-  assert.deepEqual(await shell.dispatch('library-level', 'all'), { handled: true });
+  assert.deepEqual(await shell.dispatch('library-level', { value: 'all' }), { handled: true });
   assert.equal(shell.state().libraryLevel, 'all');
   assert.equal(fakePorts.focuses.at(-1), '#library-level');
   assert.equal(renders, 6);
 
   // Invalid library-level payloads (empty string, null, 0) are ignored
-  assert.deepEqual(await shell.dispatch('library-level', ''), { handled: true });
-  assert.deepEqual(await shell.dispatch('library-level', null), { handled: true });
-  assert.deepEqual(await shell.dispatch('library-level', 0), { handled: true });
+  assert.deepEqual(await shell.dispatch('library-level', { value: '' }), { handled: true });
+  assert.deepEqual(await shell.dispatch('library-level', { value: null }), { handled: true });
+  assert.deepEqual(await shell.dispatch('library-level', { value: 0 }), { handled: true });
   assert.equal(shell.state().libraryLevel, 'all');
   assert.equal(renders, 6);
 });
@@ -925,8 +930,8 @@ test('dispatch handles session start and exit commands: lessons, reviews, resume
 
   // practice uses current library level (defaulting to learnerLevel), filter, search, and limit 10
   studySession.setView({ active: false });
-  await shell.dispatch('set-filter', 'kanji');
-  await shell.dispatch('search', 'One');
+  await shell.dispatch('set-filter', { filter: 'kanji' });
+  await shell.dispatch('search', { value: 'One' });
   assert.deepEqual(await shell.dispatch('practice'), { handled: true });
   assert.deepEqual(studySession.calls.at(-1), {
     method: 'start',
@@ -941,7 +946,7 @@ test('dispatch handles session start and exit commands: lessons, reviews, resume
 
   // practice with libraryLevel === 'all' passes all curriculum subjects
   studySession.setView({ active: false });
-  await shell.dispatch('library-level', 'all');
+  await shell.dispatch('library-level', { value: 'all' });
   assert.deepEqual(await shell.dispatch('practice'), { handled: true });
   assert.equal(studySession.calls.at(-1).opts.subjects.length, 3);
 
@@ -975,17 +980,17 @@ test('focus and scrollTop port requests during dispatch run after the coalesced 
   });
 
   // Navigation schedules render first, then scrollTop runs after render
-  await shell.dispatch('nav', 'library');
+  await shell.dispatch('nav', { nav: 'library' });
   assert.deepEqual(events, ['render', 'scrollTop']);
 
   // Library level change schedules render first, then focus runs after render
   events.length = 0;
-  await shell.dispatch('library-level', 2);
+  await shell.dispatch('library-level', { value: '2' });
   assert.deepEqual(events, ['render', 'focus:#library-level']);
 
   // Library pagination schedules render first, then focus runs after render
   events.length = 0;
-  await shell.dispatch('library-page', 'next');
+  await shell.dispatch('library-page', { page: 'next' });
   assert.deepEqual(events, ['render', 'focus:[data-page="next"]']);
 
   // Starting a Study Session schedules render first, then scrollTop runs after render
@@ -1095,7 +1100,7 @@ test('dispatch handles lesson stepping (next-lesson, previous-lesson, lesson-jum
 
   // lesson-jump jumps to index 2 and scrolls to top
   events.length = 0;
-  assert.deepEqual(await shell.dispatch('lesson-jump', 2), { handled: true });
+  assert.deepEqual(await shell.dispatch('lesson-jump', { lessonJump: '2' }), { handled: true });
   await flushRender();
   assert.equal(studySession.view().position, 2);
   assert.deepEqual(events, ['render', 'scrollTop']);
@@ -1109,14 +1114,14 @@ test('dispatch handles lesson stepping (next-lesson, previous-lesson, lesson-jum
 
   // Invalid lesson-jump payloads do nothing
   events.length = 0;
-  assert.deepEqual(await shell.dispatch('lesson-jump', ''), { handled: true });
-  assert.deepEqual(await shell.dispatch('lesson-jump', 99), { handled: true });
+  assert.deepEqual(await shell.dispatch('lesson-jump', { lessonJump: '' }), { handled: true });
+  assert.deepEqual(await shell.dispatch('lesson-jump', { lessonJump: '99' }), { handled: true });
   await flushRender();
   assert.equal(studySession.view().position, 1);
   assert.deepEqual(events, []);
 
   // Stepping past the last lesson transitions to quiz phase
-  await shell.dispatch('lesson-jump', { index: 2 });
+  await shell.dispatch('lesson-jump', { lessonJump: '2' });
   await shell.dispatch('next-lesson');
   await flushRender();
   assert.equal(studySession.view().phase, 'quiz');
@@ -1181,7 +1186,7 @@ test('dispatch handles submit-answer, dont-know, toggle-info, and continue-answe
 
   // If meaning is first, answer it and advance so we are on the reading question for the Retry check
   if (studySession.view().kind === 'meaning') {
-    await shell.dispatch('submit-answer', 'One');
+    await shell.dispatch('submit-answer', { value: 'One' });
     await shell.dispatch('continue-answer');
     await flushRender();
   }
@@ -1190,7 +1195,7 @@ test('dispatch handles submit-answer, dont-know, toggle-info, and continue-answe
   // 1. Empty answer fails and toasts notice without focusing continue
   fakePorts.toasts.length = 0;
   fakePorts.focuses.length = 0;
-  assert.deepEqual(await shell.dispatch('submit-answer', '   '), { handled: true });
+  assert.deepEqual(await shell.dispatch('submit-answer', { value: '   ' }), { handled: true });
   await flushRender();
   assert.equal(fakePorts.toasts.length, 1);
   assert.match(fakePorts.toasts[0], /Enter an answer/);
@@ -1201,7 +1206,7 @@ test('dispatch handles submit-answer, dont-know, toggle-info, and continue-answe
   fakePorts.toasts.length = 0;
   fakePorts.retryPrompts.length = 0;
   fakePorts.focuses.length = 0;
-  assert.deepEqual(await shell.dispatch('submit-answer', 'ひと'), { handled: true });
+  assert.deepEqual(await shell.dispatch('submit-answer', { value: 'ひと' }), { handled: true });
   await flushRender();
   assert.equal(studySession.view().feedback.retry, true);
   assert.equal(fakePorts.retryPrompts.length, 1);
@@ -1221,7 +1226,7 @@ test('dispatch handles submit-answer, dont-know, toggle-info, and continue-answe
   fakePorts.retryPrompts.length = 0;
   fakePorts.focuses.length = 0;
   const dismissalsBefore = fakePorts.retryDismissals;
-  assert.deepEqual(await shell.dispatch('submit-answer', 'に'), { handled: true });
+  assert.deepEqual(await shell.dispatch('submit-answer', { value: 'に' }), { handled: true });
   await flushRender();
   assert.equal(fakePorts.retryDismissals, dismissalsBefore + 1);
   assert.equal(studySession.view().feedback.correct, false);
@@ -1275,7 +1280,7 @@ test('dispatch toasts level unlock when a Review answer unlocks the next level',
   for (let i = 0; i < 2; i++) {
     const v = studySession.view();
     const ans = v.kind === 'reading' ? v.item.readings[0] : v.item.meaning;
-    await shell.dispatch('submit-answer', ans);
+    await shell.dispatch('submit-answer', { value: ans });
     await flushRender();
     if (i === 0) {
       await shell.dispatch('continue-answer');
@@ -1309,7 +1314,7 @@ test('dispatch auto-dismisses milestone after 3s on clock port and cancels timer
 
   const answerCurrent = async () => {
     const v = studySession.view();
-    await shell.dispatch('submit-answer', v.item.meaning);
+    await shell.dispatch('submit-answer', { value: v.item.meaning });
     await flushRender();
   };
 
@@ -1452,7 +1457,7 @@ test('dispatch mark-known enforces Guru guard, respects declined confirmation, a
   // 2. Declined confirmation changes nothing
   fakePorts.toasts.length = 0;
   fakePorts.setConfirm(false);
-  assert.deepEqual(await shell.dispatch('mark-known', 'r2'), { handled: true });
+  assert.deepEqual(await shell.dispatch('mark-known', { item: 'r2' }), { handled: true });
   await flushRender();
   assert.equal(fakePorts.confirms.length, 1);
   assert.match(fakePorts.confirms[0], /Mark “Stick” as Guru I\?/);
@@ -1515,7 +1520,7 @@ test('dispatch mark-known toasts level unlock when marking a Subject known unloc
   const { shell, profile, fakePorts, flushRender } = await createRealWorkspaceHarness({ subjects });
 
   fakePorts.setConfirm(true);
-  assert.deepEqual(await shell.dispatch('mark-known', 'k1'), { handled: true });
+  assert.deepEqual(await shell.dispatch('mark-known', { item: 'k1' }), { handled: true });
   await flushRender();
 
   assert.equal(profile().progress.k1.stage, 5);
@@ -1534,14 +1539,14 @@ test('dispatch mark-known stays silent on stale save and toasts notice on save f
 
   // Stale save -> silent, does not close modal
   setSaveOutcome({ ok: false, blocked: false, stale: true, notice: 'Ignored stale notice' });
-  assert.deepEqual(await shell.dispatch('mark-known', 'r1'), { handled: true });
+  assert.deepEqual(await shell.dispatch('mark-known', { item: 'r1' }), { handled: true });
   await flushRender();
   assert.deepEqual(fakePorts.toasts, []);
   assert.equal(fakePorts.modalCloses, 0);
 
   // Failed save -> toasts notice, does not close modal
   setSaveOutcome({ ok: false, blocked: false, stale: false, notice: 'Cloud is offline.' });
-  assert.deepEqual(await shell.dispatch('mark-known', 'r1'), { handled: true });
+  assert.deepEqual(await shell.dispatch('mark-known', { item: 'r1' }), { handled: true });
   await flushRender();
   assert.deepEqual(fakePorts.toasts, ['Cloud is offline.']);
   assert.equal(fakePorts.modalCloses, 0);
@@ -1573,7 +1578,7 @@ test('dispatch graduate-level handles declined and confirmed Placement graduatio
   while (studySession.view().phase === 'quiz') {
     const v = studySession.view();
     const ans = v.kind === 'reading' ? v.item.readings[0] : v.item.meaning;
-    await shell.dispatch('submit-answer', ans);
+    await shell.dispatch('submit-answer', { value: ans });
     await shell.dispatch('continue-answer');
     await flushRender();
   }
@@ -1786,7 +1791,7 @@ test('dispatch handles Practice in Context choose -> Follow-up -> Worked Example
   // 1. Wrong primary choice -> awaiting Follow-up, focuses start-context-followup after render
   events.length = 0;
   fakePorts.focuses.length = 0;
-  assert.deepEqual(await shell.dispatch('context-choice', 'B'), { handled: true });
+  assert.deepEqual(await shell.dispatch('context-choice', { contextChoice: 'B' }), { handled: true });
   await flushRender();
   assert.equal(contextPractice.view().canStartFollowUp, true);
   assert.equal(contextPractice.view().feedback.correct, false);
@@ -1804,7 +1809,7 @@ test('dispatch handles Practice in Context choose -> Follow-up -> Worked Example
   // 3. Wrong Follow-up choice -> shows Worked Example and focuses next-context-question after render
   events.length = 0;
   fakePorts.focuses.length = 0;
-  assert.deepEqual(await shell.dispatch('context-choice', { choice: 'B' }), { handled: true });
+  assert.deepEqual(await shell.dispatch('context-choice', { contextChoice: 'B' }), { handled: true });
   await flushRender();
   assert.equal(contextPractice.view().canAdvance, true);
   assert.ok(contextPractice.view().feedback.workedExample);
@@ -1833,11 +1838,11 @@ test('dispatch handles Practice in Context Word Help open/close and reading togg
   assert.equal(contextPractice.view().activeWordHelp, null);
   assert.equal(contextPractice.view().wordHelp.activeWord, null);
 
-  // Open Word Help via numeric payload (0) and ignore empty/invalid payloads
-  assert.deepEqual(await shell.dispatch('context-word-help', 0), { handled: true });
+  // Open Word Help via dataset shape ({ wordIndex: '0' }) and ignore empty/invalid payloads
+  assert.deepEqual(await shell.dispatch('context-word-help', { wordIndex: '0' }), { handled: true });
   await flushRender();
   assert.equal(contextPractice.view().activeWordHelp, 0);
-  assert.deepEqual(await shell.dispatch('context-word-help', ''), { handled: true });
+  assert.deepEqual(await shell.dispatch('context-word-help', { wordIndex: '' }), { handled: true });
   assert.deepEqual(await shell.dispatch('context-word-help', { wordIndex: 'abc' }), { handled: true });
   await flushRender();
   assert.equal(contextPractice.view().activeWordHelp, 0);
@@ -1872,7 +1877,7 @@ test('dispatch next-context-question scrolls to top on advance/complete and toas
   assert.equal(fakePorts.scrollTops, scrollsBefore);
 
   // Answer Q1 correctly and advance to Q2 -> scrolls to top after render
-  await shell.dispatch('context-choice', 'A');
+  await shell.dispatch('context-choice', { contextChoice: 'A' });
   await flushRender();
   events.length = 0;
   fakePorts.toasts.length = 0;
@@ -1884,7 +1889,7 @@ test('dispatch next-context-question scrolls to top on advance/complete and toas
 
   // Answer Q2 correctly and complete -> saves, toasts any save notice, and scrolls to top after render
   setSaveOutcome({ ok: true, blocked: false, stale: false, notice: 'Saved to cloud.' });
-  await shell.dispatch('context-choice', 'A');
+  await shell.dispatch('context-choice', { contextChoice: 'A' });
   await flushRender();
   events.length = 0;
   fakePorts.toasts.length = 0;
@@ -1904,12 +1909,12 @@ test('dispatch next-context-question stays silent when completion save is stale'
   await flushRender();
 
   // Complete Q1 and advance to Q2
-  await shell.dispatch('context-choice', 'A');
+  await shell.dispatch('context-choice', { contextChoice: 'A' });
   await shell.dispatch('next-context-question');
   await flushRender();
 
   // Answer Q2 and return a stale save outcome
-  await shell.dispatch('context-choice', 'A');
+  await shell.dispatch('context-choice', { contextChoice: 'A' });
   await flushRender();
   setSaveOutcome({ ok: false, blocked: false, stale: true, notice: 'Ignored stale notice' });
   fakePorts.toasts.length = 0;
@@ -1925,10 +1930,10 @@ test('dispatch next-context-question stays silent when completion save is stale'
 test('dispatch set-batch-size, set-daily-target, and set-review-batch-size accept only allowed Profile values', async () => {
   const { shell, profile, fakePorts, flushRender } = await createRealWorkspaceHarness({ subjects: [] });
 
-  // Allowed values save to the real Profile Store (including 0 for unlimited/all and stringified/object payloads)
-  assert.deepEqual(await shell.dispatch('set-batch-size', 10), { handled: true });
-  assert.deepEqual(await shell.dispatch('set-daily-target', 0), { handled: true });
-  assert.deepEqual(await shell.dispatch('set-review-batch-size', { value: 20 }), { handled: true });
+  // Allowed values save to the real Profile Store (including 0 for unlimited/all)
+  assert.deepEqual(await shell.dispatch('set-batch-size', { batch: '10' }), { handled: true });
+  assert.deepEqual(await shell.dispatch('set-daily-target', { dailyTarget: '0' }), { handled: true });
+  assert.deepEqual(await shell.dispatch('set-review-batch-size', { reviewBatch: '20' }), { handled: true });
   await flushRender();
   assert.equal(profile().settings.batchSize, 10);
   assert.equal(profile().settings.dailyLessonTarget, 0);
@@ -1937,13 +1942,13 @@ test('dispatch set-batch-size, set-daily-target, and set-review-batch-size accep
 
   // Disallowed values (out-of-list numbers, floats, strings, empty string, null, booleans) are rejected without saving
   for (const bad of [0, 4, 99, -5, 3.5, '', '   ', null, undefined, false, 'abc']) {
-    assert.deepEqual(await shell.dispatch('set-batch-size', bad), { handled: true });
+    assert.deepEqual(await shell.dispatch('set-batch-size', { batch: bad }), { handled: true });
   }
   for (const bad of [1, 12, -1, 10.5, '', '   ', null, undefined, false, 'abc']) {
-    assert.deepEqual(await shell.dispatch('set-daily-target', bad), { handled: true });
+    assert.deepEqual(await shell.dispatch('set-daily-target', { dailyTarget: bad }), { handled: true });
   }
   for (const bad of [5, 15, -10, 20.5, '', '   ', null, undefined, false, 'abc']) {
-    assert.deepEqual(await shell.dispatch('set-review-batch-size', bad), { handled: true });
+    assert.deepEqual(await shell.dispatch('set-review-batch-size', { reviewBatch: bad }), { handled: true });
   }
   await flushRender();
   assert.equal(profile().settings.batchSize, 10);
@@ -1957,14 +1962,14 @@ test('dispatch rename and set-days-studied validate input, save to Profile Store
 
   // Blank, whitespace, or non-string names are rejected without saving or toasting
   for (const bad of ['', '   ', null, undefined, 123]) {
-    assert.deepEqual(await shell.dispatch('rename', bad), { handled: true });
+    assert.deepEqual(await shell.dispatch('rename', { value: bad }), { handled: true });
   }
   await flushRender();
   assert.equal(profile().name, initialName);
   assert.deepEqual(fakePorts.toasts, []);
 
   // Trimmed non-empty name saves and toasts
-  assert.deepEqual(await shell.dispatch('rename', '  Hana  '), { handled: true });
+  assert.deepEqual(await shell.dispatch('rename', { value: '  Hana  ' }), { handled: true });
   await flushRender();
   assert.equal(profile().name, 'Hana');
   assert.deepEqual(fakePorts.toasts, ['Your name has been updated.']);
@@ -1972,19 +1977,19 @@ test('dispatch rename and set-days-studied validate input, save to Profile Store
   // Negative, fractional, non-numeric, or blank days-studied values are rejected
   fakePorts.toasts.length = 0;
   for (const bad of [-1, 2.5, '3.5', '12abc', '', '   ', null, undefined, false, NaN, Infinity]) {
-    assert.deepEqual(await shell.dispatch('set-days-studied', bad), { handled: true });
+    assert.deepEqual(await shell.dispatch('set-days-studied', { value: bad }), { handled: true });
   }
   await flushRender();
   assert.equal(profile().daysStudied, undefined);
   assert.deepEqual(fakePorts.toasts, []);
 
   // Non-negative integer (0 or positive, number or numeric string) saves and toasts
-  assert.deepEqual(await shell.dispatch('set-days-studied', '0'), { handled: true });
+  assert.deepEqual(await shell.dispatch('set-days-studied', { value: '0' }), { handled: true });
   await flushRender();
   assert.equal(profile().daysStudied, 0);
   assert.deepEqual(fakePorts.toasts, ['Total days studied has been updated.']);
 
-  assert.deepEqual(await shell.dispatch('set-days-studied', 42), { handled: true });
+  assert.deepEqual(await shell.dispatch('set-days-studied', { value: 42 }), { handled: true });
   await flushRender();
   assert.equal(profile().daysStudied, 42);
   assert.deepEqual(fakePorts.toasts, [
@@ -2017,13 +2022,13 @@ test('settings commands apply real Profile Store save outcomes (stale, ok notice
     });
 
     // Save once so storage is populated, then mutate storage as if another tab saved
-    assert.deepEqual(await shell.dispatch('set-batch-size', 10), { handled: true });
+    assert.deepEqual(await shell.dispatch('set-batch-size', { batch: '10' }), { handled: true });
     const otherTabData = JSON.parse(storage.getItem(GUEST_STORAGE_KEY));
     otherTabData.profiles[0].name = 'Other Tab';
     storage.setItem(GUEST_STORAGE_KEY, JSON.stringify(otherTabData));
 
     fakePorts.toasts.length = 0;
-    assert.deepEqual(await shell.dispatch('rename', 'This Tab'), { handled: true });
+    assert.deepEqual(await shell.dispatch('rename', { value: 'This Tab' }), { handled: true });
     assert.deepEqual(fakePorts.toasts, [], 'stale settings save must not toast');
     assert.equal(ownerNotices.length, 1);
     assert.equal(profileStore.view().profile.name, 'Other Tab');
@@ -2049,7 +2054,7 @@ test('settings commands apply real Profile Store save outcomes (stale, ok notice
       ports: fakePorts.ports,
     });
 
-    assert.deepEqual(await shell.dispatch('rename', 'Sora'), { handled: true });
+    assert.deepEqual(await shell.dispatch('rename', { value: 'Sora' }), { handled: true });
     assert.equal(profileStore.view().profile.name, 'Sora');
     assert.equal(fakePorts.toasts.length, 1);
     assert.match(fakePorts.toasts[0], /Your browser could not save/);
@@ -2087,15 +2092,15 @@ test('settings commands apply real Profile Store save outcomes (stale, ok notice
     });
 
     // Start an in-flight settings save so the real Profile Store is genuinely busy
-    const pendingSave = shell.dispatch('rename', 'First');
+    const pendingSave = shell.dispatch('rename', { value: 'First' });
     assert.ok(shell.busy(), 'shell must report busy while cloud save is in flight');
 
     // While busy, all settings commands are silently rejected without saving or toasting
-    assert.deepEqual(await shell.dispatch('set-batch-size', 3), { handled: true, busy: true });
-    assert.deepEqual(await shell.dispatch('set-daily-target', 10), { handled: true, busy: true });
-    assert.deepEqual(await shell.dispatch('set-review-batch-size', 50), { handled: true, busy: true });
-    assert.deepEqual(await shell.dispatch('rename', 'Kai'), { handled: true, busy: true });
-    assert.deepEqual(await shell.dispatch('set-days-studied', 12), { handled: true, busy: true });
+    assert.deepEqual(await shell.dispatch('set-batch-size', { batch: '3' }), { handled: true, busy: true });
+    assert.deepEqual(await shell.dispatch('set-daily-target', { dailyTarget: '10' }), { handled: true, busy: true });
+    assert.deepEqual(await shell.dispatch('set-review-batch-size', { reviewBatch: '50' }), { handled: true, busy: true });
+    assert.deepEqual(await shell.dispatch('rename', { value: 'Kai' }), { handled: true, busy: true });
+    assert.deepEqual(await shell.dispatch('set-days-studied', { value: '12' }), { handled: true, busy: true });
     assert.equal(cloudSaveCalls, 1);
     assert.deepEqual(fakePorts.toasts, []);
 
@@ -2128,7 +2133,7 @@ test('settings commands apply real Profile Store save outcomes (stale, ok notice
       ports: fakePorts.ports,
     });
 
-    assert.deepEqual(await shell.dispatch('set-batch-size', 10), { handled: true });
+    assert.deepEqual(await shell.dispatch('set-batch-size', { batch: '10' }), { handled: true });
     assert.equal(fakePorts.toasts.length, 1);
     assert.match(fakePorts.toasts[0], /Resolve cloud sync first/);
   }
@@ -2142,8 +2147,8 @@ test('dispatch export serializes a parseable Progress Backup, calls download wit
     progress: { r1: { stage: 2, availableAt: 1_500_000 } },
   });
 
-  await shell.dispatch('rename', 'Aoi Tanaka!');
-  await shell.dispatch('set-batch-size', 10);
+  await shell.dispatch('rename', { value: 'Aoi Tanaka!' });
+  await shell.dispatch('set-batch-size', { batch: '10' });
   await flushRender();
   fakePorts.toasts.length = 0;
 
@@ -2284,20 +2289,16 @@ test('dispatch routes modal commands through the openModal port: account, change
   assert.deepEqual(await shell.dispatch('account'), { handled: true });
   assert.deepEqual(await shell.dispatch('change-password'), { handled: true });
   assert.deepEqual(await shell.dispatch('profiles'), { handled: true });
-  assert.deepEqual(await shell.dispatch('view-subject', 'k-1'), { handled: true });
   assert.deepEqual(await shell.dispatch('view-subject', { item: 'r-ground' }), { handled: true });
-  assert.deepEqual(await shell.dispatch('view-subject', { id: 'v-one' }), { handled: true });
   // Empty or missing subject id is ignored
   assert.deepEqual(await shell.dispatch('view-subject', {}), { handled: true });
-  assert.deepEqual(await shell.dispatch('view-subject', ''), { handled: true });
+  assert.deepEqual(await shell.dispatch('view-subject', { item: '' }), { handled: true });
 
   assert.deepEqual(fakePorts.modals, [
     { name: 'account', payload: undefined },
     { name: 'account', payload: { mode: 'new-password' } },
     { name: 'profiles', payload: undefined },
-    { name: 'subject', payload: { id: 'k-1' } },
     { name: 'subject', payload: { id: 'r-ground' } },
-    { name: 'subject', payload: { id: 'v-one' } },
   ]);
 });
 
@@ -2406,22 +2407,22 @@ test('dispatch handles dashboard-level within learner bounds and steps from clam
   });
 
   // Valid level within [1, 2]
-  assert.deepEqual(await shell.dispatch('dashboard-level', 1), { handled: true });
+  assert.deepEqual(await shell.dispatch('dashboard-level', { value: '1' }), { handled: true });
   assert.equal(shell.state().dashboardLevel, 1);
   assert.equal(renders, 1);
 
   // Above learnerLevel clamps to learnerLevel (2)
-  assert.deepEqual(await shell.dispatch('dashboard-level', { level: 3 }), { handled: true });
+  assert.deepEqual(await shell.dispatch('dashboard-level', { value: '3' }), { handled: true });
   assert.equal(shell.state().dashboardLevel, 2);
   assert.equal(renders, 2);
 
   // Below minLevel clamps to minLevel (1)
-  assert.deepEqual(await shell.dispatch('dashboard-level', 0), { handled: true });
+  assert.deepEqual(await shell.dispatch('dashboard-level', { value: '0' }), { handled: true });
   assert.equal(shell.state().dashboardLevel, 1);
   assert.equal(renders, 3);
 
   // Invalid payload is ignored
-  assert.deepEqual(await shell.dispatch('dashboard-level', 'abc'), { handled: true });
+  assert.deepEqual(await shell.dispatch('dashboard-level', { value: 'abc' }), { handled: true });
   assert.equal(shell.state().dashboardLevel, 1);
   assert.equal(renders, 3);
 
@@ -2522,24 +2523,24 @@ test('dispatch import-backup delegates to profileStore and toasts failures or cl
   });
 
   // Missing file is a no-op
-  assert.deepEqual(await shell.dispatch('import-backup', null), { handled: true });
+  assert.deepEqual(await shell.dispatch('import-backup', { file: null }), { handled: true });
   assert.equal(importedFiles.length, 0);
 
   // Guest success does not toast (owner-change hook announces it)
   const fileA = { name: 'backup.json' };
-  assert.deepEqual(await shell.dispatch('import-backup', fileA), { handled: true });
+  assert.deepEqual(await shell.dispatch('import-backup', { file: fileA }), { handled: true });
   assert.deepEqual(importedFiles, [fileA]);
   assert.deepEqual(toasts, []);
 
   // Guest failure toasts the error notice
   nextOutcome = { ok: false, notice: 'Invalid backup file.' };
-  assert.deepEqual(await shell.dispatch('import-backup', fileA), { handled: true });
+  assert.deepEqual(await shell.dispatch('import-backup', { file: fileA }), { handled: true });
   assert.deepEqual(toasts, ['Invalid backup file.']);
 
   // Cloud success toasts the confirmation notice
   mode = 'cloud';
   nextOutcome = { ok: true, notice: 'Imported into your cloud account.' };
-  assert.deepEqual(await shell.dispatch('import-backup', fileA), { handled: true });
+  assert.deepEqual(await shell.dispatch('import-backup', { file: fileA }), { handled: true });
   assert.deepEqual(toasts, ['Invalid backup file.', 'Imported into your cloud account.']);
 });
 

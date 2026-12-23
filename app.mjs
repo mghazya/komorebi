@@ -77,12 +77,9 @@ const ports = {
   dismissRetry: () => dismissRetryTooltip(),
   scrollTop: () => window.scrollTo(0, 0),
   openModal: (name, payload) => {
-    if (name === 'account') openAccount(typeof payload === 'string' ? payload : payload?.mode);
+    if (name === 'account') openAccount(payload?.mode);
     else if (name === 'profiles') openProfiles();
-    else if (name === 'subject') {
-      const id = typeof payload === 'string' ? payload : (payload?.item ?? payload?.id);
-      if (id) openSubject(id);
-    }
+    else if (name === 'subject' && payload?.id) openSubject(payload.id);
   },
   closeModal: (name) => {
     const modal = $('#modal');
@@ -166,8 +163,8 @@ function subjectDetails(item, context='detail') {
 function openSubject(id) {
   const item=curriculum.get(id); if(!item)return;
   const modal=$('#modal');modal.className='subject-dialog';modal.innerHTML=`<button class="modal-close" data-close aria-label="Close subject">${icon('close')}</button><span id="modal-title" class="sr-only">${esc(item.meaning)} details</span>${subjectDetails(item)}`;modal.showModal(); $('[data-close]',modal).onclick=()=>modal.close();
-  modal.querySelectorAll('[data-action="mark-known"]').forEach(b=>b.onclick=()=>{const id=b.dataset.item;if(id)shell.dispatch('mark-known',id);});
-  modal.querySelectorAll('[data-action="view-subject"]').forEach(b=>b.onclick=()=>{const id=b.dataset.item;if(id)shell.dispatch('view-subject',id);});
+  modal.querySelectorAll('[data-action="mark-known"]').forEach(b=>b.onclick=()=>{shell.dispatch('mark-known',{...b.dataset});});
+  modal.querySelectorAll('[data-action="view-subject"]').forEach(b=>b.onclick=()=>{shell.dispatch('view-subject',{...b.dataset});});
 }
 function openProfiles() {
  const pv = profileStore.view();
@@ -211,20 +208,20 @@ function dismissRetryTooltip() {
 const appRoot = $('#app');
 const CLICK_HANDLERS = [
   ['[data-action]', (el) => shell.dispatch(el.dataset.action, { ...el.dataset })],
-  ['[data-nav]', (el) => shell.dispatch('nav', el.dataset.nav)],
-  ['.brand', (_el, event) => { event.preventDefault(); shell.dispatch('nav', 'dashboard'); }],
+  ['[data-nav]', (el) => shell.dispatch('nav', { ...el.dataset })],
+  ['.brand', (_el, event) => { event.preventDefault(); shell.dispatch('nav', { nav: 'dashboard' }); }],
   ['.skip-link', (_el, event) => { event.preventDefault(); const main = $('#main'); main.focus(); main.scrollIntoView({ block: 'start' }); }],
-  ['[data-filter]', (el) => shell.dispatch('set-filter', el.dataset.filter)],
+  ['[data-filter]', (el) => shell.dispatch('set-filter', { ...el.dataset })],
   ['[data-page]', async (el) => {
-    const out = await shell.dispatch('library-page', el.dataset.page);
+    const out = await shell.dispatch('library-page', { ...el.dataset });
     if (out.handled && !out.busy) afterRender(() => $('.library-count')?.scrollIntoView({ block: 'nearest' }));
   }],
-  ['[data-item]', (el) => shell.dispatch('view-subject', el.dataset.item)],
-  ['[data-batch]', (el) => shell.dispatch('set-batch-size', Number(el.dataset.batch))],
-  ['[data-daily-target]', (el) => shell.dispatch('set-daily-target', Number(el.dataset.dailyTarget))],
-  ['[data-review-batch]', (el) => shell.dispatch('set-review-batch-size', Number(el.dataset.reviewBatch))],
-  ['[data-lesson-jump]', (el) => shell.dispatch('lesson-jump', Number(el.dataset.lessonJump))],
-  ['[data-context-choice]', (el) => shell.dispatch('context-choice', el.dataset.contextChoice)],
+  ['[data-item]', (el) => shell.dispatch('view-subject', { ...el.dataset })],
+  ['[data-batch]', (el) => shell.dispatch('set-batch-size', { ...el.dataset })],
+  ['[data-daily-target]', (el) => shell.dispatch('set-daily-target', { ...el.dataset })],
+  ['[data-review-batch]', (el) => shell.dispatch('set-review-batch-size', { ...el.dataset })],
+  ['[data-lesson-jump]', (el) => shell.dispatch('lesson-jump', { ...el.dataset })],
+  ['[data-context-choice]', (el) => shell.dispatch('context-choice', { ...el.dataset })],
 ];
 const CLICK_SELECTOR = CLICK_HANDLERS.map(([selector]) => selector).join(', ');
 
@@ -243,12 +240,11 @@ appRoot.addEventListener('change', (event) => {
   const target = event.target;
   if (!target) return;
   if (target.id === 'library-level') {
-    shell.dispatch('library-level', target.value === 'all' ? 'all' : Number(target.value));
+    shell.dispatch('library-level', { value: target.value });
   } else if (target.id === 'dashboard-level-select') {
-    const val = Number(target.value);
-    if (!Number.isNaN(val)) shell.dispatch('dashboard-level', val);
+    shell.dispatch('dashboard-level', { value: target.value });
   } else if (target.id === 'import-file') {
-    shell.dispatch('import-backup', target.files?.[0]);
+    shell.dispatch('import-backup', { file: target.files?.[0] });
   }
 });
 
@@ -258,13 +254,13 @@ appRoot.addEventListener('submit', (event) => {
   if (form.id === 'answer-form') {
     event.preventDefault();
     const inputEl = $('#answer');
-    shell.dispatch('submit-answer', inputEl ? inputEl.value : '');
+    shell.dispatch('submit-answer', { value: inputEl ? inputEl.value : '' });
   } else if (form.id === 'rename-form') {
     event.preventDefault();
-    shell.dispatch('rename', $('#profile-name').value);
+    shell.dispatch('rename', { value: $('#profile-name').value });
   } else if (form.id === 'days-studied-form') {
     event.preventDefault();
-    shell.dispatch('set-days-studied', $('#days-studied-input').value);
+    shell.dispatch('set-days-studied', { value: $('#days-studied-input').value });
   }
 });
 
@@ -276,7 +272,7 @@ appRoot.addEventListener('input', (event) => {
   } else if (target.id === 'search') {
     const pos = target.selectionStart;
     const end = target.selectionEnd;
-    shell.dispatch('search', target.value);
+    shell.dispatch('search', { value: target.value });
     afterRender(() => {
       const input = $('#search');
       if (!input) return;
