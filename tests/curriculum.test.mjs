@@ -62,9 +62,11 @@ test('createCurriculum returns an immutable Curriculum with empty defaults and L
   assert.deepEqual(empty.failedLevels, []);
   assert.deepEqual(empty.counts, { total: 0, radical: 0, kanji: 0, vocabulary: 0 });
   assert.equal(empty.knownIds.size, 0);
+  assert.deepEqual([...empty.knownIds], []);
   assert.deepEqual(empty.warnings, []);
-  assert.equal(empty.datasetVersion, '');
-  assert.deepEqual(empty.levelOptions, { levels: [], loadedLevels: [] });
+  assert.equal(empty.version, '');
+  assert.equal('datasetVersion' in empty, false);
+  assert.equal('levelOptions' in empty, false);
   assert.equal(empty.nextLevelAfter(1), undefined);
   assert.equal(empty.resolveImage('./data/radicals/barb.svg'), null);
 
@@ -74,7 +76,7 @@ test('createCurriculum returns an immutable Curriculum with empty defaults and L
     availableLevels: [1, 2, 3],
     loadedLevels: [1, 2],
     failedLevels: [3],
-    datasetVersion: 'v-test',
+    version: 'v-test',
     warnings: ['sample warning'],
     images: new Map([['./data/radicals/barb.svg', barbUrl]]),
   });
@@ -87,22 +89,34 @@ test('createCurriculum returns an immutable Curriculum with empty defaults and L
   assert.deepEqual(curriculum.loadedLevels, [1, 2]);
   assert.deepEqual(curriculum.failedLevels, [3]);
   assert.deepEqual(curriculum.counts, { total: 5, radical: 2, kanji: 2, vocabulary: 1 });
+  assert.equal(Object.isFrozen(curriculum.knownIds), true);
+  assert.equal(curriculum.knownIds.size, 5);
   assert.equal(curriculum.knownIds.has('kanji:一'), true);
   assert.equal(curriculum.knownIds.has('missing:id'), false);
+  assert.deepEqual([...curriculum.knownIds], FIXTURE_SUBJECTS.map((s) => s.id));
+  assert.equal(curriculum.knownIds.add, undefined);
+  assert.equal(curriculum.knownIds.delete, undefined);
+  assert.throws(() => curriculum.knownIds.add('kanji:extra'), TypeError);
+  assert.throws(() => curriculum.knownIds.delete('kanji:一'), TypeError);
+  assert.equal(curriculum.knownIds.size, 5);
+  assert.equal(curriculum.knownIds.has('kanji:一'), true);
+  assert.equal(curriculum.knownIds.has('kanji:extra'), false);
   assert.deepEqual(curriculum.warnings, ['sample warning']);
-  assert.equal(curriculum.datasetVersion, 'v-test');
-  assert.deepEqual(curriculum.levelOptions, { levels: [1, 2, 3], loadedLevels: [1, 2] });
+  assert.equal(curriculum.version, 'v-test');
+  assert.equal('datasetVersion' in curriculum, false);
+  assert.equal('levelOptions' in curriculum, false);
   assert.equal(curriculum.nextLevelAfter(1), 2);
   assert.equal(curriculum.nextLevelAfter(2), 3);
   assert.equal(curriculum.nextLevelAfter(3), undefined);
   assert.equal(curriculum.resolveImage('./data/radicals/barb.svg'), barbUrl);
   assert.equal(curriculum.resolveImage('./data/radicals/unknown.svg'), null);
 
+  const engineLevelOptions = { levels: curriculum.availableLevels, loadedLevels: curriculum.loadedLevels };
   const now = 1762300000000;
   const freshProfile = newProfile('Fresh', 'fresh-1');
   assert.equal(
     curriculum.learnerLevel(freshProfile),
-    learnerLevel(FIXTURE_SUBJECTS, freshProfile, curriculum.levelOptions)
+    learnerLevel(FIXTURE_SUBJECTS, freshProfile, engineLevelOptions)
   );
   assert.equal(curriculum.learnerLevel(freshProfile), 1);
 
@@ -124,7 +138,7 @@ test('createCurriculum returns an immutable Curriculum with empty defaults and L
   };
   assert.equal(
     curriculum.learnerLevel(advancedProfile),
-    learnerLevel(FIXTURE_SUBJECTS, advancedProfile, curriculum.levelOptions)
+    learnerLevel(FIXTURE_SUBJECTS, advancedProfile, engineLevelOptions)
   );
   assert.equal(curriculum.learnerLevel(advancedProfile), 2);
   assert.deepEqual(
@@ -260,11 +274,12 @@ test('loadCurriculum reports integrity-failed levels while loading others, skips
   const curriculum = await loadCurriculum({ fetch: fakeFetch, digest: fakeDigest, concurrency: 2 });
 
   assert.equal(Object.isFrozen(curriculum), true);
-  assert.equal(curriculum.datasetVersion, '2026-test');
+  assert.equal(curriculum.version, '2026-test');
+  assert.equal('datasetVersion' in curriculum, false);
+  assert.equal('levelOptions' in curriculum, false);
   assert.deepEqual(curriculum.availableLevels, [1, 2, 3]);
   assert.deepEqual(curriculum.loadedLevels, [1, 3]);
   assert.deepEqual(curriculum.failedLevels, [2]);
-  assert.deepEqual(curriculum.levelOptions, { levels: [1, 2, 3], loadedLevels: [1, 3] });
 
   // Duplicate kanji:一 from level 3 was skipped; level 1 original kept
   assert.deepEqual(
@@ -288,7 +303,13 @@ test('loadCurriculum reports integrity-failed levels while loading others, skips
   // Level-aware queries work on the loaded Curriculum
   assert.equal(curriculum.nextLevelAfter(1), 2);
   const profile = newProfile('Test', 'test-1');
-  assert.equal(curriculum.learnerLevel(profile), learnerLevel(curriculum.subjects, profile, curriculum.levelOptions));
+  assert.equal(
+    curriculum.learnerLevel(profile),
+    learnerLevel(curriculum.subjects, profile, {
+      levels: curriculum.availableLevels,
+      loadedLevels: curriculum.loadedLevels,
+    })
+  );
   const now = 1762300000000;
   assert.deepEqual(
     curriculum.statusOf(curriculum.get('kanji:三'), profile, now),

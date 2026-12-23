@@ -165,7 +165,7 @@ export async function loadCurriculum({ fetch = globalThis.fetch?.bind(globalThis
     }
   });
   return createCurriculum({
-    datasetVersion: manifest.datasetVersion,
+    version: manifest.datasetVersion,
     subjects,
     availableLevels: manifest.levels.map((l) => l.level),
     loadedLevels,
@@ -212,9 +212,14 @@ export function createCurriculum(data = {}) {
       { total: subjects.length }
     )
   );
-  const knownIds = new Set(subjects.map((subject) => subject.id));
+  const knownIdSet = new Set(subjects.map((subject) => subject.id));
+  const knownIds = Object.freeze({
+    has: (id) => knownIdSet.has(id),
+    get size() { return knownIdSet.size; },
+    [Symbol.iterator]: () => knownIdSet.values(),
+  });
   const warnings = Object.freeze([...(data.warnings || [])]);
-  const datasetVersion = typeof data.datasetVersion === 'string' ? data.datasetVersion : '';
+  const version = typeof data.version === 'string' ? data.version : '';
   const levelOptions = Object.freeze({ levels: availableLevels, loadedLevels });
   const imageMap = new Map(data.images || []);
 
@@ -233,8 +238,7 @@ export function createCurriculum(data = {}) {
     counts,
     knownIds,
     warnings,
-    datasetVersion,
-    levelOptions,
+    version,
     learnerLevel,
     statusOf,
     nextLevelAfter,
