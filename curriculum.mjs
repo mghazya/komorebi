@@ -212,11 +212,10 @@ export function createCurriculum(data = {}) {
       { total: subjects.length }
     )
   );
-  const knownIdSet = new Set(subjects.map((subject) => subject.id));
   const knownIds = Object.freeze({
-    has: (id) => knownIdSet.has(id),
-    get size() { return knownIdSet.size; },
-    [Symbol.iterator]: () => knownIdSet.values(),
+    has: (id) => byId.has(id),
+    get size() { return byId.size; },
+    [Symbol.iterator]: () => byId.keys(),
   });
   const warnings = Object.freeze([...(data.warnings || [])]);
   const version = typeof data.version === 'string' ? data.version : '';
