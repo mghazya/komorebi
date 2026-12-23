@@ -4,6 +4,7 @@ import {
   REVIEW_BATCH_SIZES,
   serializeBackup,
 } from './profile.mjs';
+import { clampDashboardLevel } from './workspace-projection.mjs';
 
 /**
  * DOM-free Workspace Shell coordinator.
@@ -245,6 +246,21 @@ export function createWorkspaceShell({
     return { view, filter, search, dashboardLevel, libraryLevel, libraryPage };
   }
 
+  function snapshot({ now = clock.now(), draftAnswer = '' } = {}) {
+    const profileView = profileStore?.view?.() || null;
+    const profile = profileView?.profile || null;
+    return {
+      curriculum: currentCurriculum(),
+      profile: profileView,
+      shell: { ...state(), libraryPageSize },
+      studySession: studySession?.view?.() || null,
+      contextPractice: contextPractice?.view?.() || null,
+      contextCatalog: profile && contextPractice?.catalog ? contextPractice.catalog(profile) : null,
+      now,
+      draftAnswer: String(draftAnswer ?? ''),
+    };
+  }
+
   function init() {
     const startView = viewFromHash(location?.hash);
     view = startView || 'dashboard';
@@ -445,13 +461,8 @@ export function createWorkspaceShell({
     const profile = profileStore?.view?.()?.profile;
     if (!activeCurriculum || !profile) return;
     const learnerLevel = activeCurriculum.learnerLevel(profile);
-    const availableLevels = (activeCurriculum.availableLevels.length ? activeCurriculum.availableLevels : [learnerLevel])
-      .filter((level) => level <= learnerLevel);
-    const minLevel = availableLevels[0] || 1;
-    const currentLevel = dashboardLevel == null || dashboardLevel > learnerLevel || dashboardLevel < minLevel
-      ? learnerLevel
-      : dashboardLevel;
-    const nextLevel = currentLevel + delta;
+    const { minLevel, selectedLevel } = clampDashboardLevel(dashboardLevel, activeCurriculum, learnerLevel);
+    const nextLevel = selectedLevel + delta;
     if (nextLevel >= minLevel && nextLevel <= learnerLevel) {
       setDashboardLevel(nextLevel);
     }
@@ -772,6 +783,16 @@ export function createWorkspaceShell({
     'next-dashboard-level'() {
       stepDashboardLevel(1);
     },
+    'dashboard-level'(payload) {
+      const requested = parseNumberPayload(payload, 'level');
+      if (!Number.isInteger(requested)) return;
+      const activeCurriculum = currentCurriculum();
+      const profile = profileStore?.view?.()?.profile;
+      if (!activeCurriculum || !profile) return;
+      const learnerLevel = activeCurriculum.learnerLevel(profile);
+      const { selectedLevel } = clampDashboardLevel(requested, activeCurriculum, learnerLevel);
+      setDashboardLevel(selectedLevel);
+    },
   };
 
   async function dispatch(command, payload) {
@@ -784,6 +805,7 @@ export function createWorkspaceShell({
 
   return {
     state,
+    snapshot,
     busy,
     dispatch,
     init,

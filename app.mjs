@@ -1,7 +1,8 @@
 import { createReviewNotifications } from './notifications.mjs';
 import { PUSH_PUBLIC_KEY } from './push-config.mjs';
-import { newProfile, stats, toHiragana, matchesSearch, levelProgress, hasPassed, daysStudiedOf, reviewForecast, studyHabitMilestones, dailyLessonPacing, srsTiers } from './engine.mjs';
+import { newProfile, stats, toHiragana, hasPassed, daysStudiedOf } from './engine.mjs';
 import { createWorkspaceShell, createRenderScheduler, installQuizViewport } from './workspace-shell.mjs';
+import { projectWorkspace } from './workspace-projection.mjs';
 import { createProfileStore, batchSizeOf, reviewBatchSizeOf, dailyLessonTargetOf, unknownProgressIds } from './profile.mjs';
 import { createCurriculum, loadCurriculum } from './curriculum.mjs';
 import { createStudySession } from './study-session.mjs';
@@ -155,44 +156,18 @@ function render() {
   const prevEnd = matchesActiveAnswer ? prevAns.selectionEnd : null;
   const draftAnswer = matchesActiveAnswer && (!sv.feedback || sv.feedback.retry) ? (prevAns.value || '') : '';
   const nextGrammarPack = sv?.phase === 'done' && sv.mode === 'review' ? contextPractice.catalog(p).nextPack : null;
-  const { view, filter, dashboardLevel } = shell.state();
+  const { view } = shell.state();
   let mainContent = '';
   if (sv) {
     mainContent = renderStudySession(sv, { draftAnswer, nextGrammarPack, resolveSubject: curriculum.get, resolveImage: curriculum.resolveImage, canMarkKnown: sv.phase === 'learn' ? !hasPassed(p.progress[sv.item.id]) : false });
   } else if (cv) {
     mainContent = renderContextSession(cv, { resolveImage: curriculum.resolveImage });
   } else if (view === 'dashboard') {
-    const availableLevels = (curriculum.availableLevels.length ? curriculum.availableLevels : [level]).filter((l) => l <= level);
-    const minLevel = availableLevels[0] || 1;
-    let selectedLevel = dashboardLevel;
-    if (selectedLevel == null || selectedLevel > level || selectedLevel < minLevel) {
-      selectedLevel = level;
-      shell.setDashboardLevel(level, { silent: true });
-    }
-    const filteredSubjects = curriculum.subjects.filter((subject) => subject.level === selectedLevel && subject.type === filter);
-    mainContent = renderDashboard({
-      selectedLevel,
-      learnerLevel: level,
-      availableLevels,
-      nextLevel: curriculum.nextLevelAfter(selectedLevel),
-      failedLevels: curriculum.failedLevels,
-      filter,
-      stats: s,
-      levelProgress: levelProgress(curriculum.subjects, p, selectedLevel),
-      dailyPacing: dailyLessonPacing(p, s, now),
-      srsTiers: srsTiers(s),
-      forecast: reviewForecast(p, now),
-      milestones: studyHabitMilestones(p, now),
-      subjects: filteredSubjects,
-      resumableReview: studySession.view().resumableReview,
-      contextCatalog: contextPractice.catalog(p),
-      now,
-    }, {
-      resolveImage: curriculum.resolveImage,
-      resolveStatus: (subject) => curriculum.statusOf(subject, p, now),
-    });
+    const projected = projectWorkspace(shell.snapshot({ now, draftAnswer }));
+    mainContent = renderDashboard(projected.props, { resolveImage: curriculum.resolveImage });
   } else if (view === 'library') {
-    mainContent = library();
+    const projected = projectWorkspace(shell.snapshot({ now, draftAnswer }));
+    mainContent = renderStudyLibrary(projected.props, { resolveImage: curriculum.resolveImage });
   } else if (view === 'guide') {
     mainContent = renderGuide();
   } else {
@@ -234,40 +209,6 @@ function render() {
    }
   });
  }
-}
-function libraryItems() {
- const lvl=shell.state().libraryLevel??curriculum.learnerLevel(profile());
- return curriculum.subjects.filter(i=>(lvl==='all'||i.level===lvl));
-}
-function library() {
- const currentProfile = profile();
- const now = Date.now();
- const learner = curriculum.learnerLevel(currentProfile);
- const availableLevels = curriculum.availableLevels;
- let { libraryLevel, filter, search } = shell.state();
- if (libraryLevel !== null && libraryLevel !== 'all' && availableLevels.length && !availableLevels.includes(libraryLevel)) {
-  libraryLevel = learner;
-  shell.setLibraryLevel(learner, { silent: true });
- }
- const selectedLevel = libraryLevel ?? learner;
- const filtered = libraryItems().filter((subject) => (filter === 'all' || subject.type === filter) && matchesSearch(subject, search));
- const { page } = shell.clampLibraryPage(filtered.length);
- const start = page * LIBRARY_PAGE_SIZE;
- const shown = filtered.slice(start, start + LIBRARY_PAGE_SIZE);
- return renderStudyLibrary({
-  page,
-  pageSize: LIBRARY_PAGE_SIZE,
-  totalSubjects: curriculum.counts.total,
-  filteredCount: filtered.length,
-  loadedLevelsCount: curriculum.loadedLevels.length || 1,
-  availableLevels,
-  failedLevels: curriculum.failedLevels,
-  selectedLevel,
-  learnerLevel: learner,
-  filter,
-  search,
-  subjects: shown.map((subject) => ({ subject, status: curriculum.statusOf(subject, currentProfile, now) })),
- }, { resolveImage: curriculum.resolveImage });
 }
 function subjectDetails(item, context='detail') {
   return renderSubjectDetails(item, {
@@ -351,7 +292,7 @@ function bind(){
  document.querySelectorAll('[data-review-batch]').forEach(b=>b.onclick=()=>shell.dispatch('set-review-batch-size',Number(b.dataset.reviewBatch)));
  if($('#dashboard-level-select'))$('#dashboard-level-select').onchange=e=>{
   const val=Number(e.target.value);
-  if(!Number.isNaN(val))shell.setDashboardLevel(val);
+  if(!Number.isNaN(val))shell.dispatch('dashboard-level',val);
  };
  document.querySelectorAll('[data-lesson-jump]').forEach(b=>{
   b.onclick=()=>{

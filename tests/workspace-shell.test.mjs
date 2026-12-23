@@ -8,6 +8,7 @@ import {
   quizViewport,
   installQuizViewport,
 } from '../workspace-shell.mjs';
+import { projectWorkspace } from '../workspace-projection.mjs';
 import { createCurriculum } from '../curriculum.mjs';
 import { createStudySession } from '../study-session.mjs';
 import { createContextPractice } from '../context.mjs';
@@ -2370,4 +2371,101 @@ test('dispatch handles prev-dashboard-level and next-dashboard-level within lear
   assert.deepEqual(await shell.dispatch('next-dashboard-level'), { handled: true });
   assert.equal(shell.state().dashboardLevel, 3);
   assert.equal(renders, 4);
+});
+
+test('dispatch handles dashboard-level within learner bounds and steps from clamped value', async () => {
+  const subjects = [
+    { id: 'k1', type: 'kanji', level: 1, character: '一', meaning: 'One', meanings: ['One'] },
+    { id: 'k2', type: 'kanji', level: 2, character: '二', meaning: 'Two', meanings: ['Two'] },
+    { id: 'k3', type: 'kanji', level: 3, character: '三', meaning: 'Three', meanings: ['Three'] },
+  ];
+  const curriculum = createCurriculum({ subjects, availableLevels: [1, 2, 3], loadedLevels: [1, 2, 3] });
+  const profileStore = createFakeProfileStore({
+    profile: { progress: { k1: { stage: 5 } } }, // learnerLevel is 2
+  });
+  let renders = 0;
+
+  const shell = createWorkspaceShell({
+    win: createFakeBrowser().win,
+    profileStore,
+    getCurriculum: () => curriculum,
+    onRender: () => { renders++; },
+  });
+
+  // Valid level within [1, 2]
+  assert.deepEqual(await shell.dispatch('dashboard-level', 1), { handled: true });
+  assert.equal(shell.state().dashboardLevel, 1);
+  assert.equal(renders, 1);
+
+  // Above learnerLevel clamps to learnerLevel (2)
+  assert.deepEqual(await shell.dispatch('dashboard-level', { level: 3 }), { handled: true });
+  assert.equal(shell.state().dashboardLevel, 2);
+  assert.equal(renders, 2);
+
+  // Below minLevel clamps to minLevel (1)
+  assert.deepEqual(await shell.dispatch('dashboard-level', 0), { handled: true });
+  assert.equal(shell.state().dashboardLevel, 1);
+  assert.equal(renders, 3);
+
+  // Invalid payload is ignored
+  assert.deepEqual(await shell.dispatch('dashboard-level', 'abc'), { handled: true });
+  assert.equal(shell.state().dashboardLevel, 1);
+  assert.equal(renders, 3);
+
+  // Stepping from an out-of-range raw dashboardLevel uses the clamped value
+  shell.setDashboardLevel(0, { silent: true });
+  assert.deepEqual(await shell.dispatch('next-dashboard-level'), { handled: true });
+  assert.equal(shell.state().dashboardLevel, 2);
+
+  shell.setDashboardLevel(5, { silent: true });
+  assert.deepEqual(await shell.dispatch('prev-dashboard-level'), { handled: true });
+  assert.equal(shell.state().dashboardLevel, 1);
+});
+
+test('shell.snapshot returns plain data without store or session handles and feeds projectWorkspace', () => {
+  const now = Date.UTC(2026, 11, 23, 12, 0, 0);
+  const subjects = [
+    { id: 'r1', type: 'radical', level: 1, character: '一', meaning: 'Ground', meanings: ['Ground'] },
+    { id: 'k1', type: 'kanji', level: 1, character: '一', meaning: 'One', meanings: ['One'], readings: ['いち'] },
+  ];
+  const curriculum = createCurriculum({ subjects, availableLevels: [1], loadedLevels: [1] });
+  const profile = newProfile('Aki');
+  const profileStore = createFakeProfileStore({ mode: 'guest', profile });
+  const studySession = createFakeSession({ active: false, resumableReview: { remainingCount: 2 } });
+  const contextCatalog = { totalPacks: 1, completedCount: 0, packs: [{ id: 'p1', title: 'Pack 1', label: 'L1' }] };
+  const contextPractice = {
+    ...createFakeSession({ active: false }),
+    catalog: () => contextCatalog,
+  };
+
+  const shell = createWorkspaceShell({
+    win: createFakeBrowser().win,
+    profileStore,
+    studySession,
+    contextPractice,
+    getCurriculum: () => curriculum,
+    libraryPageSize: 24,
+  });
+
+  const snap = shell.snapshot({ now, draftAnswer: 'いち' });
+  assert.equal(snap.curriculum, curriculum);
+  assert.deepEqual(snap.profile, profileStore.view());
+  assert.equal(typeof snap.profile.setView, 'undefined');
+  assert.equal(typeof snap.studySession.start, 'undefined');
+  assert.equal(typeof snap.studySession.view, 'undefined');
+  assert.equal(typeof snap.contextPractice.open, 'undefined');
+  assert.equal(typeof snap.contextPractice.catalog, 'undefined');
+  assert.deepEqual(snap.studySession, { active: false, resumableReview: { remainingCount: 2 } });
+  assert.deepEqual(snap.contextPractice, { active: false });
+  assert.deepEqual(snap.contextCatalog, contextCatalog);
+  assert.equal(snap.shell.view, 'dashboard');
+  assert.equal(snap.shell.libraryPageSize, 24);
+  assert.equal(snap.now, now);
+  assert.equal(snap.draftAnswer, 'いち');
+
+  const projected = projectWorkspace(snap);
+  assert.equal(projected.screen, 'dashboard');
+  assert.equal(projected.props.selectedLevel, 1);
+  assert.deepEqual(projected.props.resumableReview, { remainingCount: 2 });
+  assert.deepEqual(projected.props.contextCatalog, contextCatalog);
 });
