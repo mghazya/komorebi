@@ -2013,3 +2013,90 @@ test('Study Session notifies onChange on every state transition', async () => {
   assert.equal(gradOut.ok, true);
   assert.deepEqual(hPlace.changes.at(-1).completion.graduateCandidates, []);
 });
+
+test('Review checkpoint is saved under the session owner when the profile switches before forced leave, including after resume', async () => {
+  const nowVal = 1_700_000_000_000;
+  const items = [
+    { id: 'rad-1', type: 'radical', level: 1, character: '一', meaning: 'Ground', meanings: ['Ground'] },
+    { id: 'rad-2', type: 'radical', level: 1, character: '二', meaning: 'Two', meanings: ['Two'] },
+    { id: 'rad-3', type: 'radical', level: 1, character: '三', meaning: 'Three', meanings: ['Three'] },
+  ];
+  const profileA = newProfile('Learner A', 'prof-a');
+  const profileB = newProfile('Learner B', 'prof-b');
+  for (const item of items) {
+    profileA.progress[item.id] = makeDueProgress(1, 1000, nowVal);
+    profileB.progress[item.id] = makeDueProgress(1, 1000, nowVal);
+  }
+
+  const reviewStore = createMemoryReviewStore();
+  const h = makeHarness({
+    items,
+    profile: profileA,
+    reviewStore,
+    nowValue: nowVal,
+  });
+
+  // 1. Start a Review as Learner Profile A and answer one Subject
+  const started = h.controller.start({ mode: 'review' });
+  assert.equal(started.ok, true);
+  const firstSubject = h.controller.view().item;
+  const sub1 = await h.controller.submitAnswer({ answer: firstSubject.meaning });
+  assert.equal(sub1.ok, true);
+  await h.controller.continueAnswer();
+  assert.equal(h.controller.view().progress.finishedCount, 1);
+  assert.equal(h.controller.view().progress.remaining, 2);
+
+  // 2. Switch the owner to B before forced leave (the way the owner-change hook does)
+  h.setProfile(profileB);
+  const forcedLeave1 = h.controller.leave({ force: true });
+  assert.equal(forcedLeave1.ok, true);
+
+  // Checkpoint is stored for A, not B
+  assert.equal(reviewStore.getItem('komorebi.review-session.prof-b'), null);
+  const storedA1 = JSON.parse(reviewStore.getItem('komorebi.review-session.prof-a'));
+  assert.equal(storedA1.profileId, 'prof-a');
+  assert.deepEqual(storedA1.finished, [firstSubject.id]);
+  assert.equal(storedA1.queue.length, 2);
+
+  // B is offered no resumable Review
+  assert.equal(h.controller.view().resumableReview, null);
+
+  // Switching back to A offers the resume
+  h.setProfile(profileA);
+  assert.deepEqual(h.controller.view().resumableReview, {
+    remainingCount: 2,
+    startedAt: nowVal,
+    wrappingUp: false,
+  });
+
+  // 3. Resume as A, answer another Subject, then switch to B before forced leave again
+  const resumed = h.controller.start({ mode: 'review' });
+  assert.equal(resumed.ok, true);
+  assert.equal(resumed.view.progress.finishedCount, 1);
+  const secondSubject = h.controller.view().item;
+  const sub2 = await h.controller.submitAnswer({ answer: secondSubject.meaning });
+  assert.equal(sub2.ok, true);
+  await h.controller.continueAnswer();
+  assert.equal(h.controller.view().progress.finishedCount, 2);
+  assert.equal(h.controller.view().progress.remaining, 1);
+
+  h.setProfile(profileB);
+  const forcedLeave2 = h.controller.leave({ force: true });
+  assert.equal(forcedLeave2.ok, true);
+
+  // Still stored for A with updated progress, never for B
+  assert.equal(reviewStore.getItem('komorebi.review-session.prof-b'), null);
+  const storedA2 = JSON.parse(reviewStore.getItem('komorebi.review-session.prof-a'));
+  assert.equal(storedA2.profileId, 'prof-a');
+  assert.deepEqual(storedA2.finished, [firstSubject.id, secondSubject.id]);
+  assert.equal(storedA2.queue.length, 1);
+  assert.equal(h.controller.view().resumableReview, null);
+
+  // Switching back to A offers the updated resume
+  h.setProfile(profileA);
+  assert.deepEqual(h.controller.view().resumableReview, {
+    remainingCount: 1,
+    startedAt: nowVal,
+    wrappingUp: false,
+  });
+});

@@ -254,7 +254,7 @@ export function createStudySession(adapters = {}) {
 
   function writeReviewCheckpoint() {
     if (!session || session.mode !== 'review' || session.phase !== 'quiz') return false;
-    const profileId = getProfile()?.id;
+    const profileId = session.profileId;
     if (!profileId) return false;
     try {
       const data = {
@@ -489,10 +489,11 @@ export function createStudySession(adapters = {}) {
     });
   }
 
-  function createSessionState({ mode, phase, selected, unstarted = [], activeIds = [], queue = [] }) {
+  function createSessionState({ mode, phase, selected, unstarted = [], activeIds = [], queue = [], profileId = null }) {
     return {
       mode,
       phase,
+      profileId,
       savingReason: null,
       selected: [...selected],
       unstarted: [...unstarted],
@@ -531,6 +532,7 @@ export function createStudySession(adapters = {}) {
           ...createSessionState({
             mode: 'review',
             phase: 'quiz',
+            profileId: saved.profileId,
             selected: saved.selected,
             unstarted: saved.unstarted,
             activeIds: Array.isArray(saved.data.activeIds) ? saved.data.activeIds : [],
@@ -614,7 +616,15 @@ export function createStudySession(adapters = {}) {
       }
       queue = shuffleWithRandom(queueSubjects.flatMap((subject) => questionsForSubject(subject)), random);
     }
-    session = createSessionState({ mode, phase, selected, unstarted, activeIds, queue });
+    session = createSessionState({
+      mode,
+      phase,
+      profileId: getProfile()?.id ?? null,
+      selected,
+      unstarted,
+      activeIds,
+      queue,
+    });
     if (mode === 'placement') {
       session.placementLevel = placementLevel;
       session.placementExpected = queue.map((q) => ({ id: q.id, kind: q.kind }));
@@ -851,7 +861,7 @@ export function createStudySession(adapters = {}) {
       }
       session.phase = 'done';
       if (session.mode === 'review') {
-        evictReviewStore(getProfile()?.id);
+        evictReviewStore(session.profileId);
       }
     } else if (session.mode === 'review' && session.phase === 'quiz') {
       writeReviewCheckpoint();
