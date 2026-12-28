@@ -1209,10 +1209,17 @@ test('every data-action rendered across all workspace screens is handled by Work
   };
 
   const projections = [
-    // Dashboard: regular Review + guest chrome + busy cover
+    // Dashboard: regular Review + guest chrome + busy cover (with prev/next level targets)
     {
       screen: 'dashboard',
-      props: makeDashboardInput({ resumableReview: null }),
+      props: makeDashboardInput({
+        selectedLevel: 2,
+        learnerLevel: 3,
+        availableLevels: [1, 2, 3],
+        prevLevel: 1,
+        nextLevel: 3,
+        resumableReview: null,
+      }),
       chrome: baseChrome,
       busy: { message: 'Saving your progress…' },
     },
@@ -1231,10 +1238,10 @@ test('every data-action rendered across all workspace screens is handled by Work
       },
       busy: null,
     },
-    // Study Library + cloud guest-transfer chrome
+    // Study Library + cloud guest-transfer chrome (multi-page with absolute prev/next targets)
     {
       screen: 'library',
-      props: makeLibraryInput(),
+      props: makeLibraryInput({ page: 1, pageSize: 48, filteredCount: 100, prevPage: 0, nextPage: 2 }),
       chrome: {
         ...baseChrome,
         view: 'library',
@@ -1480,15 +1487,36 @@ test('every data-action rendered across all workspace screens is handled by Work
     },
   ];
 
-  const actions = new Set();
+  const parseDataset = (attrs) => {
+    const data = {};
+    for (const m of attrs.matchAll(/\bdata-([a-z0-9-]+)="([^"]*)"/g)) {
+      const key = m[1].replace(/-([a-z0-9])/g, (_, ch) => ch.toUpperCase());
+      data[key] = m[2];
+    }
+    return data;
+  };
+
+  const actions = new Map();
+  const pagedDatasets = [];
   for (const projection of projections) {
     const html = renderPage(projection);
-    for (const match of html.matchAll(/\bdata-action="([^"]+)"/g)) {
-      actions.add(match[1]);
+    for (const tag of html.matchAll(/<[^>]+>/g)) {
+      const attrs = tag[0];
+      if (/\bdata-action="/.test(attrs)) {
+        const dataset = parseDataset(attrs);
+        if (dataset.action && !actions.has(dataset.action)) {
+          actions.set(dataset.action, dataset);
+        }
+      } else if (/\bdata-page="/.test(attrs)) {
+        pagedDatasets.push(parseDataset(attrs));
+      }
     }
   }
 
   assert.ok(actions.size >= 30, `Expected to collect all workspace actions, got ${actions.size}`);
+  assert.ok(pagedDatasets.length >= 2, 'Expected rendered library pager buttons with absolute data-page targets');
+  assert.equal(actions.get('prev-dashboard-level')?.level, '1');
+  assert.equal(actions.get('next-dashboard-level')?.level, '3');
 
   const noopAsync = async () => ({ ok: true });
   const noopSync = () => ({ ok: true });
@@ -1557,9 +1585,14 @@ test('every data-action rendered across all workspace screens is handled by Work
     },
   });
 
-  for (const action of actions) {
-    const result = await shell.dispatch(action);
+  for (const [action, dataset] of actions) {
+    const result = await shell.dispatch(action, dataset);
     assert.deepEqual(result, { handled: true }, `Markup action "${action}" must be handled by dispatch`);
+  }
+
+  for (const dataset of pagedDatasets) {
+    const result = await shell.dispatch('library-page', dataset);
+    assert.deepEqual(result, { handled: true }, `Library pager payload ${JSON.stringify(dataset)} must be handled by dispatch`);
   }
 
   assert.deepEqual(await shell.dispatch('nonexistent-orphan-action'), { handled: false });

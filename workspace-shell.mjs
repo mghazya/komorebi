@@ -321,16 +321,8 @@ export function createWorkspaceShell({
     return state();
   }
 
-  function clampLibraryPage(totalSubjects) {
-    const pages = Math.max(1, Math.ceil((Number(totalSubjects) || 0) / libraryPageSize));
-    if (libraryPage >= pages) libraryPage = pages - 1;
-    if (libraryPage < 0) libraryPage = 0;
-    return { page: libraryPage, pages };
-  }
-
-  function setLibraryPage(page, totalSubjects) {
+  function setLibraryPage(page) {
     libraryPage = Math.max(0, Number(page) || 0);
-    if (totalSubjects !== undefined) clampLibraryPage(totalSubjects);
     onRender();
     return libraryPage;
   }
@@ -811,12 +803,6 @@ export function createWorkspaceShell({
     busy,
     dispatch,
     init,
-    setFilter,
-    setSearch,
-    setDashboardLevel,
-    setLibraryLevel,
-    clampLibraryPage,
-    setLibraryPage,
     activeStudyView,
     activeContextView,
     handleOwnerChange,

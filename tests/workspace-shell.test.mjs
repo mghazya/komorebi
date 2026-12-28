@@ -230,7 +230,7 @@ test('VIEWS and viewFromHash parse valid workspace hashes and return null for un
   assert.equal(viewFromHash('#unknown'), null);
 });
 
-test('Navigation initializes from hash, updates history, resets Library state, and clamps Library pages', () => {
+test('Navigation initializes from hash, updates history, and resets Library state on leave', async () => {
   const browser = createFakeBrowser({ hash: '#library' });
   const studySession = createFakeSession();
   const contextPractice = createFakeSession();
@@ -251,17 +251,16 @@ test('Navigation initializes from hash, updates history, resets Library state, a
     url: '/#library',
   });
 
-  shell.setFilter('all');
-  shell.setSearch('mountain');
-  shell.setLibraryPage(3);
+  for (const legacy of ['setFilter', 'setSearch', 'setDashboardLevel', 'setLibraryLevel', 'setLibraryPage', 'stepLibraryPage', 'clampLibraryPage']) {
+    assert.equal(shell[legacy], undefined, `Workspace Shell should not expose legacy setter ${legacy}`);
+  }
+
+  await shell.dispatch('set-filter', { filter: 'all' });
+  await shell.dispatch('search', { value: 'mountain' });
+  await shell.dispatch('library-page', { page: '3' });
   assert.equal(shell.state().filter, 'all');
   assert.equal(shell.state().search, 'mountain');
   assert.equal(shell.state().libraryPage, 3);
-
-  // Clamping when filtered list shrinks
-  const clamped = shell.clampLibraryPage(50); // pageSize 48 => 2 pages (0, 1)
-  assert.deepEqual(clamped, { page: 1, pages: 2 });
-  assert.equal(shell.state().libraryPage, 1);
 
   // Navigating from Library to Dashboard resets search & libraryPage (filter normalization happens in projection)
   assert.equal(shell.go('dashboard'), true);
@@ -2498,9 +2497,9 @@ test('library-page steps from the visible clamped page when stored libraryPage e
     libraryPageSize: 1,
   });
   shell.init();
-  shell.setFilter('all');
+  await shell.dispatch('set-filter', { filter: 'all' });
   // Stored page is 3, while the list has 3 pages (0, 1, 2)
-  shell.setLibraryPage(3);
+  await shell.dispatch('library-page', { page: '3' });
 
   const before = projectWorkspace(shell.snapshot({ now: 1_000_000 }));
   assert.equal(before.screen, 'library');
