@@ -298,33 +298,28 @@ export function createWorkspaceShell({
     filter = nextFilter;
     libraryPage = 0;
     onRender();
-    return state();
   }
 
   function setSearch(nextSearch) {
     search = String(nextSearch ?? '');
     libraryPage = 0;
     onRender();
-    return state();
   }
 
-  function setDashboardLevel(level, { silent = false } = {}) {
+  function setDashboardLevel(level) {
     dashboardLevel = level;
-    if (!silent) onRender();
-    return state();
+    onRender();
   }
 
-  function setLibraryLevel(level, { silent = false } = {}) {
+  function setLibraryLevel(level) {
     libraryLevel = level;
     libraryPage = 0;
-    if (!silent) onRender();
-    return state();
+    onRender();
   }
 
   function setLibraryPage(page) {
     libraryPage = Math.max(0, Number(page) || 0);
     onRender();
-    return libraryPage;
   }
 
   function go(next) {
