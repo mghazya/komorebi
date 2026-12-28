@@ -375,6 +375,25 @@ export function createCloudClient(config, dependencies = {}) {
     return { session: clone(session), recovery: params.get('type') === 'recovery' };
   }
 
+  // Grammar uses a separate append-only document, never learner_progress.
+  async function loadGrammar() {
+    const session = await ensureSession();
+    const query = new URLSearchParams({user_id: `eq.${session.user.id}`, select: 'document,revision', limit: '1'});
+    const rows = await request('/rest/v1/grammar_review_state?' + query, {token:session.access_token});
+    sameAccount(session.user.id);
+    if (!Array.isArray(rows)) throw new CloudError('REQUEST_ERROR', 'Invalid grammar response.');
+    return rows[0] || {document:{schemaVersion:1,events:[]}, revision:0};
+  }
+  async function appendGrammar(events, expectedRevision) {
+    const session = await ensureSession();
+    const result = await request('/rest/v1/rpc/append_grammar_events', {
+      method:'POST', token:session.access_token,
+      body:{incoming:events, expected_revision:expectedRevision}
+    });
+    sameAccount(session.user.id);
+    return Array.isArray(result) ? result[0] : result;
+  }
+
   async function listPushSubscriptions() {
     const session = await ensureSession();
     const result = await request('/rest/v1/push_subscriptions?' + new URLSearchParams({user_id:`eq.${session.user.id}`,select:'endpoint'}), {token:session.access_token});
@@ -393,5 +412,5 @@ export function createCloudClient(config, dependencies = {}) {
     sameAccount(session.user.id); return result;
   }
 
-  return Object.freeze({ isConfigured, signUp, signIn, signOut, getSession, loadProfile, saveProfile, listPushSubscriptions, registerPushSubscription, removePushSubscription, requestPasswordReset, updatePassword, changePassword, initializeFromUrl });
+  return Object.freeze({ isConfigured, signUp, signIn, signOut, getSession, loadProfile, saveProfile, loadGrammar, appendGrammar, listPushSubscriptions, registerPushSubscription, removePushSubscription, requestPasswordReset, updatePassword, changePassword, initializeFromUrl });
 }

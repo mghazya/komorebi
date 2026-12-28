@@ -1,0 +1,2975 @@
+{
+  "schemaVersion": 1,
+  "id": "pack:beginner-7",
+  "title": "Beginner Pack 7",
+  "subtitle": "Describing Things — Adjectives, Negative Forms & Clause Contrast",
+  "label": "Grammar review bank · Pack 7 · 3 patterns",
+  "level": 1,
+  "rationale": "Empowers learners to describe attributes and express nuanced contrasts using Level 1’s adjective 大きい (and companion vocabulary): (1) い-adjectives modify nouns directly (大きい山) or state properties as predicates (山は大きいです), (2) negative adjective ending 〜くないです allows stating that something is not big / not tall, and (3) conjunctive particle が joins two contrasting thoughts into a single compound sentence (Aですが、B = A, but B).",
+  "description": "Learn い-adjectives modifying nouns and predicates, negative adjective ending 〜くないです, and clause contrast particle が.",
+  "patterns": [
+    {
+      "id": "grammar:i-adjective",
+      "order": 1,
+      "renshuuGrammarId": "736",
+      "renshuuMeaningIndex": 1,
+      "renshuuRef": "736#1",
+      "pattern": "[Adjective] + Noun / Noun は [Adjective] です",
+      "gloss": "modifying nouns & predicate adjective (い-adjectives)",
+      "readingNote": "い-adjectives end in い and can sit right before a noun (大きい山) or before です at the end of a sentence (山は大きいです).",
+      "summary": "In Pack 1, nouns were connected with の (駅の入り口). Adjectives like 大きい directly describe a noun without needing の (大きい山 = big mountain). When used as the main predicate, add です for politeness (あの山は大きいです = that mountain is big).",
+      "subjectIds": [
+        "kanji:大",
+        "kanji:山",
+        "kanji:川",
+        "kanji:人",
+        "vocabulary:大きい",
+        "vocabulary:山",
+        "vocabulary:川",
+        "vocabulary:人",
+        "vocabulary:ふじ山"
+      ],
+      "examples": [
+        {
+          "id": "example:i-adjective-1",
+          "japanese": "ふじ山は大きい山です。",
+          "reading": "ふじさんは おおきい やまです。",
+          "gloss": "ふじ山 Mt. Fuji · 大きい big · 山 mountain · です is",
+          "english": "Mt. Fuji is a big mountain."
+        },
+        {
+          "id": "example:i-adjective-2",
+          "japanese": "あの川は大きいです。",
+          "reading": "あの かわは おおきいです。",
+          "gloss": "あの川 that river · 大きいです is big/large",
+          "english": "That river is big."
+        }
+      ],
+      "questions": [
+        {
+          "id": "question:i-adjective-1",
+          "patternId": "grammar:i-adjective",
+          "kind": "cloze",
+          "isFreshSentence": false,
+          "prompt": "Choose the correct form of the adjective to modify 山 (mountain):",
+          "japanese": "ふじ山は（　）山です。",
+          "targetMeaning": "Mt. Fuji is a big mountain.",
+          "reading": "ふじさんは（　）やまです。",
+          "gloss": "ふじ山 Mt. Fuji · 山 mountain · です is",
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "大きくに",
+              "lang": "ja",
+              "explanation": "Not quite. 大きくに is not a valid modifier before a noun; い-adjectives modify directly with their dictionary form ending in い (大きい山)."
+            },
+            {
+              "id": "B",
+              "text": "大きさ",
+              "lang": "ja",
+              "explanation": "Not quite. 大きさ is the noun “size,” which would require の to modify a noun (大きさの山); 大きい modifies directly."
+            },
+            {
+              "id": "C",
+              "text": "大きい",
+              "lang": "ja",
+              "explanation": "That’s right! An い-adjective directly precedes the noun it modifies (大きい山 = big mountain)."
+            }
+          ],
+          "followUp": {
+            "id": "followup:i-adjective-1",
+            "kind": "cloze",
+            "prompt": "Follow-up check — Choose the correct adjective form to modify 木 (tree) in “There is a big tree near the river”:",
+            "japanese": "川の近くに（　）木があります。",
+            "targetMeaning": "There is a big tree near the river.",
+            "reading": "かわの ちかくに（　）きが あります。",
+            "gloss": "川の近く near the river · 木 tree · あります there is",
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "大きさ",
+                "lang": "ja",
+                "explanation": "Not quite. 大きさ is the noun “size.” An adjective like 大きい modifies a noun directly."
+              },
+              {
+                "id": "B",
+                "text": "大きい",
+                "lang": "ja",
+                "explanation": "That’s right! 大きい directly modifies 木 (大きい木 = big tree)."
+              },
+              {
+                "id": "C",
+                "text": "大きく",
+                "lang": "ja",
+                "explanation": "Not quite. 大きく is the adverbial/conjunctive stem, used before verbs (大きく書きます), not directly before a noun."
+              }
+            ],
+            "workedExample": {
+              "japanese": "川の近くに大きい木があります。",
+              "reading": "かわの ちかくに おおきい きが あります。",
+              "english": "There is a big tree near the river.",
+              "breakdown": "Step 1: Identify the noun to describe: 木 (“tree”). Step 2: Use the plain い-adjective directly: 大きい木 (“big tree”). Step 3: Complete with existence frame: 川の近くに…があります (“There is… near the river”)."
+            },
+            "words": [
+              {
+                "text": "川",
+                "kana": "かわ",
+                "romaji": "kawa",
+                "meaning": "river"
+              },
+              {
+                "text": "の",
+                "kana": "の",
+                "romaji": "no",
+                "meaning": "modifier / of ('s)"
+              },
+              {
+                "text": "近く",
+                "kana": "ちかく",
+                "romaji": "chikaku",
+                "meaning": "near, vicinity"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "location marker (at, near)"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "木",
+                "kana": "き",
+                "romaji": "ki",
+                "meaning": "tree"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "subject marker"
+              },
+              {
+                "text": "あります",
+                "kana": "あります",
+                "romaji": "arimasu",
+                "meaning": "there is, exists"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "ふじ山",
+              "kana": "ふじさん",
+              "romaji": "fujisan",
+              "meaning": "Mt. Fuji"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "山",
+              "kana": "やま",
+              "romaji": "yama",
+              "meaning": "mountain"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:i-adjective-2",
+          "patternId": "grammar:i-adjective",
+          "kind": "comprehension",
+          "isFreshSentence": true,
+          "prompt": "What does this sentence mean?",
+          "japanese": "あの川は大きいです。",
+          "reading": "あの かわは おおきいです。",
+          "gloss": "あの川 that river · は topic · 大きいです is big",
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "That river is big.",
+              "lang": "en",
+              "explanation": "That’s right! あの川は sets “that river” as the topic, and 大きいです states the predicate “is big.”"
+            },
+            {
+              "id": "B",
+              "text": "That river is small.",
+              "lang": "en",
+              "explanation": "Not quite. “Small” is 小さい (ちいさい); 大きい (おおきい) means “big / large.”"
+            },
+            {
+              "id": "C",
+              "text": "There are big fish in the river.",
+              "lang": "en",
+              "explanation": "Not quite. This sentence describes the size of the river itself (川は大きいです), not items inside it."
+            }
+          ],
+          "followUp": {
+            "id": "followup:i-adjective-2",
+            "kind": "comprehension",
+            "prompt": "Follow-up check — What does this sentence mean?",
+            "japanese": "ふじ山は高い山です。",
+            "reading": "ふじさんは たかい やまです。",
+            "gloss": "ふじ山 Mt. Fuji · 高い tall/high · 山 mountain · です is",
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "Mt. Fuji is a low mountain.",
+                "lang": "en",
+                "explanation": "Not quite. “Low” is 低い (ひくい); 高い (たかい) means “tall / high.”"
+              },
+              {
+                "id": "B",
+                "text": "There is a mountain near Mt. Fuji.",
+                "lang": "en",
+                "explanation": "Not quite. This is an adjective identification sentence (AはBです), not an existence sentence."
+              },
+              {
+                "id": "C",
+                "text": "Mt. Fuji is a tall mountain.",
+                "lang": "en",
+                "explanation": "That’s right! ふじ山は is “Mt. Fuji,” and 高い山です is “is a tall mountain.”"
+              }
+            ],
+            "workedExample": {
+              "japanese": "ふじ山は高い山です。",
+              "reading": "ふじさんは たかい やまです。",
+              "english": "Mt. Fuji is a tall mountain.",
+              "breakdown": "Step 1: Topic: ふじ山は (“Mt. Fuji”). Step 2: Modified noun: 高い山 (“tall mountain”). Step 3: Polite copula: です (“is”)."
+            },
+            "words": [
+              {
+                "text": "ふじ山",
+                "kana": "ふじさん",
+                "romaji": "fujisan",
+                "meaning": "Mt. Fuji"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "高い",
+                "kana": "たかい",
+                "romaji": "takai",
+                "meaning": "tall, high"
+              },
+              {
+                "text": "山",
+                "kana": "やま",
+                "romaji": "yama",
+                "meaning": "mountain"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "あの",
+              "kana": "あの",
+              "romaji": "ano",
+              "meaning": "that (over there)"
+            },
+            {
+              "text": "川",
+              "kana": "かわ",
+              "romaji": "kawa",
+              "meaning": "river"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "大きい",
+              "kana": "おおきい",
+              "romaji": "ookii",
+              "meaning": "big, large"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:i-adjective-3",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "この町に新しい図書館があります。",
+          "reading": "このまちにあたらしいとしょかんがあります。",
+          "words": [
+            {
+              "text": "この",
+              "kana": "この",
+              "romaji": "kono",
+              "meaning": "this"
+            },
+            {
+              "text": "町",
+              "kana": "まち",
+              "romaji": "machi",
+              "meaning": "town"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "location marker (at, near)"
+            },
+            {
+              "text": "新しい",
+              "kana": "あたらしい",
+              "romaji": "atarashii",
+              "meaning": "new"
+            },
+            {
+              "text": "図書館",
+              "kana": "としょかん",
+              "romaji": "toshokan",
+              "meaning": "library"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "but, however"
+            },
+            {
+              "text": "あります",
+              "kana": "あります",
+              "romaji": "arimasu",
+              "meaning": "there is, exists"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "There is a new library in this town.",
+              "lang": "en",
+              "explanation": "That’s right. 新しい modifies 図書館 directly without の: 新しい図書館 (“a new library”)."
+            },
+            {
+              "id": "B",
+              "text": "There is an old hotel in this town.",
+              "lang": "en",
+              "explanation": "Not quite. 新しい modifies 図書館 directly without の: 新しい図書館 (“a new library”)."
+            },
+            {
+              "id": "C",
+              "text": "This town is very big.",
+              "lang": "en",
+              "explanation": "Not quite. 新しい modifies 図書館 directly without の: 新しい図書館 (“a new library”)."
+            }
+          ],
+          "followUp": {
+            "id": "followup:i-adjective-3",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "あの白い橋は長いです。",
+            "reading": "あのしろいはしわながいです。",
+            "words": [
+              {
+                "text": "あの",
+                "kana": "あの",
+                "romaji": "ano",
+                "meaning": "that (over there)"
+              },
+              {
+                "text": "白い",
+                "kana": "しろい",
+                "romaji": "shiroi",
+                "meaning": "white"
+              },
+              {
+                "text": "橋",
+                "kana": "はし",
+                "romaji": "hashi",
+                "meaning": "bridge"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker (contrastive)"
+              },
+              {
+                "text": "長い",
+                "kana": "ながい",
+                "romaji": "nagai",
+                "meaning": "long"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:白い"
+            ],
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "That white bridge is long.",
+                "lang": "en",
+                "explanation": "That’s right. 白い directly modifies 橋 (“white bridge”), and 長いです is the predicate (“is long”)."
+              },
+              {
+                "id": "B",
+                "text": "That big mountain is white.",
+                "lang": "en",
+                "explanation": "Not quite. 白い directly modifies 橋 (“white bridge”), and 長いです is the predicate (“is long”)."
+              },
+              {
+                "id": "C",
+                "text": "That bridge is short and old.",
+                "lang": "en",
+                "explanation": "Not quite. 白い directly modifies 橋 (“white bridge”), and 長いです is the predicate (“is long”)."
+              }
+            ],
+            "workedExample": {
+              "japanese": "あの白い橋は長いです。",
+              "reading": "あのしろいはしわながいです。",
+              "english": "That white bridge is long.",
+              "breakdown": "白い directly modifies 橋 (“white bridge”), and 長いです is the predicate (“is long”)."
+            }
+          },
+          "patternId": "grammar:i-adjective",
+          "conceptTag": "i-adjective:variant-3"
+        },
+        {
+          "id": "question:i-adjective-4",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "部屋の中に（　）机があります。",
+          "reading": "へやのなかに（　）つくえがあります。",
+          "words": [
+            {
+              "text": "部屋",
+              "kana": "へや",
+              "romaji": "heya",
+              "meaning": "room"
+            },
+            {
+              "text": "の",
+              "kana": "の",
+              "romaji": "no",
+              "meaning": "modifier / of ('s)"
+            },
+            {
+              "text": "中",
+              "kana": "なか",
+              "romaji": "naka",
+              "meaning": "inside"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "location marker (at, near)"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "机",
+              "kana": "つくえ",
+              "romaji": "tsukue",
+              "meaning": "desk"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "but, however"
+            },
+            {
+              "text": "あります",
+              "kana": "あります",
+              "romaji": "arimasu",
+              "meaning": "there is, exists"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "小さくに",
+              "lang": "ja",
+              "explanation": "Not quite. An い-adjective modifies a noun directly with its 〜い form: 小さい机 (“a small desk”)."
+            },
+            {
+              "id": "B",
+              "text": "小さい",
+              "lang": "ja",
+              "explanation": "That’s right. An い-adjective modifies a noun directly with its 〜い form: 小さい机 (“a small desk”)."
+            },
+            {
+              "id": "C",
+              "text": "小さいの",
+              "lang": "ja",
+              "explanation": "Not quite. An い-adjective modifies a noun directly with its 〜い form: 小さい机 (“a small desk”)."
+            }
+          ],
+          "targetMeaning": "There is a small desk inside the room.",
+          "followUp": {
+            "id": "followup:i-adjective-4",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "公園の近くに（　）ビルがあります。",
+            "reading": "こうえんのちかくに（　）びるがあります。",
+            "words": [
+              {
+                "text": "公園",
+                "kana": "こうえん",
+                "romaji": "kouen",
+                "meaning": "park"
+              },
+              {
+                "text": "の",
+                "kana": "の",
+                "romaji": "no",
+                "meaning": "modifier / of ('s)"
+              },
+              {
+                "text": "近く",
+                "kana": "ちかく",
+                "romaji": "chikaku",
+                "meaning": "near, vicinity"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "location marker (at, near)"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "ビル",
+                "kana": "びる",
+                "romaji": "biru",
+                "meaning": "building"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "but, however"
+              },
+              {
+                "text": "あります",
+                "kana": "あります",
+                "romaji": "arimasu",
+                "meaning": "there is, exists"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "高い",
+                "lang": "ja",
+                "explanation": "That’s right. Use the dictionary form 高い directly before ビル without の: 高いビル (“a tall building”)."
+              },
+              {
+                "id": "B",
+                "text": "高くの",
+                "lang": "ja",
+                "explanation": "Not quite. Use the dictionary form 高い directly before ビル without の: 高いビル (“a tall building”)."
+              },
+              {
+                "id": "C",
+                "text": "高いの",
+                "lang": "ja",
+                "explanation": "Not quite. Use the dictionary form 高い directly before ビル without の: 高いビル (“a tall building”)."
+              }
+            ],
+            "targetMeaning": "There is a tall building near the park.",
+            "workedExample": {
+              "japanese": "公園の近くに高いビルがあります。",
+              "reading": "こうえんのちかくにたかいびるがあります。",
+              "english": "There is a tall building near the park.",
+              "breakdown": "Use the dictionary form 高い directly before ビル without の: 高いビル (“a tall building”)."
+            }
+          },
+          "patternId": "grammar:i-adjective",
+          "conceptTag": "i-adjective:variant-4"
+        },
+        {
+          "id": "question:i-adjective-5",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "その部屋は明るいです。",
+          "reading": "そのへやわあかるいです。",
+          "words": [
+            {
+              "text": "その",
+              "kana": "その",
+              "romaji": "sono",
+              "meaning": "that (before a noun)"
+            },
+            {
+              "text": "部屋",
+              "kana": "へや",
+              "romaji": "heya",
+              "meaning": "room"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker (contrastive)"
+            },
+            {
+              "text": "明るい",
+              "kana": "あかるい",
+              "romaji": "akarui",
+              "meaning": "bright, well-lit"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "That room is old.",
+              "lang": "en",
+              "explanation": "Not quite. 明るい + です forms a polite adjective predicate (“is bright”)."
+            },
+            {
+              "id": "B",
+              "text": "That room is bright.",
+              "lang": "en",
+              "explanation": "That’s right. 明るい + です forms a polite adjective predicate (“is bright”)."
+            },
+            {
+              "id": "C",
+              "text": "That room is small.",
+              "lang": "en",
+              "explanation": "Not quite. 明るい + です forms a polite adjective predicate (“is bright”)."
+            }
+          ],
+          "followUp": {
+            "id": "followup:i-adjective-5",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "この公園は広いです。",
+            "reading": "このこうえんわひろいです。",
+            "words": [
+              {
+                "text": "この",
+                "kana": "この",
+                "romaji": "kono",
+                "meaning": "this"
+              },
+              {
+                "text": "公園",
+                "kana": "こうえん",
+                "romaji": "kouen",
+                "meaning": "park"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker (contrastive)"
+              },
+              {
+                "text": "広い",
+                "kana": "ひろい",
+                "romaji": "hiroi",
+                "meaning": "wide; spacious"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "This park is tall.",
+                "lang": "en",
+                "explanation": "Not quite. 広いです uses the predicate い-adjective 広い (“spacious / wide”) + です."
+              },
+              {
+                "id": "B",
+                "text": "This park is spacious.",
+                "lang": "en",
+                "explanation": "That’s right. 広いです uses the predicate い-adjective 広い (“spacious / wide”) + です."
+              },
+              {
+                "id": "C",
+                "text": "This park is white.",
+                "lang": "en",
+                "explanation": "Not quite. 広いです uses the predicate い-adjective 広い (“spacious / wide”) + です."
+              }
+            ],
+            "workedExample": {
+              "japanese": "この公園は広いです。",
+              "reading": "このこうえんわひろいです。",
+              "english": "This park is spacious.",
+              "breakdown": "広いです uses the predicate い-adjective 広い (“spacious / wide”) + です."
+            }
+          },
+          "patternId": "grammar:i-adjective",
+          "conceptTag": "i-adjective:variant-5"
+        },
+        {
+          "id": "question:i-adjective-6",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "私は（　）かばんを買いました。",
+          "reading": "わたしわ（　）かばんをかいました。",
+          "words": [
+            {
+              "text": "私",
+              "kana": "わたし",
+              "romaji": "watashi",
+              "meaning": "I; me"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker (contrastive)"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "かばん",
+              "kana": "かばん",
+              "romaji": "kaban",
+              "meaning": "bag"
+            },
+            {
+              "text": "を",
+              "kana": "を",
+              "romaji": "o",
+              "meaning": "direct object marker"
+            },
+            {
+              "text": "買いました",
+              "kana": "かいました",
+              "romaji": "kaimashita",
+              "meaning": "bought (polite past)"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "新しくに",
+              "lang": "ja",
+              "explanation": "Not quite. 新しい modifies かばん directly without の (“bought a new bag”)."
+            },
+            {
+              "id": "B",
+              "text": "新しいの",
+              "lang": "ja",
+              "explanation": "Not quite. 新しい modifies かばん directly without の (“bought a new bag”)."
+            },
+            {
+              "id": "C",
+              "text": "新しい",
+              "lang": "ja",
+              "explanation": "That’s right. 新しい modifies かばん directly without の (“bought a new bag”)."
+            }
+          ],
+          "targetMeaning": "I bought a new bag.",
+          "followUp": {
+            "id": "followup:i-adjective-6",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "机の上に（　）箱があります。",
+            "reading": "つくえのうえに（　）はこがあります。",
+            "words": [
+              {
+                "text": "机",
+                "kana": "つくえ",
+                "romaji": "tsukue",
+                "meaning": "desk"
+              },
+              {
+                "text": "の",
+                "kana": "の",
+                "romaji": "no",
+                "meaning": "modifier / of ('s)"
+              },
+              {
+                "text": "上",
+                "kana": "うえ",
+                "romaji": "ue",
+                "meaning": "top; above"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "location marker (at, near)"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "箱",
+                "kana": "はこ",
+                "romaji": "hako",
+                "meaning": "box"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "but, however"
+              },
+              {
+                "text": "あります",
+                "kana": "あります",
+                "romaji": "arimasu",
+                "meaning": "there is, exists"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "白くに",
+                "lang": "ja",
+                "explanation": "Not quite. 白い modifies 箱 directly: 白い箱 (“a white box”)."
+              },
+              {
+                "id": "B",
+                "text": "白いの",
+                "lang": "ja",
+                "explanation": "Not quite. 白い modifies 箱 directly: 白い箱 (“a white box”)."
+              },
+              {
+                "id": "C",
+                "text": "白い",
+                "lang": "ja",
+                "explanation": "That’s right. 白い modifies 箱 directly: 白い箱 (“a white box”)."
+              }
+            ],
+            "targetMeaning": "There is a white box on the desk.",
+            "workedExample": {
+              "japanese": "机の上に白い箱があります。",
+              "reading": "つくえのうえにしろいはこがあります。",
+              "english": "There is a white box on the desk.",
+              "breakdown": "白い modifies 箱 directly: 白い箱 (“a white box”)."
+            }
+          },
+          "patternId": "grammar:i-adjective",
+          "conceptTag": "i-adjective:variant-6"
+        }
+      ]
+    },
+    {
+      "id": "grammar:adjective-negative",
+      "order": 2,
+      "renshuuGrammarId": "738",
+      "renshuuMeaningIndex": 1,
+      "renshuuRef": "738#1",
+      "pattern": "〜くないです",
+      "gloss": "is not (negative い-adjective)",
+      "readingNote": "Drop the final い of an い-adjective and add くないです to say “is not [adjective]”.",
+      "summary": "To make an い-adjective negative, drop the final い and add くないです (大きい → 大きくないです = is not big; 高い → 高くないです = is not tall/expensive).",
+      "subjectIds": [
+        "kanji:大",
+        "kanji:山",
+        "kanji:口",
+        "vocabulary:大きい",
+        "vocabulary:山",
+        "vocabulary:入り口"
+      ],
+      "examples": [
+        {
+          "id": "example:adjective-negative-1",
+          "japanese": "この駅の入り口は大きくないです。",
+          "reading": "この えきの いりぐちは おおきくないです。",
+          "gloss": "この駅 this station · の of · 入り口 entrance · 大きくないです is not big",
+          "english": "The entrance of this station is not big."
+        },
+        {
+          "id": "example:adjective-negative-2",
+          "japanese": "あの部屋は広くないです。",
+          "reading": "あの へやは ひろくないです。",
+          "gloss": "あの部屋 that room · 広くないです is not spacious/wide",
+          "english": "That room is not spacious."
+        }
+      ],
+      "questions": [
+        {
+          "id": "question:adjective-negative-1",
+          "patternId": "grammar:adjective-negative",
+          "kind": "cloze",
+          "isFreshSentence": false,
+          "prompt": "Choose the negative form that completes “The entrance of this station is NOT big”:",
+          "japanese": "この駅の入り口は（　）。",
+          "targetMeaning": "The entrance of this station is not big.",
+          "reading": "この えきの いりぐちは（　）。",
+          "gloss": "この駅 this station · 入り口 entrance",
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "大きいです",
+              "lang": "ja",
+              "explanation": "Not quite. 大きいです is affirmative (“is big”), but we need the negative “is not big.”"
+            },
+            {
+              "id": "B",
+              "text": "大きくないです",
+              "lang": "ja",
+              "explanation": "That’s right! Drop the final い from 大きい and add くないです → 大きくないです (“is not big”)."
+            },
+            {
+              "id": "C",
+              "text": "大きいでした",
+              "lang": "ja",
+              "explanation": "Not quite. い-adjectives do not attach でした directly; the past form is 大きかったです, and neither is negative."
+            }
+          ],
+          "followUp": {
+            "id": "followup:adjective-negative-1",
+            "kind": "cloze",
+            "prompt": "Follow-up check — Choose the negative form that completes “That mountain is NOT tall”:",
+            "japanese": "あの山は（　）。",
+            "targetMeaning": "That mountain is not tall.",
+            "reading": "あの やまは（　）。",
+            "gloss": "あの山 that mountain",
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "高くないです",
+                "lang": "ja",
+                "explanation": "That’s right! Drop い from 高い and add くないです → 高くないです (“is not tall”)."
+              },
+              {
+                "id": "B",
+                "text": "高いじゃないです",
+                "lang": "ja",
+                "explanation": "Not quite. じゃないです is used with nouns and な-adjectives, never with い-adjectives."
+              },
+              {
+                "id": "C",
+                "text": "高くないでした",
+                "lang": "ja",
+                "explanation": "Not quite. でした does not attach to くない; the past negative is 高くなかったです."
+              }
+            ],
+            "workedExample": {
+              "japanese": "あの山は高くないです。",
+              "reading": "あの やまは たかくないです。",
+              "english": "That mountain is not tall.",
+              "breakdown": "Step 1: Start with plain adjective: 高い (“tall”). Step 2: Drop final い → 高 (taka). Step 3: Add negative ending 〜くないです → 高くないです (“is not tall”)."
+            },
+            "words": [
+              {
+                "text": "あの",
+                "kana": "あの",
+                "romaji": "ano",
+                "meaning": "that (over there)"
+              },
+              {
+                "text": "山",
+                "kana": "やま",
+                "romaji": "yama",
+                "meaning": "mountain"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "この",
+              "kana": "この",
+              "romaji": "kono",
+              "meaning": "this"
+            },
+            {
+              "text": "駅",
+              "kana": "えき",
+              "romaji": "eki",
+              "meaning": "station"
+            },
+            {
+              "text": "の",
+              "kana": "の",
+              "romaji": "no",
+              "meaning": "modifier / of ('s)"
+            },
+            {
+              "text": "入り口",
+              "kana": "いりぐち",
+              "romaji": "iriguchi",
+              "meaning": "entrance"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:adjective-negative-2",
+          "patternId": "grammar:adjective-negative",
+          "kind": "comprehension",
+          "isFreshSentence": true,
+          "prompt": "What does this sentence mean?",
+          "japanese": "この部屋は広くないです。",
+          "reading": "この へやは ひろくないです。",
+          "gloss": "この部屋 this room · 広くないです is not spacious",
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "This room is very spacious.",
+              "lang": "en",
+              "explanation": "Not quite. 広い (ひろい) means spacious, but 〜くないです is negative (“is not spacious”)."
+            },
+            {
+              "id": "B",
+              "text": "This room has a wide door.",
+              "lang": "en",
+              "explanation": "Not quite. This describes the room itself, and the predicate is negative."
+            },
+            {
+              "id": "C",
+              "text": "This room is not spacious.",
+              "lang": "en",
+              "explanation": "That’s right! この部屋は is “this room,” and 広くないです is the negative adjective predicate “is not spacious.”"
+            }
+          ],
+          "followUp": {
+            "id": "followup:adjective-negative-2",
+            "kind": "comprehension",
+            "prompt": "Follow-up check — What does this sentence mean?",
+            "japanese": "あのビルは高くないです。",
+            "reading": "あの ビルは たかくないです。",
+            "gloss": "あのビル that building · 高くないです is not tall",
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "That building is extremely tall.",
+                "lang": "en",
+                "explanation": "Not quite. 高いです is affirmative (“is tall”); 高くないです is negative (“is not tall”)."
+              },
+              {
+                "id": "B",
+                "text": "That building is not tall.",
+                "lang": "en",
+                "explanation": "That’s right! あのビルは is “that building,” and 高くないです is “is not tall.”"
+              },
+              {
+                "id": "C",
+                "text": "That building has many rooms.",
+                "lang": "en",
+                "explanation": "Not quite. The sentence describes height with 高い (negative: 高くないです), not room count."
+              }
+            ],
+            "workedExample": {
+              "japanese": "あのビルは高くないです。",
+              "reading": "あの ビルは たかくないです。",
+              "english": "That building is not tall.",
+              "breakdown": "Step 1: Topic: あのビルは (“that building”). Step 2: Negative adjective predicate: 高くないです (“is not tall”)."
+            },
+            "words": [
+              {
+                "text": "あの",
+                "kana": "あの",
+                "romaji": "ano",
+                "meaning": "that (over there)"
+              },
+              {
+                "text": "ビル",
+                "kana": "びる",
+                "romaji": "biru",
+                "meaning": "building"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "高くない",
+                "kana": "たかくない",
+                "romaji": "takakunai",
+                "meaning": "not tall"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "この",
+              "kana": "この",
+              "romaji": "kono",
+              "meaning": "this"
+            },
+            {
+              "text": "部屋",
+              "kana": "へや",
+              "romaji": "heya",
+              "meaning": "room"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "広くない",
+              "kana": "ひろくない",
+              "romaji": "hirokunai",
+              "meaning": "not spacious"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:adjective-negative-3",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "この川は長くないです。",
+          "reading": "このかわわながくないです。",
+          "words": [
+            {
+              "text": "この",
+              "kana": "この",
+              "romaji": "kono",
+              "meaning": "this"
+            },
+            {
+              "text": "川",
+              "kana": "かわ",
+              "romaji": "kawa",
+              "meaning": "river"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker (contrastive)"
+            },
+            {
+              "text": "長くない",
+              "kana": "ながくない",
+              "romaji": "nagakunai",
+              "meaning": "not long"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:川"
+          ],
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "This river is not long.",
+              "lang": "en",
+              "explanation": "That’s right. 長くないです drops the final い of 長い and adds くないです (“is not long”)."
+            },
+            {
+              "id": "B",
+              "text": "This river is very long.",
+              "lang": "en",
+              "explanation": "Not quite. 長くないです drops the final い of 長い and adds くないです (“is not long”)."
+            },
+            {
+              "id": "C",
+              "text": "This river is not wide.",
+              "lang": "en",
+              "explanation": "Not quite. 長くないです drops the final い of 長い and adds くないです (“is not long”)."
+            }
+          ],
+          "followUp": {
+            "id": "followup:adjective-negative-3",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "その時計は高くないです。",
+            "reading": "そのとけいわたかくないです。",
+            "words": [
+              {
+                "text": "その",
+                "kana": "その",
+                "romaji": "sono",
+                "meaning": "that (before a noun)"
+              },
+              {
+                "text": "時計",
+                "kana": "とけい",
+                "romaji": "tokei",
+                "meaning": "clock; watch"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker (contrastive)"
+              },
+              {
+                "text": "高くない",
+                "kana": "たかくない",
+                "romaji": "takakunai",
+                "meaning": "not tall"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "That watch is not expensive.",
+                "lang": "en",
+                "explanation": "That’s right. 高くないです negates 高い (“expensive / tall”) with 〜くないです."
+              },
+              {
+                "id": "B",
+                "text": "That watch is very expensive.",
+                "lang": "en",
+                "explanation": "Not quite. 高くないです negates 高い (“expensive / tall”) with 〜くないです."
+              },
+              {
+                "id": "C",
+                "text": "That watch is not new.",
+                "lang": "en",
+                "explanation": "Not quite. 高くないです negates 高い (“expensive / tall”) with 〜くないです."
+              }
+            ],
+            "workedExample": {
+              "japanese": "その時計は高くないです。",
+              "reading": "そのとけいわたかくないです。",
+              "english": "That watch is not expensive.",
+              "breakdown": "高くないです negates 高い (“expensive / tall”) with 〜くないです."
+            }
+          },
+          "patternId": "grammar:adjective-negative",
+          "conceptTag": "adjective-negative:variant-3"
+        },
+        {
+          "id": "question:adjective-negative-4",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "この本は（　）です。",
+          "reading": "このほんわ（　）です。",
+          "words": [
+            {
+              "text": "この",
+              "kana": "この",
+              "romaji": "kono",
+              "meaning": "this"
+            },
+            {
+              "text": "本",
+              "kana": "ほん",
+              "romaji": "hon",
+              "meaning": "book"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker (contrastive)"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:本"
+          ],
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "新しくない",
+              "lang": "ja",
+              "explanation": "That’s right. To negate an い-adjective, replace the final い with くない: 新しい → 新しくないです."
+            },
+            {
+              "id": "B",
+              "text": "新しいない",
+              "lang": "ja",
+              "explanation": "Not quite. To negate an い-adjective, replace the final い with くない: 新しい → 新しくないです."
+            },
+            {
+              "id": "C",
+              "text": "新しいません",
+              "lang": "ja",
+              "explanation": "Not quite. To negate an い-adjective, replace the final い with くない: 新しい → 新しくないです."
+            }
+          ],
+          "targetMeaning": "This book is not new.",
+          "followUp": {
+            "id": "followup:adjective-negative-4",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "あの箱は（　）です。",
+            "reading": "あのはこわ（　）です。",
+            "words": [
+              {
+                "text": "あの",
+                "kana": "あの",
+                "romaji": "ano",
+                "meaning": "that (over there)"
+              },
+              {
+                "text": "箱",
+                "kana": "はこ",
+                "romaji": "hako",
+                "meaning": "box"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker (contrastive)"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "大きいない",
+                "lang": "ja",
+                "explanation": "Not quite. Drop the final い of 大きい and add くない: 大きくないです (“is not big”)."
+              },
+              {
+                "id": "B",
+                "text": "大きくない",
+                "lang": "ja",
+                "explanation": "That’s right. Drop the final い of 大きい and add くない: 大きくないです (“is not big”)."
+              },
+              {
+                "id": "C",
+                "text": "大きいません",
+                "lang": "ja",
+                "explanation": "Not quite. Drop the final い of 大きい and add くない: 大きくないです (“is not big”)."
+              }
+            ],
+            "targetMeaning": "That box is not big.",
+            "workedExample": {
+              "japanese": "あの箱は大きくないです。",
+              "reading": "あのはこわおおきくないです。",
+              "english": "That box is not big.",
+              "breakdown": "Drop the final い of 大きい and add くない: 大きくないです (“is not big”)."
+            }
+          },
+          "patternId": "grammar:adjective-negative",
+          "conceptTag": "adjective-negative:variant-4"
+        },
+        {
+          "id": "question:adjective-negative-5",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "私のかばんは小さくないです。",
+          "reading": "わたしのかばんわちいさくないです。",
+          "words": [
+            {
+              "text": "私",
+              "kana": "わたし",
+              "romaji": "watashi",
+              "meaning": "I; me"
+            },
+            {
+              "text": "の",
+              "kana": "の",
+              "romaji": "no",
+              "meaning": "modifier / of ('s)"
+            },
+            {
+              "text": "かばん",
+              "kana": "かばん",
+              "romaji": "kaban",
+              "meaning": "bag"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker (contrastive)"
+            },
+            {
+              "text": "小さくない",
+              "kana": "ちいさくない",
+              "romaji": "chiisakunai",
+              "meaning": "not small"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "My bag is very small.",
+              "lang": "en",
+              "explanation": "Not quite. 小さくないです negates 小さい (“small”) using 〜くないです."
+            },
+            {
+              "id": "B",
+              "text": "My bag is not small.",
+              "lang": "en",
+              "explanation": "That’s right. 小さくないです negates 小さい (“small”) using 〜くないです."
+            },
+            {
+              "id": "C",
+              "text": "My bag is not white.",
+              "lang": "en",
+              "explanation": "Not quite. 小さくないです negates 小さい (“small”) using 〜くないです."
+            }
+          ],
+          "followUp": {
+            "id": "followup:adjective-negative-5",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "この町の駅は大きくないです。",
+            "reading": "このまちのえきわおおきくないです。",
+            "words": [
+              {
+                "text": "この",
+                "kana": "この",
+                "romaji": "kono",
+                "meaning": "this"
+              },
+              {
+                "text": "町",
+                "kana": "まち",
+                "romaji": "machi",
+                "meaning": "town"
+              },
+              {
+                "text": "の",
+                "kana": "の",
+                "romaji": "no",
+                "meaning": "modifier / of ('s)"
+              },
+              {
+                "text": "駅",
+                "kana": "えき",
+                "romaji": "eki",
+                "meaning": "station"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker (contrastive)"
+              },
+              {
+                "text": "大きくない",
+                "kana": "おおきくない",
+                "romaji": "ookikunai",
+                "meaning": "not big"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "This town’s station is big.",
+                "lang": "en",
+                "explanation": "Not quite. 大きくないです means “is not big.”"
+              },
+              {
+                "id": "B",
+                "text": "There is no station in this town.",
+                "lang": "en",
+                "explanation": "Not quite. 大きくないです means “is not big.”"
+              },
+              {
+                "id": "C",
+                "text": "This town’s station is not big.",
+                "lang": "en",
+                "explanation": "That’s right. 大きくないです means “is not big.”"
+              }
+            ],
+            "workedExample": {
+              "japanese": "この町の駅は大きくないです。",
+              "reading": "このまちのえきわおおきくないです。",
+              "english": "This town’s station is not big.",
+              "breakdown": "大きくないです means “is not big.”"
+            }
+          },
+          "patternId": "grammar:adjective-negative",
+          "conceptTag": "adjective-negative:variant-5"
+        },
+        {
+          "id": "question:adjective-negative-6",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "この橋は（　）です。",
+          "reading": "このはしわ（　）です。",
+          "words": [
+            {
+              "text": "この",
+              "kana": "この",
+              "romaji": "kono",
+              "meaning": "this"
+            },
+            {
+              "text": "橋",
+              "kana": "はし",
+              "romaji": "hashi",
+              "meaning": "bridge"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker (contrastive)"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "長いない",
+              "lang": "ja",
+              "explanation": "Not quite. Replace final い of 長い with くない to form the polite negative 長くないです."
+            },
+            {
+              "id": "B",
+              "text": "長いありません",
+              "lang": "ja",
+              "explanation": "Not quite. Replace final い of 長い with くない to form the polite negative 長くないです."
+            },
+            {
+              "id": "C",
+              "text": "長くない",
+              "lang": "ja",
+              "explanation": "That’s right. Replace final い of 長い with くない to form the polite negative 長くないです."
+            }
+          ],
+          "targetMeaning": "This bridge is not long.",
+          "followUp": {
+            "id": "followup:adjective-negative-6",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "あの店は（　）です。",
+            "reading": "あのみせわ（　）です。",
+            "words": [
+              {
+                "text": "あの",
+                "kana": "あの",
+                "romaji": "ano",
+                "meaning": "that (over there)"
+              },
+              {
+                "text": "店",
+                "kana": "みせ",
+                "romaji": "mise",
+                "meaning": "shop"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker (contrastive)"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "広いない",
+                "lang": "ja",
+                "explanation": "Not quite. Drop final い of 広い and add くない: 広くないです (“is not spacious”)."
+              },
+              {
+                "id": "B",
+                "text": "広いません",
+                "lang": "ja",
+                "explanation": "Not quite. Drop final い of 広い and add くない: 広くないです (“is not spacious”)."
+              },
+              {
+                "id": "C",
+                "text": "広くない",
+                "lang": "ja",
+                "explanation": "That’s right. Drop final い of 広い and add くない: 広くないです (“is not spacious”)."
+              }
+            ],
+            "targetMeaning": "That shop is not spacious.",
+            "workedExample": {
+              "japanese": "あの店は広くないです。",
+              "reading": "あのみせわひろくないです。",
+              "english": "That shop is not spacious.",
+              "breakdown": "Drop final い of 広い and add くない: 広くないです (“is not spacious”)."
+            }
+          },
+          "patternId": "grammar:adjective-negative",
+          "conceptTag": "adjective-negative:variant-6"
+        }
+      ]
+    },
+    {
+      "id": "grammar:ga-contrast",
+      "order": 3,
+      "renshuuGrammarId": "462",
+      "renshuuMeaningIndex": 1,
+      "renshuuRef": "462#1",
+      "pattern": "[Clause 1] が、[Clause 2]",
+      "gloss": "but / however (conjunctive が)",
+      "readingNote": "が connects two contrasting clauses, meaning “but” or “however.”",
+      "summary": "You have seen が marking existence subjects (水があります). When placed between two complete clauses with a comma (〜ですが、…), が acts as a conjunction meaning “but” or “however” (小さいですが、明るいです = It is small, but bright).",
+      "subjectIds": [
+        "kanji:大",
+        "kanji:山",
+        "kanji:人",
+        "vocabulary:大きい",
+        "vocabulary:山",
+        "vocabulary:人",
+        "vocabulary:ふじ山"
+      ],
+      "examples": [
+        {
+          "id": "example:ga-contrast-1",
+          "japanese": "この部屋は小さいですが、明るいです。",
+          "reading": "この へやは ちいさいですが、あかるいです。",
+          "gloss": "この部屋 this room · 小さい small · ですが but · 明るい bright · です is",
+          "english": "This room is small, but it is bright."
+        },
+        {
+          "id": "example:ga-contrast-2",
+          "japanese": "あのホテルは古いですが、きれいです。",
+          "reading": "あの ホテルは ふるいですが、きれいです。",
+          "gloss": "あのホテル that hotel · 古い old · ですが but · きれい clean/pretty · です is",
+          "english": "That hotel is old, but it is clean."
+        }
+      ],
+      "questions": [
+        {
+          "id": "question:ga-contrast-1",
+          "patternId": "grammar:ga-contrast",
+          "kind": "comprehension",
+          "isFreshSentence": false,
+          "prompt": "What does this sentence mean?",
+          "japanese": "この部屋は小さいですが、明るいです。",
+          "targetMeaning": "This room is small, but bright.",
+          "reading": "この へやは ちいさいですが、あかるいです。",
+          "gloss": "この部屋 this room · 小さい small · ですが but · 明るい bright · です is",
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "This room is small, but bright.",
+              "lang": "en",
+              "explanation": "That’s right! この部屋は is “this room,” 小さいですが is “is small, but,” and 明るいです is “is bright.”"
+            },
+            {
+              "id": "B",
+              "text": "This room is small, but dark.",
+              "lang": "en",
+              "explanation": "Not quite. While 小さい (ちいさい) does mean “small,” the second adjective 明るい (あかるい) means “bright,” not “dark.”"
+            },
+            {
+              "id": "C",
+              "text": "This room is large, but bright.",
+              "lang": "en",
+              "explanation": "Not quite. While 明るい (あかるい) does mean “bright,” the first adjective 小さい (ちいさい) means “small,” not “large” (which would be 大きい)."
+            }
+          ],
+          "followUp": {
+            "id": "followup:ga-contrast-1",
+            "kind": "comprehension",
+            "prompt": "Follow-up check — What does this sentence mean?",
+            "japanese": "あのホテルは古いですが、きれいです。",
+            "targetMeaning": "That hotel is old, but clean.",
+            "reading": "あの ホテルは ふるいですが、きれいです。",
+            "gloss": "あのホテル that hotel · 古い old · ですが but · きれい clean/pretty · です is",
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "That hotel is old, but dirty.",
+                "lang": "en",
+                "explanation": "Not quite. While 古い (ふるい) does mean “old,” the second adjective きれい means “clean/pretty,” not “dirty.”"
+              },
+              {
+                "id": "B",
+                "text": "That hotel is new, but clean.",
+                "lang": "en",
+                "explanation": "Not quite. While きれい does mean “clean,” the first adjective 古い (ふるい) means “old,” not “new” (which would be 新しい)."
+              },
+              {
+                "id": "C",
+                "text": "That hotel is old, but clean.",
+                "lang": "en",
+                "explanation": "That’s right! あのホテルは is “that hotel,” 古いですが is “is old, but,” and きれいです is “is clean.”"
+              }
+            ],
+            "workedExample": {
+              "japanese": "あのホテルは古いですが、きれいです。",
+              "reading": "あの ホテルは ふるいですが、きれいです。",
+              "english": "That hotel is old, but it is clean.",
+              "breakdown": "Step 1: First clause: あのホテルは古い (“That hotel is old”). Step 2: Add contrast conjunction: ですが、 (“is old, but”). Step 3: Second clause: きれいです (“it is clean”). Notice how が balances the drawback (old) with the positive feature (clean)."
+            },
+            "words": [
+              {
+                "text": "あの",
+                "kana": "あの",
+                "romaji": "ano",
+                "meaning": "that (over there)"
+              },
+              {
+                "text": "ホテル",
+                "kana": "ほてる",
+                "romaji": "hoteru",
+                "meaning": "hotel"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "古い",
+                "kana": "ふるい",
+                "romaji": "furui",
+                "meaning": "old"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "but, however"
+              },
+              {
+                "text": "、",
+                "punctuation": true
+              },
+              {
+                "text": "きれい",
+                "kana": "きれい",
+                "romaji": "kirei",
+                "meaning": "clean, pretty"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "この",
+              "kana": "この",
+              "romaji": "kono",
+              "meaning": "this"
+            },
+            {
+              "text": "部屋",
+              "kana": "へや",
+              "romaji": "heya",
+              "meaning": "room"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "小さい",
+              "kana": "ちいさい",
+              "romaji": "chiisai",
+              "meaning": "small"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "but, however"
+            },
+            {
+              "text": "、",
+              "punctuation": true
+            },
+            {
+              "text": "明るい",
+              "kana": "あかるい",
+              "romaji": "akarui",
+              "meaning": "bright, well-lit"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:ga-contrast-2",
+          "patternId": "grammar:ga-contrast",
+          "kind": "comprehension",
+          "isFreshSentence": true,
+          "prompt": "What does this sentence mean?",
+          "japanese": "水はありますが、お茶はありません。",
+          "targetMeaning": "There is water, but there is no tea.",
+          "reading": "みずは ありますが、おちゃは ありません。",
+          "gloss": "水 water · あります there is · ですが but · お茶 tea · ありません there is not",
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "There is both water and tea.",
+              "lang": "en",
+              "explanation": "Not quite. お茶はありません is negative (“there is no tea”), and ですが indicates contrast."
+            },
+            {
+              "id": "B",
+              "text": "There is water, but there is no tea.",
+              "lang": "en",
+              "explanation": "That’s right! 水はありますが means “there is water, but,” and お茶はありません means “there is no tea.”"
+            },
+            {
+              "id": "C",
+              "text": "There is tea, but there is no water.",
+              "lang": "en",
+              "explanation": "Not quite. 水 (water) is affirmative with あります, while お茶 (tea) is negative with ありません."
+            }
+          ],
+          "followUp": {
+            "id": "followup:ga-contrast-2",
+            "kind": "comprehension",
+            "prompt": "Follow-up check — What does this sentence mean?",
+            "japanese": "あの人は大人ですが、力はありません。",
+            "reading": "あの ひとは おとなですが、ちからは ありません。",
+            "gloss": "あの人 that person · 大人 adult · ですが but · 力 strength · ありません has not",
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "That person is an adult, but has no strength.",
+                "lang": "en",
+                "explanation": "That’s right! あの人は大人ですが is “that person is an adult, but,” and 力はありません is “has no strength.”"
+              },
+              {
+                "id": "B",
+                "text": "That adult has great physical power.",
+                "lang": "en",
+                "explanation": "Not quite. ありません is negative (“does not have strength”), and ですが indicates contrast."
+              },
+              {
+                "id": "C",
+                "text": "Two adults are waiting outside.",
+                "lang": "en",
+                "explanation": "Not quite. This describes one person’s attributes using 大人 and 力, not multiple people waiting."
+              }
+            ],
+            "workedExample": {
+              "japanese": "あの人は大人ですが、力はありません。",
+              "reading": "あの ひとは おとなですが、ちからは ありません。",
+              "english": "That person is an adult, but has no strength.",
+              "breakdown": "Step 1: First clause: あの人は大人ですが (“That person is an adult, but”). Step 2: Contrasting second clause: 力はありません (“has no strength / power”)."
+            },
+            "words": [
+              {
+                "text": "あの",
+                "kana": "あの",
+                "romaji": "ano",
+                "meaning": "that (over there)"
+              },
+              {
+                "text": "人",
+                "kana": "ひと",
+                "romaji": "hito",
+                "meaning": "person"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "大人",
+                "kana": "おとな",
+                "romaji": "otona",
+                "meaning": "adult"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "but, however"
+              },
+              {
+                "text": "、",
+                "punctuation": true
+              },
+              {
+                "text": "力",
+                "kana": "ちから",
+                "romaji": "chikara",
+                "meaning": "strength, power"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker (contrastive)"
+              },
+              {
+                "text": "ありません",
+                "kana": "ありません",
+                "romaji": "arimasen",
+                "meaning": "there is not"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "水",
+              "kana": "みず",
+              "romaji": "mizu",
+              "meaning": "water"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker (contrastive)"
+            },
+            {
+              "text": "あります",
+              "kana": "あります",
+              "romaji": "arimasu",
+              "meaning": "there is, exists"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "but, however"
+            },
+            {
+              "text": "、",
+              "punctuation": true
+            },
+            {
+              "text": "お茶",
+              "kana": "おちゃ",
+              "romaji": "ocha",
+              "meaning": "tea"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker (contrastive)"
+            },
+            {
+              "text": "ありません",
+              "kana": "ありません",
+              "romaji": "arimasen",
+              "meaning": "there is not"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:ga-contrast-3",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "この店は小さいです（　）、新しいです。",
+          "reading": "このみせわちいさいです（　）、あたらしいです。",
+          "words": [
+            {
+              "text": "この",
+              "kana": "この",
+              "romaji": "kono",
+              "meaning": "this"
+            },
+            {
+              "text": "店",
+              "kana": "みせ",
+              "romaji": "mise",
+              "meaning": "shop"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker (contrastive)"
+            },
+            {
+              "text": "小さい",
+              "kana": "ちいさい",
+              "romaji": "chiisai",
+              "meaning": "small"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "、",
+              "punctuation": true
+            },
+            {
+              "text": "新しい",
+              "kana": "あたらしい",
+              "romaji": "atarashii",
+              "meaning": "new"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:小さい"
+          ],
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "が",
+              "lang": "ja",
+              "explanation": "That’s right. が after です joins two contrasting clauses (“This shop is small, but it is new”)."
+            },
+            {
+              "id": "B",
+              "text": "の",
+              "lang": "ja",
+              "explanation": "Not quite. が after です joins two contrasting clauses (“This shop is small, but it is new”)."
+            },
+            {
+              "id": "C",
+              "text": "を",
+              "lang": "ja",
+              "explanation": "Not quite. が after です joins two contrasting clauses (“This shop is small, but it is new”)."
+            }
+          ],
+          "targetMeaning": "This shop is small, but it is new.",
+          "followUp": {
+            "id": "followup:ga-contrast-3",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "その本は古いです（　）、きれいです。",
+            "reading": "そのほんわふるいです（　）、きれいです。",
+            "words": [
+              {
+                "text": "その",
+                "kana": "その",
+                "romaji": "sono",
+                "meaning": "that (before a noun)"
+              },
+              {
+                "text": "本",
+                "kana": "ほん",
+                "romaji": "hon",
+                "meaning": "book"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker (contrastive)"
+              },
+              {
+                "text": "古い",
+                "kana": "ふるい",
+                "romaji": "furui",
+                "meaning": "old"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "、",
+                "punctuation": true
+              },
+              {
+                "text": "きれい",
+                "kana": "きれい",
+                "romaji": "kirei",
+                "meaning": "clean, pretty"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:本"
+            ],
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "が",
+                "lang": "ja",
+                "explanation": "That’s right. が links the two contrasting descriptions: “That book is old, but it is clean.”"
+              },
+              {
+                "id": "B",
+                "text": "に",
+                "lang": "ja",
+                "explanation": "Not quite. が links the two contrasting descriptions: “That book is old, but it is clean.”"
+              },
+              {
+                "id": "C",
+                "text": "と",
+                "lang": "ja",
+                "explanation": "Not quite. が links the two contrasting descriptions: “That book is old, but it is clean.”"
+              }
+            ],
+            "targetMeaning": "That book is old, but it is clean.",
+            "workedExample": {
+              "japanese": "その本は古いですが、きれいです。",
+              "reading": "そのほんわふるいですが、きれいです。",
+              "english": "That book is old, but it is clean.",
+              "breakdown": "が links the two contrasting descriptions: “That book is old, but it is clean.”"
+            }
+          },
+          "patternId": "grammar:ga-contrast",
+          "conceptTag": "ga-contrast:variant-3"
+        },
+        {
+          "id": "question:ga-contrast-4",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "コーヒーはあります（　）、パンはありません。",
+          "reading": "コーヒーわあります（　）、パンわありません。",
+          "words": [
+            {
+              "text": "コーヒー",
+              "kana": "コーヒー",
+              "romaji": "koohii",
+              "meaning": "coffee"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker (contrastive)"
+            },
+            {
+              "text": "あります",
+              "kana": "あります",
+              "romaji": "arimasu",
+              "meaning": "there is, exists"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "、",
+              "punctuation": true
+            },
+            {
+              "text": "パン",
+              "kana": "パン",
+              "romaji": "pan",
+              "meaning": "bread"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker (contrastive)"
+            },
+            {
+              "text": "ありません",
+              "kana": "ありません",
+              "romaji": "arimasen",
+              "meaning": "there is not"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "の",
+              "lang": "ja",
+              "explanation": "Not quite. が connects two contrasting statements (“There is coffee, but there is no bread”)."
+            },
+            {
+              "id": "B",
+              "text": "が",
+              "lang": "ja",
+              "explanation": "That’s right. が connects two contrasting statements (“There is coffee, but there is no bread”)."
+            },
+            {
+              "id": "C",
+              "text": "で",
+              "lang": "ja",
+              "explanation": "Not quite. が connects two contrasting statements (“There is coffee, but there is no bread”)."
+            }
+          ],
+          "targetMeaning": "There is coffee, but there is no bread.",
+          "followUp": {
+            "id": "followup:ga-contrast-4",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "犬はいます（　）、猫はいません。",
+            "reading": "いぬわいます（　）、ねこわいません。",
+            "words": [
+              {
+                "text": "犬",
+                "kana": "いぬ",
+                "romaji": "inu",
+                "meaning": "dog"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker (contrastive)"
+              },
+              {
+                "text": "います",
+                "kana": "います",
+                "romaji": "imasu",
+                "meaning": "exists (living)"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "、",
+                "punctuation": true
+              },
+              {
+                "text": "猫",
+                "kana": "ねこ",
+                "romaji": "neko",
+                "meaning": "cat"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker (contrastive)"
+              },
+              {
+                "text": "いません",
+                "kana": "いません",
+                "romaji": "imasen",
+                "meaning": "does not exist (living)"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:犬"
+            ],
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "を",
+                "lang": "ja",
+                "explanation": "Not quite. Use が after います to contrast the two clauses (“There is a dog, but no cat”)."
+              },
+              {
+                "id": "B",
+                "text": "が",
+                "lang": "ja",
+                "explanation": "That’s right. Use が after います to contrast the two clauses (“There is a dog, but no cat”)."
+              },
+              {
+                "id": "C",
+                "text": "から",
+                "lang": "ja",
+                "explanation": "Not quite. Use が after います to contrast the two clauses (“There is a dog, but no cat”)."
+              }
+            ],
+            "targetMeaning": "There is a dog, but there is no cat.",
+            "workedExample": {
+              "japanese": "犬はいますが、猫はいません。",
+              "reading": "いぬわいますが、ねこわいません。",
+              "english": "There is a dog, but there is no cat.",
+              "breakdown": "Use が after います to contrast the two clauses (“There is a dog, but no cat”)."
+            }
+          },
+          "patternId": "grammar:ga-contrast",
+          "conceptTag": "ga-contrast:variant-4"
+        },
+        {
+          "id": "question:ga-contrast-5",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "この山は高くないですが、きれいです。",
+          "reading": "このやまわたかくないですが、きれいです。",
+          "words": [
+            {
+              "text": "この",
+              "kana": "この",
+              "romaji": "kono",
+              "meaning": "this"
+            },
+            {
+              "text": "山",
+              "kana": "やま",
+              "romaji": "yama",
+              "meaning": "mountain"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker (contrastive)"
+            },
+            {
+              "text": "高くない",
+              "kana": "たかくない",
+              "romaji": "takakunai",
+              "meaning": "not tall"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "but, however"
+            },
+            {
+              "text": "、",
+              "punctuation": true
+            },
+            {
+              "text": "きれい",
+              "kana": "きれい",
+              "romaji": "kirei",
+              "meaning": "clean, pretty"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:山"
+          ],
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "This mountain is tall and pretty.",
+              "lang": "en",
+              "explanation": "Not quite. 高くないですが joins the first clause with “but” before きれいです."
+            },
+            {
+              "id": "B",
+              "text": "This mountain is neither tall nor pretty.",
+              "lang": "en",
+              "explanation": "Not quite. 高くないですが joins the first clause with “but” before きれいです."
+            },
+            {
+              "id": "C",
+              "text": "This mountain is not tall, but it is pretty.",
+              "lang": "en",
+              "explanation": "That’s right. 高くないですが joins the first clause with “but” before きれいです."
+            }
+          ],
+          "followUp": {
+            "id": "followup:ga-contrast-5",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "図書館は広いですが、静かです。",
+            "reading": "としょかんわひろいですが、しずかです。",
+            "words": [
+              {
+                "text": "図書館",
+                "kana": "としょかん",
+                "romaji": "toshokan",
+                "meaning": "library"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker (contrastive)"
+              },
+              {
+                "text": "広い",
+                "kana": "ひろい",
+                "romaji": "hiroi",
+                "meaning": "wide; spacious"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "but, however"
+              },
+              {
+                "text": "、",
+                "punctuation": true
+              },
+              {
+                "text": "静か",
+                "kana": "しずか",
+                "romaji": "shizuka",
+                "meaning": "quiet"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "The library is small and bright.",
+                "lang": "en",
+                "explanation": "Not quite. 広いですが links the contrasting traits with “but”: spacious, yet quiet."
+              },
+              {
+                "id": "B",
+                "text": "The library is spacious, but it is quiet.",
+                "lang": "en",
+                "explanation": "That’s right. 広いですが links the contrasting traits with “but”: spacious, yet quiet."
+              },
+              {
+                "id": "C",
+                "text": "There is a library near the quiet park.",
+                "lang": "en",
+                "explanation": "Not quite. 広いですが links the contrasting traits with “but”: spacious, yet quiet."
+              }
+            ],
+            "workedExample": {
+              "japanese": "図書館は広いですが、静かです。",
+              "reading": "としょかんわひろいですが、しずかです。",
+              "english": "The library is spacious, but it is quiet.",
+              "breakdown": "広いですが links the contrasting traits with “but”: spacious, yet quiet."
+            }
+          },
+          "patternId": "grammar:ga-contrast",
+          "conceptTag": "ga-contrast:variant-5"
+        },
+        {
+          "id": "question:ga-contrast-6",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "駅は広いです（　）、入り口は小さいです。",
+          "reading": "えきわひろいです（　）、いりぐちわちいさいです。",
+          "words": [
+            {
+              "text": "駅",
+              "kana": "えき",
+              "romaji": "eki",
+              "meaning": "station"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker (contrastive)"
+            },
+            {
+              "text": "広い",
+              "kana": "ひろい",
+              "romaji": "hiroi",
+              "meaning": "wide; spacious"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "、",
+              "punctuation": true
+            },
+            {
+              "text": "入り口",
+              "kana": "いりぐち",
+              "romaji": "iriguchi",
+              "meaning": "entrance"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker (contrastive)"
+            },
+            {
+              "text": "小さい",
+              "kana": "ちいさい",
+              "romaji": "chiisai",
+              "meaning": "small"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:入り口",
+            "vocabulary:小さい"
+          ],
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "と",
+              "lang": "ja",
+              "explanation": "Not quite. が joins the contrasting pair: a spacious station, but a small entrance."
+            },
+            {
+              "id": "B",
+              "text": "に",
+              "lang": "ja",
+              "explanation": "Not quite. が joins the contrasting pair: a spacious station, but a small entrance."
+            },
+            {
+              "id": "C",
+              "text": "が",
+              "lang": "ja",
+              "explanation": "That’s right. が joins the contrasting pair: a spacious station, but a small entrance."
+            }
+          ],
+          "targetMeaning": "The station is spacious, but the entrance is small.",
+          "followUp": {
+            "id": "followup:ga-contrast-6",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "私は日本語は話します（　）、英語は話しません。",
+            "reading": "わたしわにほんごわはなします（　）、えいごわはなしません。",
+            "words": [
+              {
+                "text": "私",
+                "kana": "わたし",
+                "romaji": "watashi",
+                "meaning": "I; me"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker (contrastive)"
+              },
+              {
+                "text": "日本語",
+                "kana": "にほんご",
+                "romaji": "nihongo",
+                "meaning": "Japanese language"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker (contrastive)"
+              },
+              {
+                "text": "話します",
+                "kana": "はなします",
+                "romaji": "hanashimasu",
+                "meaning": "talk; speak (polite)"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "、",
+                "punctuation": true
+              },
+              {
+                "text": "英語",
+                "kana": "えいご",
+                "romaji": "eigo",
+                "meaning": "English language"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker (contrastive)"
+              },
+              {
+                "text": "話しません",
+                "kana": "はなしません",
+                "romaji": "hanashimasen",
+                "meaning": "do not speak"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "の",
+                "lang": "ja",
+                "explanation": "Not quite. が contrasts the two clauses (“I speak Japanese, but I do not speak English”)."
+              },
+              {
+                "id": "B",
+                "text": "を",
+                "lang": "ja",
+                "explanation": "Not quite. が contrasts the two clauses (“I speak Japanese, but I do not speak English”)."
+              },
+              {
+                "id": "C",
+                "text": "が",
+                "lang": "ja",
+                "explanation": "That’s right. が contrasts the two clauses (“I speak Japanese, but I do not speak English”)."
+              }
+            ],
+            "targetMeaning": "I speak Japanese, but I do not speak English.",
+            "workedExample": {
+              "japanese": "私は日本語は話しますが、英語は話しません。",
+              "reading": "わたしわにほんごわはなしますが、えいごわはなしません。",
+              "english": "I speak Japanese, but I do not speak English.",
+              "breakdown": "が contrasts the two clauses (“I speak Japanese, but I do not speak English”)."
+            }
+          },
+          "patternId": "grammar:ga-contrast",
+          "conceptTag": "ga-contrast:variant-6"
+        }
+      ]
+    }
+  ],
+  "sources": [
+    "Komorebi Level 1 curriculum (data/level-1.json): kanji 大, 山, 川, 人, 口, 力 and vocabulary 大きい, 山, 川, 人, 大人, ふじ山, 力.",
+    "JLPT N5 grammar progression (local Renshuu reference IDs): noun-modifying / predicate い-adjectives (736#1), negative い-adjectives 〜くないです (738#1), and conjunctive clause contrast が (462#1).",
+    "All example sentences, fresh transfer prompts, follow-up questions, worked examples, brief glosses, and distractor explanations are original study material authored for Komorebi."
+  ],
+  "bankVersion": 1
+}

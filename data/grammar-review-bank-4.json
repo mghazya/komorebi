@@ -1,0 +1,2825 @@
+{
+  "schemaVersion": 1,
+  "id": "pack:beginner-4",
+  "title": "Beginner Pack 4",
+  "subtitle": "Everyday Actions — Destination, Direct Object & Polite Verbs",
+  "label": "Grammar review bank · Pack 4 · 3 patterns",
+  "level": 1,
+  "rationale": "Moves learners from static existence and identification (Packs 1–3) to active sentences using Level 1’s three action verbs (入る, 上げる, 下げる): (1) destination に extends Pack 1’s location に to mark the place someone enters with 入ります, (2) direct-object を extends Pack 2’s を下さい to mark what someone lifts (上げます) or lowers (下げます), and (3) polite present ます / ません lets learners state whether an action happens or does not happen.",
+  "description": "Use Level 1 action verbs (入る, 上げる, 下げる) with destination に, direct-object を, and polite present ます / ません.",
+  "patterns": [
+    {
+      "id": "grammar:ni-destination",
+      "order": 1,
+      "renshuuGrammarId": "113",
+      "renshuuMeaningIndex": 2,
+      "renshuuRef": "113#2",
+      "pattern": "A に 入ります",
+      "gloss": "enter A / go into A (destination に)",
+      "readingNote": "With motion verbs like 入ります (はいります, “to enter”), に marks the place you enter.",
+      "summary": "In Pack 1, に marked where something stays (へやにあります). With movement verbs like 入る → 入ります (“to enter”), に marks the destination or space someone enters (へやに入ります).",
+      "subjectIds": [
+        "kanji:入",
+        "kanji:口",
+        "kanji:山",
+        "kanji:川",
+        "kanji:人",
+        "vocabulary:入る",
+        "vocabulary:入り口",
+        "vocabulary:山",
+        "vocabulary:川",
+        "vocabulary:人"
+      ],
+      "examples": [
+        {
+          "id": "example:ni-destination-1",
+          "japanese": "大人がビルに入ります。",
+          "reading": "おとなが ビルに はいります。",
+          "gloss": "大人 adult · ビル building · に into (destination) · 入ります enter",
+          "english": "An adult enters the building."
+        },
+        {
+          "id": "example:ni-destination-2",
+          "japanese": "あの人は駅に入ります。",
+          "reading": "あの ひとは えきに はいります。",
+          "gloss": "あの人 that person · 駅 station · に into (destination) · 入ります enter",
+          "english": "That person enters the station."
+        }
+      ],
+      "questions": [
+        {
+          "id": "question:ni-destination-1",
+          "patternId": "grammar:ni-destination",
+          "kind": "cloze",
+          "isFreshSentence": false,
+          "prompt": "Choose the particle that marks ビル (building) as the place the adult enters:",
+          "japanese": "大人がビル（　）入ります。",
+          "targetMeaning": "An adult enters the building.",
+          "reading": "おとなが ビル（　）はいります。",
+          "gloss": "大人 adult · ビル building · 入ります enter",
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "の",
+              "lang": "ja",
+              "explanation": "Not quite. の connects two nouns (A の B), so it cannot link the destination noun ビル to the verb 入ります."
+            },
+            {
+              "id": "B",
+              "text": "に",
+              "lang": "ja",
+              "explanation": "That’s right! With 入ります (“enter”), に marks the destination or enclosed place being entered (ビルに入ります)."
+            },
+            {
+              "id": "C",
+              "text": "と",
+              "lang": "ja",
+              "explanation": "Not quite. と means “and / with,” not the destination of 入ります (“enter the building”)."
+            }
+          ],
+          "followUp": {
+            "id": "followup:ni-destination-1",
+            "kind": "cloze",
+            "prompt": "Follow-up check — Choose the particle that marks へや (room) as the place the two people enter:",
+            "japanese": "二人がへや（　）入ります。",
+            "targetMeaning": "Two people enter the room.",
+            "reading": "ふたりが へや（　）はいります。",
+            "gloss": "二人 two people · へや room · 入ります enter",
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "に",
+                "lang": "ja",
+                "explanation": "That’s right! に marks へや (“the room”) as the destination that the two people enter (へやに入ります)."
+              },
+              {
+                "id": "B",
+                "text": "の",
+                "lang": "ja",
+                "explanation": "Not quite. の links a noun to another noun, not to the action verb 入ります."
+              },
+              {
+                "id": "C",
+                "text": "か",
+                "lang": "ja",
+                "explanation": "Not quite. か goes at the end of a sentence to ask a question, not between a place and 入ります."
+              }
+            ],
+            "workedExample": {
+              "japanese": "二人がへやに入ります。",
+              "reading": "ふたりが へやに はいります。",
+              "english": "Two people enter the room.",
+              "breakdown": "Step 1: Name the place being entered: へや (“room”). Step 2: Mark that destination with に (へやに). Step 3: Finish with the movement verb 入ります (“enter”)."
+            },
+            "words": [
+              {
+                "text": "二人",
+                "kana": "ふたり",
+                "romaji": "futari",
+                "meaning": "two people"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "subject marker"
+              },
+              {
+                "text": "へや",
+                "kana": "へや",
+                "romaji": "heya",
+                "meaning": "room"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "入ります",
+                "kana": "はいります",
+                "romaji": "hairimasu",
+                "meaning": "enters, goes in"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "大人",
+              "kana": "おとな",
+              "romaji": "otona",
+              "meaning": "adult"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "subject marker"
+            },
+            {
+              "text": "ビル",
+              "kana": "びる",
+              "romaji": "biru",
+              "meaning": "building"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "入ります",
+              "kana": "はいります",
+              "romaji": "hairimasu",
+              "meaning": "enters, goes in"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:ni-destination-2",
+          "patternId": "grammar:ni-destination",
+          "kind": "comprehension",
+          "isFreshSentence": true,
+          "prompt": "What does this sentence mean?",
+          "japanese": "女の人はホテルに入ります。",
+          "reading": "おんなの ひとは ホテルに はいります。",
+          "gloss": "女の人 woman · ホテル hotel · 入ります enter",
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "There is a hotel entrance here.",
+              "lang": "en",
+              "explanation": "Not quite. 入り口 means “entrance” and あります means “there is,” whereas 入ります (はいります) is the action verb “enters.”"
+            },
+            {
+              "id": "B",
+              "text": "The woman lifts the hotel.",
+              "lang": "en",
+              "explanation": "Not quite. “Lifts” is 上げます (あげます); 入ります (はいります) means “enters.”"
+            },
+            {
+              "id": "C",
+              "text": "The woman enters the hotel.",
+              "lang": "en",
+              "explanation": "That’s right! 女の人は sets “the woman” as the topic, ホテルに marks the hotel as her destination, and 入ります means “enters.”"
+            }
+          ],
+          "followUp": {
+            "id": "followup:ni-destination-2",
+            "kind": "comprehension",
+            "prompt": "Follow-up check — What does this new sentence mean?",
+            "japanese": "三人が駅に入ります。",
+            "reading": "さんにんが えきに はいります。",
+            "gloss": "三人 three people · 駅 station · 入ります enter",
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "There are three stations at the entrance.",
+                "lang": "en",
+                "explanation": "Not quite. 三人 (さんにん) means “three people,” and 駅に入ります means “enter the station.”"
+              },
+              {
+                "id": "B",
+                "text": "Three people enter the station.",
+                "lang": "en",
+                "explanation": "That’s right! 三人が is “three people,” 駅に marks the station as the destination, and 入ります means “enter.”"
+              },
+              {
+                "id": "C",
+                "text": "Please give me three stations.",
+                "lang": "en",
+                "explanation": "Not quite. “Please give me” is を下さい, whereas に + 入ります means “enter.”"
+              }
+            ],
+            "workedExample": {
+              "japanese": "三人が駅に入ります。",
+              "reading": "さんにんが えきに はいります。",
+              "english": "Three people enter the station.",
+              "breakdown": "Step 1: 三人が = “three people” (actor). Step 2: 駅に = “into the station” (destination + に). Step 3: 入ります = “enter.”"
+            },
+            "words": [
+              {
+                "text": "三人",
+                "kana": "さんにん",
+                "romaji": "sannin",
+                "meaning": "three people"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "subject marker"
+              },
+              {
+                "text": "駅",
+                "kana": "えき",
+                "romaji": "eki",
+                "meaning": "station"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "destination marker (to, into)"
+              },
+              {
+                "text": "入ります",
+                "kana": "はいります",
+                "romaji": "hairimasu",
+                "meaning": "enters, goes in"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "女の人",
+              "kana": "おんなのひと",
+              "romaji": "onna no hito",
+              "meaning": "woman"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "ホテル",
+              "kana": "ほてる",
+              "romaji": "hoteru",
+              "meaning": "hotel"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "destination marker (to, into)"
+            },
+            {
+              "text": "入ります",
+              "kana": "はいります",
+              "romaji": "hairimasu",
+              "meaning": "enters, goes in"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:ni-destination-3",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "先生は図書館に入ります。",
+          "reading": "せんせいわとしょかんにはいります。",
+          "words": [
+            {
+              "text": "先生",
+              "kana": "せんせい",
+              "romaji": "sensei",
+              "meaning": "teacher"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "図書館",
+              "kana": "としょかん",
+              "romaji": "toshokan",
+              "meaning": "library"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "destination marker (to, into)"
+            },
+            {
+              "text": "入ります",
+              "kana": "はいります",
+              "romaji": "hairimasu",
+              "meaning": "enters, goes in"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:入る"
+          ],
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "The teacher enters the library.",
+              "lang": "en",
+              "explanation": "That’s right. With 入ります (“enter”), 図書館に marks the library as the place the teacher goes into."
+            },
+            {
+              "id": "B",
+              "text": "The teacher is in the library.",
+              "lang": "en",
+              "explanation": "Not quite. With 入ります (“enter”), 図書館に marks the library as the place the teacher goes into."
+            },
+            {
+              "id": "C",
+              "text": "The student leaves the library.",
+              "lang": "en",
+              "explanation": "Not quite. With 入ります (“enter”), 図書館に marks the library as the place the teacher goes into."
+            }
+          ],
+          "followUp": {
+            "id": "followup:ni-destination-3",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "猫が箱の中に入ります。",
+            "reading": "ねこがはこのなかにはいります。",
+            "words": [
+              {
+                "text": "猫",
+                "kana": "ねこ",
+                "romaji": "neko",
+                "meaning": "cat"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "subject marker"
+              },
+              {
+                "text": "箱",
+                "kana": "はこ",
+                "romaji": "hako",
+                "meaning": "box"
+              },
+              {
+                "text": "の",
+                "kana": "の",
+                "romaji": "no",
+                "meaning": "noun-linking particle"
+              },
+              {
+                "text": "中",
+                "kana": "なか",
+                "romaji": "naka",
+                "meaning": "inside"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "destination marker (to, into)"
+              },
+              {
+                "text": "入ります",
+                "kana": "はいります",
+                "romaji": "hairimasu",
+                "meaning": "enters, goes in"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:中",
+              "vocabulary:入る"
+            ],
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "A cat goes inside the box.",
+                "lang": "en",
+                "explanation": "That’s right. 箱の中に marks the destination (“inside the box”) for the movement verb 入ります."
+              },
+              {
+                "id": "B",
+                "text": "A cat is on top of the box.",
+                "lang": "en",
+                "explanation": "Not quite. 箱の中に marks the destination (“inside the box”) for the movement verb 入ります."
+              },
+              {
+                "id": "C",
+                "text": "A dog enters the room.",
+                "lang": "en",
+                "explanation": "Not quite. 箱の中に marks the destination (“inside the box”) for the movement verb 入ります."
+              }
+            ],
+            "workedExample": {
+              "japanese": "猫が箱の中に入ります。",
+              "reading": "ねこがはこのなかにはいります。",
+              "english": "A cat goes inside the box.",
+              "breakdown": "箱の中に marks the destination (“inside the box”) for the movement verb 入ります."
+            }
+          },
+          "patternId": "grammar:ni-destination",
+          "conceptTag": "ni-destination:variant-3"
+        },
+        {
+          "id": "question:ni-destination-4",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "学生が新しい店（　）入ります。",
+          "reading": "がくせいがあたらしいみせ（　）はいります。",
+          "words": [
+            {
+              "text": "学生",
+              "kana": "がくせい",
+              "romaji": "gakusei",
+              "meaning": "student"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "subject marker"
+            },
+            {
+              "text": "新しい",
+              "kana": "あたらしい",
+              "romaji": "atarashii",
+              "meaning": "new"
+            },
+            {
+              "text": "店",
+              "kana": "みせ",
+              "romaji": "mise",
+              "meaning": "shop"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "入ります",
+              "kana": "はいります",
+              "romaji": "hairimasu",
+              "meaning": "enters, goes in"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:入る"
+          ],
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "に",
+              "lang": "ja",
+              "explanation": "That’s right. に marks 新しい店 as the destination the student enters with 入ります."
+            },
+            {
+              "id": "B",
+              "text": "を",
+              "lang": "ja",
+              "explanation": "Not quite. に marks 新しい店 as the destination the student enters with 入ります."
+            },
+            {
+              "id": "C",
+              "text": "の",
+              "lang": "ja",
+              "explanation": "Not quite. に marks 新しい店 as the destination the student enters with 入ります."
+            }
+          ],
+          "targetMeaning": "A student enters the new shop.",
+          "followUp": {
+            "id": "followup:ni-destination-4",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "友だちは銀行（　）入ります。",
+            "reading": "ともだちわぎんこう（　）はいります。",
+            "words": [
+              {
+                "text": "友だち",
+                "kana": "ともだち",
+                "romaji": "tomodachi",
+                "meaning": "friend"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "銀行",
+                "kana": "ぎんこう",
+                "romaji": "ginkou",
+                "meaning": "bank"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "入ります",
+                "kana": "はいります",
+                "romaji": "hairimasu",
+                "meaning": "enters, goes in"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:入る"
+            ],
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "と",
+                "lang": "ja",
+                "explanation": "Not quite. With 入ります, use に after 銀行 to mark the building being entered."
+              },
+              {
+                "id": "B",
+                "text": "に",
+                "lang": "ja",
+                "explanation": "That’s right. With 入ります, use に after 銀行 to mark the building being entered."
+              },
+              {
+                "id": "C",
+                "text": "か",
+                "lang": "ja",
+                "explanation": "Not quite. With 入ります, use に after 銀行 to mark the building being entered."
+              }
+            ],
+            "targetMeaning": "My friend enters the bank.",
+            "workedExample": {
+              "japanese": "友だちは銀行に入ります。",
+              "reading": "ともだちわぎんこうにはいります。",
+              "english": "My friend enters the bank.",
+              "breakdown": "With 入ります, use に after 銀行 to mark the building being entered."
+            }
+          },
+          "patternId": "grammar:ni-destination",
+          "conceptTag": "ni-destination:variant-4"
+        },
+        {
+          "id": "question:ni-destination-5",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "子どもが公園に入ります。",
+          "reading": "こどもがこうえんにはいります。",
+          "words": [
+            {
+              "text": "子ども",
+              "kana": "こども",
+              "romaji": "kodomo",
+              "meaning": "child"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "subject marker"
+            },
+            {
+              "text": "公園",
+              "kana": "こうえん",
+              "romaji": "kouen",
+              "meaning": "park"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "destination marker (to, into)"
+            },
+            {
+              "text": "入ります",
+              "kana": "はいります",
+              "romaji": "hairimasu",
+              "meaning": "enters, goes in"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:入る"
+          ],
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "A child is outside the park.",
+              "lang": "en",
+              "explanation": "Not quite. 公園に入ります combines destination 公園に with the polite verb 入ります."
+            },
+            {
+              "id": "B",
+              "text": "A child enters the park.",
+              "lang": "en",
+              "explanation": "That’s right. 公園に入ります combines destination 公園に with the polite verb 入ります."
+            },
+            {
+              "id": "C",
+              "text": "An adult enters the hotel.",
+              "lang": "en",
+              "explanation": "Not quite. 公園に入ります combines destination 公園に with the polite verb 入ります."
+            }
+          ],
+          "followUp": {
+            "id": "followup:ni-destination-5",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "私は二階の部屋に入ります。",
+            "reading": "わたしわにかいのへやにはいります。",
+            "words": [
+              {
+                "text": "私",
+                "kana": "わたし",
+                "romaji": "watashi",
+                "meaning": "I; me"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "二階",
+                "kana": "にかい",
+                "romaji": "nikai",
+                "meaning": "second floor"
+              },
+              {
+                "text": "の",
+                "kana": "の",
+                "romaji": "no",
+                "meaning": "noun-linking particle"
+              },
+              {
+                "text": "部屋",
+                "kana": "へや",
+                "romaji": "heya",
+                "meaning": "room"
+              },
+              {
+                "text": "に",
+                "kana": "に",
+                "romaji": "ni",
+                "meaning": "destination marker (to, into)"
+              },
+              {
+                "text": "入ります",
+                "kana": "はいります",
+                "romaji": "hairimasu",
+                "meaning": "enters, goes in"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:入る"
+            ],
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "I am on the first floor.",
+                "lang": "en",
+                "explanation": "Not quite. 二階の部屋に marks the second-floor room as the destination of 入ります."
+              },
+              {
+                "id": "B",
+                "text": "My friend enters the station.",
+                "lang": "en",
+                "explanation": "Not quite. 二階の部屋に marks the second-floor room as the destination of 入ります."
+              },
+              {
+                "id": "C",
+                "text": "I enter the room on the second floor.",
+                "lang": "en",
+                "explanation": "That’s right. 二階の部屋に marks the second-floor room as the destination of 入ります."
+              }
+            ],
+            "workedExample": {
+              "japanese": "私は二階の部屋に入ります。",
+              "reading": "わたしわにかいのへやにはいります。",
+              "english": "I enter the room on the second floor.",
+              "breakdown": "二階の部屋に marks the second-floor room as the destination of 入ります."
+            }
+          },
+          "patternId": "grammar:ni-destination",
+          "conceptTag": "ni-destination:variant-5"
+        },
+        {
+          "id": "question:ni-destination-6",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "犬が小さい部屋（　）入ります。",
+          "reading": "いぬがちいさいへや（　）はいります。",
+          "words": [
+            {
+              "text": "犬",
+              "kana": "いぬ",
+              "romaji": "inu",
+              "meaning": "dog"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "subject marker"
+            },
+            {
+              "text": "小さい",
+              "kana": "ちいさい",
+              "romaji": "chiisai",
+              "meaning": "small"
+            },
+            {
+              "text": "部屋",
+              "kana": "へや",
+              "romaji": "heya",
+              "meaning": "room"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "入ります",
+              "kana": "はいります",
+              "romaji": "hairimasu",
+              "meaning": "enters, goes in"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:犬",
+            "vocabulary:小さい",
+            "vocabulary:入る"
+          ],
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "を",
+              "lang": "ja",
+              "explanation": "Not quite. Use に with 入ります to mark 小さい部屋 as the place the dog enters."
+            },
+            {
+              "id": "B",
+              "text": "は",
+              "lang": "ja",
+              "explanation": "Not quite. Use に with 入ります to mark 小さい部屋 as the place the dog enters."
+            },
+            {
+              "id": "C",
+              "text": "に",
+              "lang": "ja",
+              "explanation": "That’s right. Use に with 入ります to mark 小さい部屋 as the place the dog enters."
+            }
+          ],
+          "targetMeaning": "A dog enters the small room.",
+          "followUp": {
+            "id": "followup:ni-destination-6",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "あの人は会社（　）入ります。",
+            "reading": "あのひとわかいしゃ（　）はいります。",
+            "words": [
+              {
+                "text": "あの",
+                "kana": "あの",
+                "romaji": "ano",
+                "meaning": "that (over there)"
+              },
+              {
+                "text": "人",
+                "kana": "ひと",
+                "romaji": "hito",
+                "meaning": "person"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "会社",
+                "kana": "かいしゃ",
+                "romaji": "kaisha",
+                "meaning": "company; office"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "入ります",
+                "kana": "はいります",
+                "romaji": "hairimasu",
+                "meaning": "enters, goes in"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:人",
+              "vocabulary:入る"
+            ],
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "の",
+                "lang": "ja",
+                "explanation": "Not quite. に marks 会社 (“the company / office”) as the destination of 入ります."
+              },
+              {
+                "id": "B",
+                "text": "と",
+                "lang": "ja",
+                "explanation": "Not quite. に marks 会社 (“the company / office”) as the destination of 入ります."
+              },
+              {
+                "id": "C",
+                "text": "に",
+                "lang": "ja",
+                "explanation": "That’s right. に marks 会社 (“the company / office”) as the destination of 入ります."
+              }
+            ],
+            "targetMeaning": "That person enters the office.",
+            "workedExample": {
+              "japanese": "あの人は会社に入ります。",
+              "reading": "あのひとわかいしゃにはいります。",
+              "english": "That person enters the office.",
+              "breakdown": "に marks 会社 (“the company / office”) as the destination of 入ります."
+            }
+          },
+          "patternId": "grammar:ni-destination",
+          "conceptTag": "ni-destination:variant-6"
+        }
+      ]
+    },
+    {
+      "id": "grammar:wo-object",
+      "order": 2,
+      "renshuuGrammarId": "114",
+      "renshuuMeaningIndex": 2,
+      "renshuuRef": "114#2",
+      "pattern": "A を B ます",
+      "gloss": "do B to A (direct object を)",
+      "readingNote": "The particle を is pronounced “o” and marks the thing directly acted upon by a transitive verb.",
+      "summary": "Place を after a noun (A) to mark it as the direct object of an action verb (B), such as Level 1’s 上げる → 上げます (“to lift / raise something”) and 下げる → 下げます (“to lower something”).",
+      "subjectIds": [
+        "kanji:上",
+        "kanji:下",
+        "kanji:力",
+        "kanji:口",
+        "vocabulary:上げる",
+        "vocabulary:下げる",
+        "vocabulary:力",
+        "vocabulary:口"
+      ],
+      "examples": [
+        {
+          "id": "example:wo-object-1",
+          "japanese": "大人が大きい箱を上げます。",
+          "reading": "おとなが おおきい はこを あげます。",
+          "gloss": "大人 adult · 大きい箱 big box · を object marker · 上げます lifts",
+          "english": "The adult lifts the big box."
+        },
+        {
+          "id": "example:wo-object-2",
+          "japanese": "あの人はかばんを下げます。",
+          "reading": "あの ひとは かばんを さげます。",
+          "gloss": "あの人 that person · かばん bag · を object marker · 下げます lowers",
+          "english": "That person lowers the bag."
+        }
+      ],
+      "questions": [
+        {
+          "id": "question:wo-object-1",
+          "patternId": "grammar:wo-object",
+          "kind": "cloze",
+          "isFreshSentence": false,
+          "prompt": "Choose the particle that marks 大きい箱 (the big box) as the object being lifted:",
+          "japanese": "大人が大きい箱（　）上げます。",
+          "targetMeaning": "The adult lifts the big box.",
+          "reading": "おとなが おおきい はこ（　）あげます。",
+          "gloss": "大人 adult · 大きい箱 big box · 上げます lifts / raises",
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "を",
+              "lang": "ja",
+              "explanation": "That’s right! を marks 大きい箱 (“the big box”) as the direct object that the adult lifts (上げます)."
+            },
+            {
+              "id": "B",
+              "text": "の",
+              "lang": "ja",
+              "explanation": "Not quite. の connects two nouns (A の B), so it cannot link the object 大きい箱 to the verb 上げます."
+            },
+            {
+              "id": "C",
+              "text": "と",
+              "lang": "ja",
+              "explanation": "Not quite. と means “and / with,” whereas 上げます needs a direct object marked by を."
+            }
+          ],
+          "followUp": {
+            "id": "followup:wo-object-1",
+            "kind": "cloze",
+            "prompt": "Follow-up check — Choose the particle that marks かばん (the bag) as the object being lowered:",
+            "japanese": "あの人はかばん（　）下げます。",
+            "targetMeaning": "That person lowers the bag.",
+            "reading": "あの ひとは かばん（　）さげます。",
+            "gloss": "あの人 that person · かばん bag · 下げます lowers",
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "の",
+                "lang": "ja",
+                "explanation": "Not quite. の modifies a following noun, not the action verb 下げます."
+              },
+              {
+                "id": "B",
+                "text": "に",
+                "lang": "ja",
+                "explanation": "Not quite. に marks a location or destination, whereas かばん is the direct object being lowered."
+              },
+              {
+                "id": "C",
+                "text": "を",
+                "lang": "ja",
+                "explanation": "That’s right! を marks かばん (“the bag”) as the direct object of 下げます (“lowers the bag”)."
+              }
+            ],
+            "workedExample": {
+              "japanese": "あの人はかばんを下げます。",
+              "reading": "あの ひとは かばんを さげます。",
+              "english": "That person lowers the bag.",
+              "breakdown": "Step 1: Identify the thing being acted on: かばん (“bag”). Step 2: Mark it with the direct-object particle を (かばんを). Step 3: Add the transitive verb 下げます (“lowers”)."
+            },
+            "words": [
+              {
+                "text": "あの",
+                "kana": "あの",
+                "romaji": "ano",
+                "meaning": "that (over there)"
+              },
+              {
+                "text": "人",
+                "kana": "ひと",
+                "romaji": "hito",
+                "meaning": "person"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "かばん",
+                "kana": "かばん",
+                "romaji": "kaban",
+                "meaning": "bag"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "下げます",
+                "kana": "さげます",
+                "romaji": "sagemasu",
+                "meaning": "lowers, brings down"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "大人",
+              "kana": "おとな",
+              "romaji": "otona",
+              "meaning": "adult"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "subject marker"
+            },
+            {
+              "text": "大きい",
+              "kana": "おおきい",
+              "romaji": "ookii",
+              "meaning": "big, large"
+            },
+            {
+              "text": "箱",
+              "kana": "はこ",
+              "romaji": "hako",
+              "meaning": "box"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "上げます",
+              "kana": "あげます",
+              "romaji": "agemasu",
+              "meaning": "raises, lifts up"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:wo-object-2",
+          "patternId": "grammar:wo-object",
+          "kind": "comprehension",
+          "isFreshSentence": true,
+          "prompt": "What does this sentence mean?",
+          "japanese": "女の人は箱を二つ下げます。",
+          "reading": "おんなの ひとは はこを ふたつ さげます。",
+          "gloss": "女の人 woman · 箱 box · 二つ two things · 下げます lowers",
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "The woman lifts two boxes.",
+              "lang": "en",
+              "explanation": "Not quite. “Lifts” is 上げます (あげます, with 上), whereas 下げます (さげます, with 下) means “lowers.”"
+            },
+            {
+              "id": "B",
+              "text": "The woman lowers two boxes.",
+              "lang": "en",
+              "explanation": "That’s right! 女の人は sets the topic, 箱を二つ marks “two boxes” as the direct object, and 下げます means “lowers.”"
+            },
+            {
+              "id": "C",
+              "text": "There are two boxes under the woman.",
+              "lang": "en",
+              "explanation": "Not quite. “Under” is the noun 下 (した) with あります, whereas 箱を二つ下げます uses the transitive verb 下げる (“lowers two boxes”)."
+            }
+          ],
+          "followUp": {
+            "id": "followup:wo-object-2",
+            "kind": "comprehension",
+            "prompt": "Follow-up check — What does this new sentence mean?",
+            "japanese": "二人が机を上げます。",
+            "reading": "ふたりが つくえを あげます。",
+            "gloss": "二人 two people · 机 desk · 上げます lift",
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "There are two desks in the room.",
+                "lang": "en",
+                "explanation": "Not quite. 二人 (ふたり) means “two people,” and 机を上げます means “lift the desk.”"
+              },
+              {
+                "id": "B",
+                "text": "Two people lift the desk.",
+                "lang": "en",
+                "explanation": "That’s right! 二人が is “two people,” 机を marks the desk as the direct object, and 上げます means “lift.”"
+              },
+              {
+                "id": "C",
+                "text": "Two people lower the desk.",
+                "lang": "en",
+                "explanation": "Not quite. “Lower” is 下げます (さげます), whereas 上げます (あげます) means “lift / raise.”"
+              }
+            ],
+            "workedExample": {
+              "japanese": "二人が机を上げます。",
+              "reading": "ふたりが つくえを あげます。",
+              "english": "Two people lift the desk.",
+              "breakdown": "Step 1: 二人が = “two people.” Step 2: 机を = “the desk” (direct object + を). Step 3: 上げます = “lift / raise.”"
+            },
+            "words": [
+              {
+                "text": "二人",
+                "kana": "ふたり",
+                "romaji": "futari",
+                "meaning": "two people"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "subject marker"
+              },
+              {
+                "text": "机",
+                "kana": "つくえ",
+                "romaji": "tsukue",
+                "meaning": "desk"
+              },
+              {
+                "text": "を",
+                "kana": "お",
+                "romaji": "o",
+                "meaning": "object marker"
+              },
+              {
+                "text": "上げます",
+                "kana": "あげます",
+                "romaji": "agemasu",
+                "meaning": "raises, lifts up"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "女の人",
+              "kana": "おんなのひと",
+              "romaji": "onna no hito",
+              "meaning": "woman"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "箱",
+              "kana": "はこ",
+              "romaji": "hako",
+              "meaning": "box"
+            },
+            {
+              "text": "を",
+              "kana": "お",
+              "romaji": "o",
+              "meaning": "object marker"
+            },
+            {
+              "text": "二つ",
+              "kana": "ふたつ",
+              "romaji": "futatsu",
+              "meaning": "two (things)"
+            },
+            {
+              "text": "下げます",
+              "kana": "さげます",
+              "romaji": "sagemasu",
+              "meaning": "lowers, brings down"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:wo-object-3",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "私は白い箱を上げます。",
+          "reading": "わたしわしろいはこおあげます。",
+          "words": [
+            {
+              "text": "私",
+              "kana": "わたし",
+              "romaji": "watashi",
+              "meaning": "I; me"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "白い",
+              "kana": "しろい",
+              "romaji": "shiroi",
+              "meaning": "white"
+            },
+            {
+              "text": "箱",
+              "kana": "はこ",
+              "romaji": "hako",
+              "meaning": "box"
+            },
+            {
+              "text": "を",
+              "kana": "お",
+              "romaji": "o",
+              "meaning": "object marker"
+            },
+            {
+              "text": "上げます",
+              "kana": "あげます",
+              "romaji": "agemasu",
+              "meaning": "raises, lifts up"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:白い",
+            "vocabulary:上げる"
+          ],
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "I lift the white box.",
+              "lang": "en",
+              "explanation": "That’s right. 白い箱を marks the white box as the direct object of 上げます (“raise / lift”)."
+            },
+            {
+              "id": "B",
+              "text": "I lower the white box.",
+              "lang": "en",
+              "explanation": "Not quite. 白い箱を marks the white box as the direct object of 上げます (“raise / lift”)."
+            },
+            {
+              "id": "C",
+              "text": "There is a white box here.",
+              "lang": "en",
+              "explanation": "Not quite. 白い箱を marks the white box as the direct object of 上げます (“raise / lift”)."
+            }
+          ],
+          "followUp": {
+            "id": "followup:wo-object-3",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "先生は新しい本を下げます。",
+            "reading": "せんせいわあたらしいほんおさげます。",
+            "words": [
+              {
+                "text": "先生",
+                "kana": "せんせい",
+                "romaji": "sensei",
+                "meaning": "teacher"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "新しい",
+                "kana": "あたらしい",
+                "romaji": "atarashii",
+                "meaning": "new"
+              },
+              {
+                "text": "本",
+                "kana": "ほん",
+                "romaji": "hon",
+                "meaning": "book"
+              },
+              {
+                "text": "を",
+                "kana": "お",
+                "romaji": "o",
+                "meaning": "object marker"
+              },
+              {
+                "text": "下げます",
+                "kana": "さげます",
+                "romaji": "sagemasu",
+                "meaning": "lowers, brings down"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:本",
+              "vocabulary:下げる"
+            ],
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "The teacher lowers the new book.",
+                "lang": "en",
+                "explanation": "That’s right. 新しい本を marks the direct object acted on by 下げます (“lower”)."
+              },
+              {
+                "id": "B",
+                "text": "The teacher lifts the new book.",
+                "lang": "en",
+                "explanation": "Not quite. 新しい本を marks the direct object acted on by 下げます (“lower”)."
+              },
+              {
+                "id": "C",
+                "text": "The teacher enters the library.",
+                "lang": "en",
+                "explanation": "Not quite. 新しい本を marks the direct object acted on by 下げます (“lower”)."
+              }
+            ],
+            "workedExample": {
+              "japanese": "先生は新しい本を下げます。",
+              "reading": "せんせいわあたらしいほんおさげます。",
+              "english": "The teacher lowers the new book.",
+              "breakdown": "新しい本を marks the direct object acted on by 下げます (“lower”)."
+            }
+          },
+          "patternId": "grammar:wo-object",
+          "conceptTag": "wo-object:variant-3"
+        },
+        {
+          "id": "question:wo-object-4",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "友だちが小さいテレビ（　）上げます。",
+          "reading": "ともだちがちいさいテレビ（　）あげます。",
+          "words": [
+            {
+              "text": "友だち",
+              "kana": "ともだち",
+              "romaji": "tomodachi",
+              "meaning": "friend"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "subject marker"
+            },
+            {
+              "text": "小さい",
+              "kana": "ちいさい",
+              "romaji": "chiisai",
+              "meaning": "small"
+            },
+            {
+              "text": "テレビ",
+              "kana": "テレビ",
+              "romaji": "terebi",
+              "meaning": "television"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "上げます",
+              "kana": "あげます",
+              "romaji": "agemasu",
+              "meaning": "raises, lifts up"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:小さい",
+            "vocabulary:上げる"
+          ],
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "に",
+              "lang": "ja",
+              "explanation": "Not quite. を marks 小さいテレビ as the direct object lifted by 上げます."
+            },
+            {
+              "id": "B",
+              "text": "を",
+              "lang": "ja",
+              "explanation": "That’s right. を marks 小さいテレビ as the direct object lifted by 上げます."
+            },
+            {
+              "id": "C",
+              "text": "の",
+              "lang": "ja",
+              "explanation": "Not quite. を marks 小さいテレビ as the direct object lifted by 上げます."
+            }
+          ],
+          "targetMeaning": "My friend lifts the small television.",
+          "followUp": {
+            "id": "followup:wo-object-4",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "学生は大きいかばん（　）下げます。",
+            "reading": "がくせいわおおきいかばん（　）さげます。",
+            "words": [
+              {
+                "text": "学生",
+                "kana": "がくせい",
+                "romaji": "gakusei",
+                "meaning": "student"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "大きい",
+                "kana": "おおきい",
+                "romaji": "ookii",
+                "meaning": "big, large"
+              },
+              {
+                "text": "かばん",
+                "kana": "かばん",
+                "romaji": "kaban",
+                "meaning": "bag"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "下げます",
+                "kana": "さげます",
+                "romaji": "sagemasu",
+                "meaning": "lowers, brings down"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:大きい",
+              "vocabulary:下げる"
+            ],
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "を",
+                "lang": "ja",
+                "explanation": "That’s right. Use direct-object marker を before 下げます (“lower the big bag”)."
+              },
+              {
+                "id": "B",
+                "text": "と",
+                "lang": "ja",
+                "explanation": "Not quite. Use direct-object marker を before 下げます (“lower the big bag”)."
+              },
+              {
+                "id": "C",
+                "text": "か",
+                "lang": "ja",
+                "explanation": "Not quite. Use direct-object marker を before 下げます (“lower the big bag”)."
+              }
+            ],
+            "targetMeaning": "The student lowers the big bag.",
+            "workedExample": {
+              "japanese": "学生は大きいかばんを下げます。",
+              "reading": "がくせいわおおきいかばんおさげます。",
+              "english": "The student lowers the big bag.",
+              "breakdown": "Use direct-object marker を before 下げます (“lower the big bag”)."
+            }
+          },
+          "patternId": "grammar:wo-object",
+          "conceptTag": "wo-object:variant-4"
+        },
+        {
+          "id": "question:wo-object-5",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "三人が大きい机を上げます。",
+          "reading": "さんにんがおおきいつくえおあげます。",
+          "words": [
+            {
+              "text": "三人",
+              "kana": "さんにん",
+              "romaji": "sannin",
+              "meaning": "three people"
+            },
+            {
+              "text": "が",
+              "kana": "が",
+              "romaji": "ga",
+              "meaning": "subject marker"
+            },
+            {
+              "text": "大きい",
+              "kana": "おおきい",
+              "romaji": "ookii",
+              "meaning": "big, large"
+            },
+            {
+              "text": "机",
+              "kana": "つくえ",
+              "romaji": "tsukue",
+              "meaning": "desk"
+            },
+            {
+              "text": "を",
+              "kana": "お",
+              "romaji": "o",
+              "meaning": "object marker"
+            },
+            {
+              "text": "上げます",
+              "kana": "あげます",
+              "romaji": "agemasu",
+              "meaning": "raises, lifts up"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:三人",
+            "vocabulary:大きい",
+            "vocabulary:上げる"
+          ],
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "Two people lower the small desk.",
+              "lang": "en",
+              "explanation": "Not quite. 大きい机を marks what the three people lift with 上げます."
+            },
+            {
+              "id": "B",
+              "text": "There are three desks in the room.",
+              "lang": "en",
+              "explanation": "Not quite. 大きい机を marks what the three people lift with 上げます."
+            },
+            {
+              "id": "C",
+              "text": "Three people lift the big desk.",
+              "lang": "en",
+              "explanation": "That’s right. 大きい机を marks what the three people lift with 上げます."
+            }
+          ],
+          "followUp": {
+            "id": "followup:wo-object-5",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "大人が時計を下げます。",
+            "reading": "おとながとけいおさげます。",
+            "words": [
+              {
+                "text": "大人",
+                "kana": "おとな",
+                "romaji": "otona",
+                "meaning": "adult"
+              },
+              {
+                "text": "が",
+                "kana": "が",
+                "romaji": "ga",
+                "meaning": "subject marker"
+              },
+              {
+                "text": "時計",
+                "kana": "とけい",
+                "romaji": "tokei",
+                "meaning": "clock; watch"
+              },
+              {
+                "text": "を",
+                "kana": "お",
+                "romaji": "o",
+                "meaning": "object marker"
+              },
+              {
+                "text": "下げます",
+                "kana": "さげます",
+                "romaji": "sagemasu",
+                "meaning": "lowers, brings down"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:大人",
+              "vocabulary:下げる"
+            ],
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "An adult lifts the clock.",
+                "lang": "en",
+                "explanation": "Not quite. 時計を marks the clock as the direct object of 下げます."
+              },
+              {
+                "id": "B",
+                "text": "An adult lowers the clock.",
+                "lang": "en",
+                "explanation": "That’s right. 時計を marks the clock as the direct object of 下げます."
+              },
+              {
+                "id": "C",
+                "text": "A child enters the room.",
+                "lang": "en",
+                "explanation": "Not quite. 時計を marks the clock as the direct object of 下げます."
+              }
+            ],
+            "workedExample": {
+              "japanese": "大人が時計を下げます。",
+              "reading": "おとながとけいおさげます。",
+              "english": "An adult lowers the clock.",
+              "breakdown": "時計を marks the clock as the direct object of 下げます."
+            }
+          },
+          "patternId": "grammar:wo-object",
+          "conceptTag": "wo-object:variant-5"
+        },
+        {
+          "id": "question:wo-object-6",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "私は本（　）三つ上げます。",
+          "reading": "わたしわほん（　）みっつあげます。",
+          "words": [
+            {
+              "text": "私",
+              "kana": "わたし",
+              "romaji": "watashi",
+              "meaning": "I; me"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "本",
+              "kana": "ほん",
+              "romaji": "hon",
+              "meaning": "book"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "三つ",
+              "kana": "みっつ",
+              "romaji": "mittsu",
+              "meaning": "three things"
+            },
+            {
+              "text": "上げます",
+              "kana": "あげます",
+              "romaji": "agemasu",
+              "meaning": "raises, lifts up"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:本",
+            "vocabulary:三つ",
+            "vocabulary:上げる"
+          ],
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "が",
+              "lang": "ja",
+              "explanation": "Not quite. を marks 本 as the direct object of 上げます (“lift three books”)."
+            },
+            {
+              "id": "B",
+              "text": "に",
+              "lang": "ja",
+              "explanation": "Not quite. を marks 本 as the direct object of 上げます (“lift three books”)."
+            },
+            {
+              "id": "C",
+              "text": "を",
+              "lang": "ja",
+              "explanation": "That’s right. を marks 本 as the direct object of 上げます (“lift three books”)."
+            }
+          ],
+          "targetMeaning": "I lift three books.",
+          "followUp": {
+            "id": "followup:wo-object-6",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "あの人は箱（　）一つ下げます。",
+            "reading": "あのひとわはこ（　）ひとつさげます。",
+            "words": [
+              {
+                "text": "あの",
+                "kana": "あの",
+                "romaji": "ano",
+                "meaning": "that (over there)"
+              },
+              {
+                "text": "人",
+                "kana": "ひと",
+                "romaji": "hito",
+                "meaning": "person"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "箱",
+                "kana": "はこ",
+                "romaji": "hako",
+                "meaning": "box"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "一つ",
+                "kana": "ひとつ",
+                "romaji": "hitotsu",
+                "meaning": "one thing"
+              },
+              {
+                "text": "下げます",
+                "kana": "さげます",
+                "romaji": "sagemasu",
+                "meaning": "lowers, brings down"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:人",
+              "vocabulary:一つ",
+              "vocabulary:下げる"
+            ],
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "は",
+                "lang": "ja",
+                "explanation": "Not quite. を marks 箱 as the direct object lowered by 下げます."
+              },
+              {
+                "id": "B",
+                "text": "の",
+                "lang": "ja",
+                "explanation": "Not quite. を marks 箱 as the direct object lowered by 下げます."
+              },
+              {
+                "id": "C",
+                "text": "を",
+                "lang": "ja",
+                "explanation": "That’s right. を marks 箱 as the direct object lowered by 下げます."
+              }
+            ],
+            "targetMeaning": "That person lowers one box.",
+            "workedExample": {
+              "japanese": "あの人は箱を一つ下げます。",
+              "reading": "あのひとわはこおひとつさげます。",
+              "english": "That person lowers one box.",
+              "breakdown": "を marks 箱 as the direct object lowered by 下げます."
+            }
+          },
+          "patternId": "grammar:wo-object",
+          "conceptTag": "wo-object:variant-6"
+        }
+      ]
+    },
+    {
+      "id": "grammar:masu-polite",
+      "order": 3,
+      "renshuuGrammarId": "476",
+      "renshuuMeaningIndex": 1,
+      "renshuuRef": "476#1",
+      "pattern": "〜ます / 〜ません",
+      "gloss": "polite present positive vs. negative verb",
+      "readingNote": "〜ます states that an action happens (or will happen); 〜ません states that it does NOT happen.",
+      "summary": "Polite action verbs end in 〜ます in the affirmative (入ります, 上げます, 下げます) and change 〜ます to 〜ません in the negative (入りません “does not enter,” 上げません “does not lift”).",
+      "subjectIds": [
+        "kanji:入",
+        "kanji:上",
+        "kanji:下",
+        "kanji:人",
+        "vocabulary:入る",
+        "vocabulary:上げる",
+        "vocabulary:下げる",
+        "vocabulary:一人",
+        "vocabulary:二人"
+      ],
+      "examples": [
+        {
+          "id": "example:masu-polite-1",
+          "japanese": "あの人はビルに入りません。",
+          "reading": "あの ひとは ビルに はいりません。",
+          "gloss": "あの人 that person · ビル building · 入りません does not enter",
+          "english": "That person does not enter the building."
+        },
+        {
+          "id": "example:masu-polite-2",
+          "japanese": "一人では大きい机を上げません。",
+          "reading": "ひとりでは おおきい つくえを あげません。",
+          "gloss": "一人で alone / by oneself · 大きい机 big desk · 上げません does not lift",
+          "english": "One does not lift a big desk alone."
+        }
+      ],
+      "questions": [
+        {
+          "id": "question:masu-polite-1",
+          "patternId": "grammar:masu-polite",
+          "kind": "comprehension",
+          "isFreshSentence": false,
+          "prompt": "What does this sentence mean?",
+          "japanese": "あの人はビルに入りません。",
+          "reading": "あの ひとは ビルに はいりません。",
+          "gloss": "あの人 that person · ビル building · 入りません does not enter",
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "That person does not enter the building.",
+              "lang": "en",
+              "explanation": "That’s right! ビルに marks the building, and 入りません is the polite negative of 入ります (“does not enter”)."
+            },
+            {
+              "id": "B",
+              "text": "That person enters the building.",
+              "lang": "en",
+              "explanation": "Not quite. The affirmative “enters” is 入ります, whereas 〜ません in 入りません makes the verb negative (“does not enter”)."
+            },
+            {
+              "id": "C",
+              "text": "There is no entrance in the building.",
+              "lang": "en",
+              "explanation": "Not quite. 入りません is the negative form of the verb 入る (“to enter”), not 入り口がありません (“there is no entrance”)."
+            }
+          ],
+          "followUp": {
+            "id": "followup:masu-polite-1",
+            "kind": "comprehension",
+            "prompt": "Follow-up check — What does this new sentence mean?",
+            "japanese": "女の人は箱を下げません。",
+            "reading": "おんなの ひとは はこを さげません。",
+            "gloss": "女の人 woman · 箱 box · 下げません does not lower",
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "The woman lowers the box.",
+                "lang": "en",
+                "explanation": "Not quite. “Lowers” is the affirmative 下げます, whereas 下げません ends in 〜ません (“does not lower”)."
+              },
+              {
+                "id": "B",
+                "text": "Please give the woman a box.",
+                "lang": "en",
+                "explanation": "Not quite. 下げません is the polite negative of 下げる (“to lower something”), not 下さい (“please give me”)."
+              },
+              {
+                "id": "C",
+                "text": "The woman does not lower the box.",
+                "lang": "en",
+                "explanation": "That’s right! 箱を marks the box as the direct object, and 下げません is the polite negative (“does not lower”)."
+              }
+            ],
+            "workedExample": {
+              "japanese": "女の人は箱を下げません。",
+              "reading": "おんなの ひとは はこを さげません。",
+              "english": "The woman does not lower the box.",
+              "breakdown": "Step 1: 下げます means “lowers.” Step 2: Changing 〜ます to 〜ません (下げません) makes it polite negative: “does not lower.”"
+            },
+            "words": [
+              {
+                "text": "女の人",
+                "kana": "おんなのひと",
+                "romaji": "onna no hito",
+                "meaning": "woman"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "箱",
+                "kana": "はこ",
+                "romaji": "hako",
+                "meaning": "box"
+              },
+              {
+                "text": "を",
+                "kana": "お",
+                "romaji": "o",
+                "meaning": "object marker"
+              },
+              {
+                "text": "下げません",
+                "kana": "さげません",
+                "romaji": "sagemasen",
+                "meaning": "does not lower"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "あの",
+              "kana": "あの",
+              "romaji": "ano",
+              "meaning": "that (over there)"
+            },
+            {
+              "text": "人",
+              "kana": "ひと",
+              "romaji": "hito",
+              "meaning": "person"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "ビル",
+              "kana": "びる",
+              "romaji": "biru",
+              "meaning": "building"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "destination marker (to, into)"
+            },
+            {
+              "text": "入りません",
+              "kana": "はいりません",
+              "romaji": "hairimasen",
+              "meaning": "does not enter"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:masu-polite-2",
+          "patternId": "grammar:masu-polite",
+          "kind": "cloze",
+          "isFreshSentence": true,
+          "prompt": "Choose the verb form that completes “That woman does NOT enter the river”:",
+          "japanese": "あの女の人は川に（　）。",
+          "targetMeaning": "That woman does not enter the river.",
+          "reading": "あの おんなの ひとは かわに（　）。",
+          "gloss": "あの女の人 that woman · 川 river",
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "入ります",
+              "lang": "ja",
+              "explanation": "Not quite. 入ります is the polite positive form (“enters”), whereas the target meaning is negative (“does NOT enter”)."
+            },
+            {
+              "id": "B",
+              "text": "上げます",
+              "lang": "ja",
+              "explanation": "Not quite. 上げます means “lifts / raises” (positive), not “does not enter.”"
+            },
+            {
+              "id": "C",
+              "text": "入りません",
+              "lang": "ja",
+              "explanation": "That’s right! 入りません replaces 〜ます with 〜ません to mean “does not enter” (“That woman does not enter the river”)."
+            }
+          ],
+          "followUp": {
+            "id": "followup:masu-polite-2",
+            "kind": "cloze",
+            "prompt": "Follow-up check — Choose the verb form that completes “That person does NOT lift the big box”:",
+            "japanese": "あの人は大きい箱を（　）。",
+            "targetMeaning": "That person does not lift the big box.",
+            "reading": "あの ひとは おおきい はこを（　）。",
+            "gloss": "あの人 that person · 大きい箱 big box",
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "上げません",
+                "lang": "ja",
+                "explanation": "That’s right! 上げません is the polite negative of 上げます (“does not lift”)."
+              },
+              {
+                "id": "B",
+                "text": "上げます",
+                "lang": "ja",
+                "explanation": "Not quite. 上げます is the positive form (“lifts”), whereas we need the negative “does not lift.”"
+              },
+              {
+                "id": "C",
+                "text": "入ります",
+                "lang": "ja",
+                "explanation": "Not quite. 入ります means “enters” (positive) and takes に, not 大きい箱を."
+              }
+            ],
+            "workedExample": {
+              "japanese": "あの人は大きい箱を上げません。",
+              "reading": "あの ひとは おおきい はこを あげません。",
+              "english": "That person does not lift the big box.",
+              "breakdown": "Step 1: 上げます means “lifts.” Step 2: Replace 〜ます with 〜ません → 上げません (“does not lift”)."
+            },
+            "words": [
+              {
+                "text": "あの",
+                "kana": "あの",
+                "romaji": "ano",
+                "meaning": "that (over there)"
+              },
+              {
+                "text": "人",
+                "kana": "ひと",
+                "romaji": "hito",
+                "meaning": "person"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "大きい",
+                "kana": "おおきい",
+                "romaji": "ookii",
+                "meaning": "big, large"
+              },
+              {
+                "text": "箱",
+                "kana": "はこ",
+                "romaji": "hako",
+                "meaning": "box"
+              },
+              {
+                "text": "を",
+                "kana": "お",
+                "romaji": "o",
+                "meaning": "object marker"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "あの",
+              "kana": "あの",
+              "romaji": "ano",
+              "meaning": "that (over there)"
+            },
+            {
+              "text": "女の人",
+              "kana": "おんなのひと",
+              "romaji": "onna no hito",
+              "meaning": "woman"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "川",
+              "kana": "かわ",
+              "romaji": "kawa",
+              "meaning": "river"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "destination marker (to, into)"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:masu-polite-3",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "私はこの店に入りません。",
+          "reading": "わたしわこのみせにはいりません。",
+          "words": [
+            {
+              "text": "私",
+              "kana": "わたし",
+              "romaji": "watashi",
+              "meaning": "I; me"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "この",
+              "kana": "この",
+              "romaji": "kono",
+              "meaning": "this (before a noun)"
+            },
+            {
+              "text": "店",
+              "kana": "みせ",
+              "romaji": "mise",
+              "meaning": "shop"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "destination marker (to, into)"
+            },
+            {
+              "text": "入りません",
+              "kana": "はいりません",
+              "romaji": "hairimasen",
+              "meaning": "does not enter"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:入る"
+          ],
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "I do not enter this shop.",
+              "lang": "en",
+              "explanation": "That’s right. 〜ません is the polite negative ending: 入りません means “do not enter.”"
+            },
+            {
+              "id": "B",
+              "text": "I enter this shop.",
+              "lang": "en",
+              "explanation": "Not quite. 〜ません is the polite negative ending: 入りません means “do not enter.”"
+            },
+            {
+              "id": "C",
+              "text": "There is no shop here.",
+              "lang": "en",
+              "explanation": "Not quite. 〜ません is the polite negative ending: 入りません means “do not enter.”"
+            }
+          ],
+          "followUp": {
+            "id": "followup:masu-polite-3",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "子どもは大きい机を上げません。",
+            "reading": "こどもわおおきいつくえおあげません。",
+            "words": [
+              {
+                "text": "子ども",
+                "kana": "こども",
+                "romaji": "kodomo",
+                "meaning": "child"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "大きい",
+                "kana": "おおきい",
+                "romaji": "ookii",
+                "meaning": "big, large"
+              },
+              {
+                "text": "机",
+                "kana": "つくえ",
+                "romaji": "tsukue",
+                "meaning": "desk"
+              },
+              {
+                "text": "を",
+                "kana": "お",
+                "romaji": "o",
+                "meaning": "object marker"
+              },
+              {
+                "text": "上げません",
+                "kana": "あげません",
+                "romaji": "agemasen",
+                "meaning": "do not raise / lift (polite)"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:大きい",
+              "vocabulary:上げる"
+            ],
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "The child does not lift the big desk.",
+                "lang": "en",
+                "explanation": "That’s right. 上げません uses polite negative 〜ません to say the child does not lift the desk."
+              },
+              {
+                "id": "B",
+                "text": "The child lifts the big desk.",
+                "lang": "en",
+                "explanation": "Not quite. 上げません uses polite negative 〜ません to say the child does not lift the desk."
+              },
+              {
+                "id": "C",
+                "text": "The child lowers the small box.",
+                "lang": "en",
+                "explanation": "Not quite. 上げません uses polite negative 〜ません to say the child does not lift the desk."
+              }
+            ],
+            "workedExample": {
+              "japanese": "子どもは大きい机を上げません。",
+              "reading": "こどもわおおきいつくえおあげません。",
+              "english": "The child does not lift the big desk.",
+              "breakdown": "上げません uses polite negative 〜ません to say the child does not lift the desk."
+            }
+          },
+          "patternId": "grammar:masu-polite",
+          "conceptTag": "masu-polite:variant-3"
+        },
+        {
+          "id": "question:masu-polite-4",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "犬は図書館に（　）。",
+          "reading": "いぬわとしょかんに（　）。",
+          "words": [
+            {
+              "text": "犬",
+              "kana": "いぬ",
+              "romaji": "inu",
+              "meaning": "dog"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "図書館",
+              "kana": "としょかん",
+              "romaji": "toshokan",
+              "meaning": "library"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "destination marker (to, into)"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:犬"
+          ],
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "入ります",
+              "lang": "ja",
+              "explanation": "Not quite. Use the polite negative 入りません to say “Dogs do not enter the library.”"
+            },
+            {
+              "id": "B",
+              "text": "入りません",
+              "lang": "ja",
+              "explanation": "That’s right. Use the polite negative 入りません to say “Dogs do not enter the library.”"
+            },
+            {
+              "id": "C",
+              "text": "います",
+              "lang": "ja",
+              "explanation": "Not quite. Use the polite negative 入りません to say “Dogs do not enter the library.”"
+            }
+          ],
+          "targetMeaning": "The dog does not enter the library.",
+          "followUp": {
+            "id": "followup:masu-polite-4",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "私はこの箱を（　）。",
+            "reading": "わたしわこのはこお（　）。",
+            "words": [
+              {
+                "text": "私",
+                "kana": "わたし",
+                "romaji": "watashi",
+                "meaning": "I; me"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "この",
+                "kana": "この",
+                "romaji": "kono",
+                "meaning": "this (before a noun)"
+              },
+              {
+                "text": "箱",
+                "kana": "はこ",
+                "romaji": "hako",
+                "meaning": "box"
+              },
+              {
+                "text": "を",
+                "kana": "お",
+                "romaji": "o",
+                "meaning": "object marker"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "下げます",
+                "lang": "ja",
+                "explanation": "Not quite. 下げません is the polite negative of 下げます (“I do not lower this box”)."
+              },
+              {
+                "id": "B",
+                "text": "下げません",
+                "lang": "ja",
+                "explanation": "That’s right. 下げません is the polite negative of 下げます (“I do not lower this box”)."
+              },
+              {
+                "id": "C",
+                "text": "あります",
+                "lang": "ja",
+                "explanation": "Not quite. 下げません is the polite negative of 下げます (“I do not lower this box”)."
+              }
+            ],
+            "targetMeaning": "I do not lower this box.",
+            "workedExample": {
+              "japanese": "私はこの箱を下げません。",
+              "reading": "わたしわこのはこおさげません。",
+              "english": "I do not lower this box.",
+              "breakdown": "下げません is the polite negative of 下げます (“I do not lower this box”)."
+            }
+          },
+          "patternId": "grammar:masu-polite",
+          "conceptTag": "masu-polite:variant-4"
+        },
+        {
+          "id": "question:masu-polite-5",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "友だちはホテルに入ります。",
+          "reading": "ともだちわほてるにはいります。",
+          "words": [
+            {
+              "text": "友だち",
+              "kana": "ともだち",
+              "romaji": "tomodachi",
+              "meaning": "friend"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "ホテル",
+              "kana": "ほてる",
+              "romaji": "hoteru",
+              "meaning": "hotel"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "destination marker (to, into)"
+            },
+            {
+              "text": "入ります",
+              "kana": "はいります",
+              "romaji": "hairimasu",
+              "meaning": "enters, goes in"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:入る"
+          ],
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "My friend does not enter the hotel.",
+              "lang": "en",
+              "explanation": "Not quite. 入ります uses the polite affirmative 〜ます ending (“enters”)."
+            },
+            {
+              "id": "B",
+              "text": "My friend enters the hotel.",
+              "lang": "en",
+              "explanation": "That’s right. 入ります uses the polite affirmative 〜ます ending (“enters”)."
+            },
+            {
+              "id": "C",
+              "text": "My friend was at the hotel.",
+              "lang": "en",
+              "explanation": "Not quite. 入ります uses the polite affirmative 〜ます ending (“enters”)."
+            }
+          ],
+          "followUp": {
+            "id": "followup:masu-polite-5",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "あの人はかばんを下げません。",
+            "reading": "あのひとわかばんおさげません。",
+            "words": [
+              {
+                "text": "あの",
+                "kana": "あの",
+                "romaji": "ano",
+                "meaning": "that (over there)"
+              },
+              {
+                "text": "人",
+                "kana": "ひと",
+                "romaji": "hito",
+                "meaning": "person"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "かばん",
+                "kana": "かばん",
+                "romaji": "kaban",
+                "meaning": "bag"
+              },
+              {
+                "text": "を",
+                "kana": "お",
+                "romaji": "o",
+                "meaning": "object marker"
+              },
+              {
+                "text": "下げません",
+                "kana": "さげません",
+                "romaji": "sagemasen",
+                "meaning": "does not lower"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:人",
+              "vocabulary:下げる"
+            ],
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "That person lowers the bag.",
+                "lang": "en",
+                "explanation": "Not quite. 下げません uses polite negative 〜ません to negate the action."
+              },
+              {
+                "id": "B",
+                "text": "That person does not lower the bag.",
+                "lang": "en",
+                "explanation": "That’s right. 下げません uses polite negative 〜ません to negate the action."
+              },
+              {
+                "id": "C",
+                "text": "That person lifts the bag.",
+                "lang": "en",
+                "explanation": "Not quite. 下げません uses polite negative 〜ません to negate the action."
+              }
+            ],
+            "workedExample": {
+              "japanese": "あの人はかばんを下げません。",
+              "reading": "あのひとわかばんおさげません。",
+              "english": "That person does not lower the bag.",
+              "breakdown": "下げません uses polite negative 〜ません to negate the action."
+            }
+          },
+          "patternId": "grammar:masu-polite",
+          "conceptTag": "masu-polite:variant-5"
+        },
+        {
+          "id": "question:masu-polite-6",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "先生は部屋に（　）。",
+          "reading": "せんせいわへやに（　）。",
+          "words": [
+            {
+              "text": "先生",
+              "kana": "せんせい",
+              "romaji": "sensei",
+              "meaning": "teacher"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "部屋",
+              "kana": "へや",
+              "romaji": "heya",
+              "meaning": "room"
+            },
+            {
+              "text": "に",
+              "kana": "に",
+              "romaji": "ni",
+              "meaning": "destination marker (to, into)"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "入りません",
+              "lang": "ja",
+              "explanation": "Not quite. 入ります is the polite affirmative verb for “The teacher enters the room.”"
+            },
+            {
+              "id": "B",
+              "text": "です",
+              "lang": "ja",
+              "explanation": "Not quite. 入ります is the polite affirmative verb for “The teacher enters the room.”"
+            },
+            {
+              "id": "C",
+              "text": "入ります",
+              "lang": "ja",
+              "explanation": "That’s right. 入ります is the polite affirmative verb for “The teacher enters the room.”"
+            }
+          ],
+          "targetMeaning": "The teacher enters the room.",
+          "followUp": {
+            "id": "followup:masu-polite-6",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "二人は新しいテレビを（　）。",
+            "reading": "ふたりわあたらしいテレビお（　）。",
+            "words": [
+              {
+                "text": "二人",
+                "kana": "ふたり",
+                "romaji": "futari",
+                "meaning": "two people"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "新しい",
+                "kana": "あたらしい",
+                "romaji": "atarashii",
+                "meaning": "new"
+              },
+              {
+                "text": "テレビ",
+                "kana": "テレビ",
+                "romaji": "terebi",
+                "meaning": "television"
+              },
+              {
+                "text": "を",
+                "kana": "お",
+                "romaji": "o",
+                "meaning": "object marker"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:二人"
+            ],
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "上げません",
+                "lang": "ja",
+                "explanation": "Not quite. 上げます is the polite affirmative verb for “The two people lift the new television.”"
+              },
+              {
+                "id": "B",
+                "text": "でした",
+                "lang": "ja",
+                "explanation": "Not quite. 上げます is the polite affirmative verb for “The two people lift the new television.”"
+              },
+              {
+                "id": "C",
+                "text": "上げます",
+                "lang": "ja",
+                "explanation": "That’s right. 上げます is the polite affirmative verb for “The two people lift the new television.”"
+              }
+            ],
+            "targetMeaning": "The two people lift the new television.",
+            "workedExample": {
+              "japanese": "二人は新しいテレビを上げます。",
+              "reading": "ふたりわあたらしいテレビおあげます。",
+              "english": "The two people lift the new television.",
+              "breakdown": "上げます is the polite affirmative verb for “The two people lift the new television.”"
+            }
+          },
+          "patternId": "grammar:masu-polite",
+          "conceptTag": "masu-polite:variant-6"
+        }
+      ]
+    }
+  ],
+  "sources": [
+    "Komorebi Level 1 curriculum (data/level-1.json): kanji 入, 口, 山, 川, 人, 上, 下, 力 and vocabulary 入る, 入り口, 山, 川, 人, 上げる, 下げる, 力, 口, 一人, 二人.",
+    "JLPT N5 grammar progression (local Renshuu reference IDs): destination/goal particle に (113#2), direct-object particle を (114#2), and polite present positive/negative verb endings ます/ません (476#1).",
+    "All example sentences, fresh transfer prompts, follow-up questions, worked examples, brief glosses, and distractor explanations are original study material authored for Komorebi."
+  ],
+  "bankVersion": 1
+}

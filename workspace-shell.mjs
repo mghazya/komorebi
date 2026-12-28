@@ -254,7 +254,7 @@ export function createWorkspaceShell({
     return { view, filter, search, dashboardLevel, libraryLevel, libraryPage };
   }
 
-  function snapshot({ now = clock.now(), draftAnswer = '' } = {}) {
+  function snapshot({ now = clock.now(), draftAnswer = '', grammarStatus = null } = {}) {
     const profileView = profileStore?.view?.() || null;
     const profile = profileView?.profile || null;
     return {
@@ -264,6 +264,7 @@ export function createWorkspaceShell({
       studySession: studySession?.view?.() || null,
       contextPractice: contextPractice?.view?.() || null,
       grammarPackCatalog: profile && contextPractice?.catalog ? contextPractice.catalog(profile) : null,
+      grammarStatus,
       reviewReminder: reviewReminder?.view?.() || null,
       busy: busy(),
       now,

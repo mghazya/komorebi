@@ -1,0 +1,254 @@
+{
+  "ok": true,
+  "totalChecklistEntries": 147,
+  "taughtMeaningsCount": 35,
+  "flaggedMeaningsCount": 11,
+  "structurallyValidatedPacks": [
+    "pack:beginner-1",
+    "pack:beginner-2",
+    "pack:beginner-3",
+    "pack:beginner-4",
+    "pack:beginner-5",
+    "pack:beginner-6",
+    "pack:beginner-7",
+    "pack:beginner-8",
+    "pack:beginner-9",
+    "pack:beginner-10"
+  ],
+  "skippedFromRegeneration": [
+    "pack:beginner-1",
+    "pack:beginner-2",
+    "pack:beginner-3",
+    "pack:beginner-4",
+    "pack:beginner-5",
+    "pack:beginner-6",
+    "pack:beginner-7",
+    "pack:beginner-8",
+    "pack:beginner-9",
+    "pack:beginner-10"
+  ],
+  "skippedApprovedPacks": [
+    "pack:beginner-1",
+    "pack:beginner-2",
+    "pack:beginner-3",
+    "pack:beginner-4",
+    "pack:beginner-5",
+    "pack:beginner-6",
+    "pack:beginner-7",
+    "pack:beginner-8",
+    "pack:beginner-9",
+    "pack:beginner-10"
+  ],
+  "packReports": [
+    {
+      "packId": "pack:beginner-1",
+      "title": "Beginner Pack 1",
+      "status": "live",
+      "patterns": [
+        "grammar:wa-desu",
+        "grammar:no-modifier",
+        "grammar:ni-ga-arimasu"
+      ],
+      "primaryKeyDistribution": {
+        "A": 2,
+        "B": 2,
+        "C": 2
+      },
+      "followUpKeyDistribution": {
+        "A": 2,
+        "B": 2,
+        "C": 2
+      },
+      "questionsCount": 6
+    },
+    {
+      "packId": "pack:beginner-2",
+      "title": "Beginner Pack 2",
+      "status": "live",
+      "patterns": [
+        "grammar:ka-question",
+        "grammar:mo-also",
+        "grammar:wo-kudasai"
+      ],
+      "primaryKeyDistribution": {
+        "A": 2,
+        "B": 2,
+        "C": 2
+      },
+      "followUpKeyDistribution": {
+        "A": 2,
+        "B": 2,
+        "C": 2
+      },
+      "questionsCount": 6
+    },
+    {
+      "packId": "pack:beginner-3",
+      "title": "Beginner Pack 3",
+      "status": "live",
+      "patterns": [
+        "grammar:ni-ga-imasu",
+        "grammar:to-and",
+        "grammar:deshita-past"
+      ],
+      "primaryKeyDistribution": {
+        "A": 2,
+        "B": 2,
+        "C": 2
+      },
+      "followUpKeyDistribution": {
+        "A": 2,
+        "B": 2,
+        "C": 2
+      },
+      "questionsCount": 6
+    },
+    {
+      "packId": "pack:beginner-4",
+      "title": "Beginner Pack 4",
+      "status": "live",
+      "patterns": [
+        "grammar:ni-destination",
+        "grammar:wo-object",
+        "grammar:masu-polite"
+      ],
+      "primaryKeyDistribution": {
+        "A": 2,
+        "B": 2,
+        "C": 2
+      },
+      "followUpKeyDistribution": {
+        "A": 2,
+        "B": 2,
+        "C": 2
+      },
+      "questionsCount": 6
+    },
+    {
+      "packId": "pack:beginner-5",
+      "title": "Beginner Pack 5",
+      "status": "live",
+      "patterns": [
+        "grammar:de-action",
+        "grammar:to-accompaniment",
+        "grammar:kara-origin"
+      ],
+      "primaryKeyDistribution": {
+        "A": 2,
+        "B": 2,
+        "C": 2
+      },
+      "followUpKeyDistribution": {
+        "A": 2,
+        "B": 2,
+        "C": 2
+      },
+      "questionsCount": 6
+    },
+    {
+      "packId": "pack:beginner-6",
+      "title": "Beginner Pack 6",
+      "status": "live",
+      "patterns": [
+        "grammar:ni-time",
+        "grammar:kara-made",
+        "grammar:mashita-past"
+      ],
+      "primaryKeyDistribution": {
+        "A": 2,
+        "B": 2,
+        "C": 2
+      },
+      "followUpKeyDistribution": {
+        "A": 2,
+        "B": 2,
+        "C": 2
+      },
+      "questionsCount": 6
+    },
+    {
+      "packId": "pack:beginner-7",
+      "title": "Beginner Pack 7",
+      "status": "live",
+      "patterns": [
+        "grammar:i-adjective",
+        "grammar:adjective-negative",
+        "grammar:ga-contrast"
+      ],
+      "primaryKeyDistribution": {
+        "A": 2,
+        "B": 2,
+        "C": 2
+      },
+      "followUpKeyDistribution": {
+        "A": 2,
+        "B": 2,
+        "C": 2
+      },
+      "questionsCount": 6
+    },
+    {
+      "packId": "pack:beginner-8",
+      "title": "Beginner Pack 8",
+      "status": "live",
+      "patterns": [
+        "grammar:interrogative-nani",
+        "grammar:interrogative-doko",
+        "grammar:interrogative-dare"
+      ],
+      "primaryKeyDistribution": {
+        "A": 2,
+        "B": 2,
+        "C": 2
+      },
+      "followUpKeyDistribution": {
+        "A": 2,
+        "B": 2,
+        "C": 2
+      },
+      "questionsCount": 6
+    },
+    {
+      "packId": "pack:beginner-9",
+      "title": "Beginner Pack 9",
+      "status": "live",
+      "patterns": [
+        "grammar:hoshii",
+        "grammar:suki-kirai",
+        "grammar:ga-target"
+      ],
+      "primaryKeyDistribution": {
+        "A": 2,
+        "B": 2,
+        "C": 2
+      },
+      "followUpKeyDistribution": {
+        "A": 2,
+        "B": 2,
+        "C": 2
+      },
+      "questionsCount": 6
+    },
+    {
+      "packId": "pack:beginner-10",
+      "title": "Beginner Pack 10",
+      "status": "live",
+      "patterns": [
+        "grammar:de-means",
+        "grammar:ya-listing",
+        "grammar:particle-yo-ne"
+      ],
+      "primaryKeyDistribution": {
+        "A": 2,
+        "B": 2,
+        "C": 2
+      },
+      "followUpKeyDistribution": {
+        "A": 2,
+        "B": 2,
+        "C": 2
+      },
+      "questionsCount": 6
+    }
+  ]
+}

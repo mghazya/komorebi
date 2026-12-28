@@ -18,6 +18,11 @@ export const CONTEXT_PACK_7_PATH = './data/context-pack-7.json';
 export const CONTEXT_PACK_8_PATH = './data/context-pack-8.json';
 export const CONTEXT_PACK_9_PATH = './data/context-pack-9.json';
 export const CONTEXT_PACK_10_PATH = './data/context-pack-10.json';
+export const CONTEXT_PACK_11_PATH = './data/context-pack-11.json';
+export const CONTEXT_PACK_12_PATH = './data/context-pack-12.json';
+
+export const ALL_PACKS_PRACTISED_MESSAGE =
+  'You’ve practised all currently available packs. Keep reviewing; more lessons are being added.';
 
 export const CONTEXT_PACKS = Object.freeze([
   Object.freeze({
@@ -28,6 +33,7 @@ export const CONTEXT_PACKS = Object.freeze([
     patternsSummary: 'は…です, の, に…があります',
     patternsCount: 3,
     questionsCount: 6,
+    prerequisites: Object.freeze([]),
     path: CONTEXT_PACK_1_PATH,
     status: 'live',
   }),
@@ -39,6 +45,7 @@ export const CONTEXT_PACKS = Object.freeze([
     patternsSummary: '…ですか, も, を下さい',
     patternsCount: 3,
     questionsCount: 6,
+    prerequisites: Object.freeze(['pack:beginner-1']),
     path: CONTEXT_PACK_2_PATH,
     status: 'live',
   }),
@@ -50,6 +57,7 @@ export const CONTEXT_PACKS = Object.freeze([
     patternsSummary: 'に…がいます, と, でした',
     patternsCount: 3,
     questionsCount: 6,
+    prerequisites: Object.freeze(['pack:beginner-1']),
     path: CONTEXT_PACK_3_PATH,
     status: 'live',
   }),
@@ -61,6 +69,7 @@ export const CONTEXT_PACKS = Object.freeze([
     patternsSummary: 'に (enter), を (object), ます / ません',
     patternsCount: 3,
     questionsCount: 6,
+    prerequisites: Object.freeze(['pack:beginner-1', 'pack:beginner-2']),
     path: CONTEXT_PACK_4_PATH,
     status: 'live',
   }),
@@ -72,6 +81,7 @@ export const CONTEXT_PACKS = Object.freeze([
     patternsSummary: 'で (action), と (with), から (from)',
     patternsCount: 3,
     questionsCount: 6,
+    prerequisites: Object.freeze(['pack:beginner-3', 'pack:beginner-4']),
     path: CONTEXT_PACK_5_PATH,
     status: 'live',
   }),
@@ -83,6 +93,7 @@ export const CONTEXT_PACKS = Object.freeze([
     patternsSummary: 'に (time), から…まで, ました / ませんでした',
     patternsCount: 3,
     questionsCount: 6,
+    prerequisites: Object.freeze(['pack:beginner-4', 'pack:beginner-5']),
     path: CONTEXT_PACK_6_PATH,
     status: 'live',
   }),
@@ -94,6 +105,7 @@ export const CONTEXT_PACKS = Object.freeze([
     patternsSummary: '大きい (adjective), 〜くないです, …ですが、…',
     patternsCount: 3,
     questionsCount: 6,
+    prerequisites: Object.freeze(['pack:beginner-1', 'pack:beginner-3']),
     path: CONTEXT_PACK_7_PATH,
     status: 'live',
   }),
@@ -105,6 +117,7 @@ export const CONTEXT_PACKS = Object.freeze([
     patternsSummary: '何 (なん), どこ, だれ',
     patternsCount: 3,
     questionsCount: 6,
+    prerequisites: Object.freeze(['pack:beginner-2', 'pack:beginner-3']),
     path: CONTEXT_PACK_8_PATH,
     status: 'live',
   }),
@@ -116,6 +129,7 @@ export const CONTEXT_PACKS = Object.freeze([
     patternsSummary: 'ほしいです, 好きです / 嫌いです, が (target)',
     patternsCount: 3,
     questionsCount: 6,
+    prerequisites: Object.freeze(['pack:beginner-7']),
     path: CONTEXT_PACK_9_PATH,
     status: 'live',
   }),
@@ -127,7 +141,32 @@ export const CONTEXT_PACKS = Object.freeze([
     patternsSummary: 'で (means), や (listing), よ / ね (conversational)',
     patternsCount: 3,
     questionsCount: 6,
+    prerequisites: Object.freeze(['pack:beginner-5', 'pack:beginner-8']),
     path: CONTEXT_PACK_10_PATH,
+    status: 'live',
+  }),
+  Object.freeze({
+    id: 'pack:beginner-11',
+    title: 'Beginner Pack 11',
+    subtitle: 'Past Negative States, Linked Descriptions & Degree',
+    label: '3 patterns · 6 questions',
+    patternsSummary: 'ではありませんでした, 〜くて / 〜で, あまり 〜ないです / 〜ません',
+    patternsCount: 3,
+    questionsCount: 6,
+    prerequisites: Object.freeze(['pack:beginner-3', 'pack:beginner-7', 'pack:beginner-9']),
+    path: CONTEXT_PACK_11_PATH,
+    status: 'live',
+  }),
+  Object.freeze({
+    id: 'pack:beginner-12',
+    title: 'Beginner Pack 12',
+    subtitle: 'Action Desires & Polite Invitations',
+    label: '3 patterns · 6 questions',
+    patternsSummary: '〜たいです / たくないです, 〜ましょう, 〜ませんか',
+    patternsCount: 3,
+    questionsCount: 6,
+    prerequisites: Object.freeze(['pack:beginner-4', 'pack:beginner-8', 'pack:beginner-9']),
+    path: CONTEXT_PACK_12_PATH,
     status: 'live',
   }),
 ]);
@@ -136,6 +175,32 @@ export const CONTEXT_PACK_META = CONTEXT_PACKS[0];
 
 export function getContextPackMeta(packId = CONTEXT_PACK_META.id) {
   return CONTEXT_PACKS.find((p) => p.id === packId) || null;
+}
+
+/**
+ * Pure, read-only recommendation of one manageable next published grammar pack
+ * in strict prerequisite order. Never recommends unpublished/draft packs, never
+ * implies mastery, and never mutates the learner profile.
+ */
+export function recommendNextGrammarPack(profile, packs = CONTEXT_PACKS) {
+  const practiceMap = isPlainObject(profile?.contextPractice) ? profile.contextPractice : {};
+  const livePacks = (Array.isArray(packs) ? packs : []).filter((p) => p && p.status === 'live');
+  const unpractised = livePacks.filter((p) => !isPlainObject(practiceMap[p.id]));
+  if (!unpractised.length) {
+    return {
+      recommendedPack: null,
+      allPractised: livePacks.length > 0,
+      endOfPublishedMessage: livePacks.length > 0 ? ALL_PACKS_PRACTISED_MESSAGE : null,
+    };
+  }
+  const eligible = unpractised.find((p) =>
+    !Array.isArray(p.prerequisites) || p.prerequisites.every((pre) => isPlainObject(practiceMap[pre])),
+  );
+  return {
+    recommendedPack: eligible || unpractised[0],
+    allPractised: false,
+    endOfPublishedMessage: null,
+  };
 }
 
 export class ContextPackError extends Error {
@@ -937,11 +1002,15 @@ export function createContextPractice(adapters = {}) {
     const totalPacks = packs.length;
     const completedCount = packs.filter((p) => p.completed).length;
     const allCompleted = totalPacks > 0 && completedCount === totalPacks;
-    const nextPack = packs.find((p) => !p.completed) || packs[0] || null;
+    const rec = recommendNextGrammarPack(profile, CONTEXT_PACKS);
+    const nextPack = rec.recommendedPack || packs[0] || null;
     return {
       totalPacks,
       completedCount,
       allCompleted,
+      allPractised: rec.allPractised,
+      recommendedPack: rec.recommendedPack,
+      endOfPublishedMessage: rec.endOfPublishedMessage,
       nextPack,
       packs,
     };

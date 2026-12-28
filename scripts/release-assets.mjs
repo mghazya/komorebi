@@ -12,6 +12,8 @@ const EXCLUDED_DIRS = new Set(['tests', 'scripts', 'node_modules', '.git']);
 const FIXED_PUBLISH_FILES = [
   'index.html',
   'style.css',
+  'grammar.html',
+  'grammar.css',
   'sw.js',
   'manifest.webmanifest',
   'favicon.svg',
@@ -88,6 +90,9 @@ function discoverBrowserModuleGraph(rootDir) {
   const entryKey = './app.mjs';
   const visited = new Set();
   const queue = [entryKey];
+  if (fs.existsSync(path.join(rootDir, 'grammar-app.mjs'))) {
+    queue.push('./grammar-app.mjs');
+  }
   const importsByModule = new Map();
 
   while (queue.length > 0) {
@@ -429,6 +434,31 @@ export function stampReleaseAssets({ rootDir = ROOT, tag }) {
   fs.writeFileSync(tmpPath, html, 'utf8');
   fs.renameSync(tmpPath, indexPath);
 
+  const grammarHtmlPath = path.join(rootDir, 'grammar.html');
+  if (fs.existsSync(grammarHtmlPath)) {
+    let gHtml = fs.readFileSync(grammarHtmlPath, 'utf8');
+    const gEol = gHtml.includes('\r\n') ? '\r\n' : '\n';
+    const gJsonBody = JSON.stringify({ imports }, null, 2)
+      .split('\n')
+      .map((line) => `    ${line}`)
+      .join(gEol);
+    const gInnerText = `${gEol}${gJsonBody}${gEol}  `;
+    const gImportMapTag = `<script type="importmap">${gInnerText}</script>`;
+    const gHashToken = computeSha256Token(gInnerText);
+
+    gHtml = gHtml.replace(/(\bhref=["'])\.\/grammar\.css(?:\?[^"']*)?(["'])/i, `$1./grammar.css?v=${tag}$2`);
+    gHtml = gHtml.replace(/(\bsrc=["'])\.\/grammar-app\.mjs(?:\?[^"']*)?(["'])/i, `$1./grammar-app.mjs?v=${tag}$2`);
+    gHtml = gHtml.replace(stripImportMapRe, '');
+    const gHeadCloseIdx = gHtml.search(/<\/head>/i);
+    if (gHeadCloseIdx !== -1) {
+      gHtml = `${gHtml.slice(0, gHeadCloseIdx)}  ${gImportMapTag}${gEol}${gHtml.slice(gHeadCloseIdx)}`;
+    }
+    gHtml = updateCspScriptSrc(gHtml, gHashToken);
+    const gTmpPath = path.join(rootDir, `grammar.html.tmp-${process.pid}-${Date.now()}`);
+    fs.writeFileSync(gTmpPath, gHtml, 'utf8');
+    fs.renameSync(gTmpPath, grammarHtmlPath);
+  }
+
   return verifyReleaseAssets({ rootDir });
 }
 
@@ -525,6 +555,33 @@ export function verifyReleaseAssets({ rootDir = ROOT } = {}) {
     }
   } catch (err) {
     errors.push(err.message);
+  }
+
+  const grammarHtmlPath = path.join(rootDir, 'grammar.html');
+  if (fs.existsSync(grammarHtmlPath)) {
+    const gHtml = fs.readFileSync(grammarHtmlPath, 'utf8');
+    const gStyleMatch = gHtml.match(/<link\b[^>]*\bhref=["']\.\/grammar\.css\?v=([^"'&#\s>]+)["']/i);
+    const gAppMatch = gHtml.match(/<script\b[^>]*\bsrc=["']\.\/grammar-app\.mjs\?v=([^"'&#\s>]+)["']/i);
+    if (!gStyleMatch || !gAppMatch) {
+      errors.push('Could not find versioned ./grammar.css?v=... and ./grammar-app.mjs?v=... tags in grammar.html');
+    } else if (tag && (gStyleMatch[1] !== tag || gAppMatch[1] !== tag)) {
+      errors.push(`Release tag mismatch in grammar.html: expected "${tag}"`);
+    }
+    const gMapMatches = [...gHtml.matchAll(IMPORTMAP_SCRIPT_RE)];
+    if (gMapMatches.length !== 1) {
+      errors.push(`Expected exactly 1 <script type="importmap"> in grammar.html, found ${gMapMatches.length}`);
+    } else {
+      const gHash = computeSha256Token(gMapMatches[0][1]);
+      try {
+        const { tokens: gTokens } = parseCspScriptSrc(gHtml);
+        const gSha = gTokens.filter((t) => SHA256_TOKEN_RE.test(t));
+        if (gSha.length !== 1 || gSha[0] !== gHash) {
+          errors.push('Content-Security-Policy script-src hash in grammar.html does not match its importmap SHA-256');
+        }
+      } catch (err) {
+        errors.push(`grammar.html: ${err.message}`);
+      }
+    }
   }
 
   if (errors.length > 0) {

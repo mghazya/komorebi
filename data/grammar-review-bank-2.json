@@ -1,0 +1,2726 @@
+{
+  "schemaVersion": 1,
+  "id": "pack:beginner-2",
+  "title": "Beginner Pack 2",
+  "subtitle": "Questions, Shared Topics & Requests",
+  "label": "Grammar review bank · Pack 2 · 3 patterns",
+  "level": 1,
+  "rationale": "Builds directly on Pack 1’s A は B です, A の B, and A に B が あります: (1) adding sentence-final か turns Pack 1 statements into polite yes/no questions, (2) replacing は with も marks a second topic sharing the same description, and (3) pairing Level 1’s 下さい with counters (一つ, 二つ, 三つ) lets learners politely request the items introduced in Pack 1.",
+  "description": "Ask polite yes/no questions with か, connect shared topics with も (“also / too”), and make everyday requests with を下さい.",
+  "patterns": [
+    {
+      "id": "grammar:ka-question",
+      "order": 1,
+      "renshuuGrammarId": "37",
+      "renshuuMeaningIndex": 3,
+      "renshuuRef": "37#3 (paired with 741#1)",
+      "pattern": "A は B ですか",
+      "gloss": "Is A B?",
+      "readingNote": "Add か at the end of a polite です sentence with rising intonation to ask a yes/no question.",
+      "summary": "Adding か after です turns a statement (“A is B”) into a polite question (“Is A B?”) without changing word order.",
+      "subjectIds": [
+        "kanji:山",
+        "kanji:入",
+        "kanji:口",
+        "kanji:人",
+        "kanji:大",
+        "vocabulary:ふじ山",
+        "vocabulary:山",
+        "vocabulary:入り口",
+        "vocabulary:大人",
+        "vocabulary:人"
+      ],
+      "examples": [
+        {
+          "id": "example:ka-question-1",
+          "japanese": "ここは駅の入り口ですか。",
+          "reading": "ここは えきの いりぐち ですか。",
+          "gloss": "ここ here · 駅 station · 入り口 entrance · か question particle",
+          "english": "Is here the entrance to the station?"
+        },
+        {
+          "id": "example:ka-question-2",
+          "japanese": "あの人は大人ですか。",
+          "reading": "あの ひとは おとな ですか。",
+          "gloss": "あの人 that person · 大人 adult · か question particle",
+          "english": "Is that person an adult?"
+        }
+      ],
+      "questions": [
+        {
+          "id": "question:ka-question-1",
+          "patternId": "grammar:ka-question",
+          "kind": "comprehension",
+          "isFreshSentence": false,
+          "prompt": "What does this sentence mean?",
+          "japanese": "ここは駅の入り口ですか。",
+          "reading": "ここは えきの いりぐち ですか。",
+          "gloss": "ここ here · 駅 station · 入り口 entrance",
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "Is here the entrance to the station?",
+              "lang": "en",
+              "explanation": "That’s right! ここは駅の入り口です means “Here is the entrance to the station,” and sentence-final か turns it into the polite question “Is here the entrance to the station?”"
+            },
+            {
+              "id": "B",
+              "text": "Here is the entrance to the station.",
+              "lang": "en",
+              "explanation": "Not quite. That translation ignores the sentence-final particle か, which turns the statement into a yes/no question."
+            },
+            {
+              "id": "C",
+              "text": "Are there two entrances at the station?",
+              "lang": "en",
+              "explanation": "Not quite. ここは駅の入り口ですか asks whether “here (ここ)” is the station’s entrance (です + か), not how many entrances exist (二つありますか)."
+            }
+          ],
+          "followUp": {
+            "id": "followup:ka-question-1",
+            "kind": "comprehension",
+            "prompt": "Follow-up check — What does this new sentence mean?",
+            "japanese": "あの人は大人ですか。",
+            "reading": "あの ひとは おとな ですか。",
+            "gloss": "あの人 that person · 大人 adult",
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "That person is an adult.",
+                "lang": "en",
+                "explanation": "Not quite. あの人は大人です is a statement, whereas the final か in 大人ですか makes it a question (“Is that person an adult?”)."
+              },
+              {
+                "id": "B",
+                "text": "Is that person a big mountain?",
+                "lang": "en",
+                "explanation": "Not quite. 大人 (おとな) means “adult,” not 大きい山 (“big mountain”)."
+              },
+              {
+                "id": "C",
+                "text": "Is that person an adult?",
+                "lang": "en",
+                "explanation": "That’s right! あの人は大人です states “That person is an adult,” and か at the end asks “Is that person an adult?”"
+              }
+            ],
+            "workedExample": {
+              "japanese": "あの人は大人ですか。",
+              "reading": "あの ひとは おとな ですか。",
+              "english": "Is that person an adult?",
+              "breakdown": "Step 1: Start with the statement あの人は大人です (“That person is an adult”). Step 2: Add か at the end (大人ですか) to ask a yes/no question: “Is that person an adult?”"
+            },
+            "words": [
+              {
+                "text": "あの",
+                "kana": "あの",
+                "romaji": "ano",
+                "meaning": "that (over there)"
+              },
+              {
+                "text": "人",
+                "kana": "ひと",
+                "romaji": "hito",
+                "meaning": "person"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "大人",
+                "kana": "おとな",
+                "romaji": "otona",
+                "meaning": "adult"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "か",
+                "kana": "か",
+                "romaji": "ka",
+                "meaning": "question marker"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "ここ",
+              "kana": "ここ",
+              "romaji": "koko",
+              "meaning": "here"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "駅",
+              "kana": "えき",
+              "romaji": "eki",
+              "meaning": "station"
+            },
+            {
+              "text": "の",
+              "kana": "の",
+              "romaji": "no",
+              "meaning": "modifier / of ('s)"
+            },
+            {
+              "text": "入り口",
+              "kana": "いりぐち",
+              "romaji": "iriguchi",
+              "meaning": "entrance"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "か",
+              "kana": "か",
+              "romaji": "ka",
+              "meaning": "question marker"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:ka-question-2",
+          "patternId": "grammar:ka-question",
+          "kind": "cloze",
+          "isFreshSentence": true,
+          "prompt": "Choose the particle at the end that turns this statement into “Is that mountain Mt. Fuji?”:",
+          "japanese": "あの山はふじ山です（　）。",
+          "targetMeaning": "Is that mountain Mt. Fuji?",
+          "reading": "あの やまは ふじさん です（　）。",
+          "gloss": "あの山 that mountain · ふじ山 Mt. Fuji",
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "の",
+              "lang": "ja",
+              "explanation": "Not quite. In polite sentences, の links two nouns (A の B); after です, a polite yes/no question takes か (ですか)."
+            },
+            {
+              "id": "B",
+              "text": "か",
+              "lang": "ja",
+              "explanation": "That’s right! Placing か right after です (ふじ山ですか) turns “That mountain is Mt. Fuji” into the polite question “Is that mountain Mt. Fuji?”"
+            },
+            {
+              "id": "C",
+              "text": "を",
+              "lang": "ja",
+              "explanation": "Not quite. を marks the direct object before a verb and cannot follow です at the end of a sentence."
+            }
+          ],
+          "followUp": {
+            "id": "followup:ka-question-2",
+            "kind": "cloze",
+            "prompt": "Follow-up check — Choose the particle that turns this statement into “Is this the hotel’s entrance?”:",
+            "japanese": "これはホテルの入り口です（　）。",
+            "targetMeaning": "Is this the hotel’s entrance?",
+            "reading": "これは ホテルの いりぐち です（　）。",
+            "gloss": "これ this · ホテル hotel · 入り口 entrance",
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "か",
+                "lang": "ja",
+                "explanation": "That’s right! か after です (入り口ですか) turns the statement into “Is this the hotel’s entrance?”"
+              },
+              {
+                "id": "B",
+                "text": "に",
+                "lang": "ja",
+                "explanation": "Not quite. に follows a noun to mark location or destination, not the end of a です question."
+              },
+              {
+                "id": "C",
+                "text": "を",
+                "lang": "ja",
+                "explanation": "Not quite. を marks a direct object before an action verb, not a sentence-final question."
+              }
+            ],
+            "workedExample": {
+              "japanese": "これはホテルの入り口ですか。",
+              "reading": "これは ホテルの いりぐち ですか。",
+              "english": "Is this the hotel’s entrance?",
+              "breakdown": "Step 1: これはホテルの入り口です states “This is the hotel’s entrance.” Step 2: Attach か after です (ですか) to ask a polite yes/no question."
+            },
+            "words": [
+              {
+                "text": "これ",
+                "kana": "これ",
+                "romaji": "kore",
+                "meaning": "this"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "ホテル",
+                "kana": "ほてる",
+                "romaji": "hoteru",
+                "meaning": "hotel"
+              },
+              {
+                "text": "の",
+                "kana": "の",
+                "romaji": "no",
+                "meaning": "modifier / of ('s)"
+              },
+              {
+                "text": "入り口",
+                "kana": "いりぐち",
+                "romaji": "iriguchi",
+                "meaning": "entrance"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "あの",
+              "kana": "あの",
+              "romaji": "ano",
+              "meaning": "that (over there)"
+            },
+            {
+              "text": "山",
+              "kana": "やま",
+              "romaji": "yama",
+              "meaning": "mountain"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "ふじ山",
+              "kana": "ふじさん",
+              "romaji": "fujisan",
+              "meaning": "Mt. Fuji"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:ka-question-3",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "これは日本語の本ですか。",
+          "reading": "これわにほんごのほんですか。",
+          "words": [
+            {
+              "text": "これ",
+              "kana": "これ",
+              "romaji": "kore",
+              "meaning": "this"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "日本語",
+              "kana": "にほんご",
+              "romaji": "nihongo",
+              "meaning": "Japanese language"
+            },
+            {
+              "text": "の",
+              "kana": "の",
+              "romaji": "no",
+              "meaning": "modifier / of ('s)"
+            },
+            {
+              "text": "本",
+              "kana": "ほん",
+              "romaji": "hon",
+              "meaning": "book"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "か",
+              "kana": "か",
+              "romaji": "ka",
+              "meaning": "question marker"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:本"
+          ],
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "Is this a Japanese-language book?",
+              "lang": "en",
+              "explanation": "That’s right. Sentence-final か turns これは日本語の本です into a polite yes/no question about this book."
+            },
+            {
+              "id": "B",
+              "text": "This is a Japanese-language book.",
+              "lang": "en",
+              "explanation": "Not quite. Sentence-final か turns これは日本語の本です into a polite yes/no question about this book."
+            },
+            {
+              "id": "C",
+              "text": "Is that an English-language book?",
+              "lang": "en",
+              "explanation": "Not quite. Sentence-final か turns これは日本語の本です into a polite yes/no question about this book."
+            }
+          ],
+          "followUp": {
+            "id": "followup:ka-question-3",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "それは先生の時計ですか。",
+            "reading": "それわせんせいのとけいですか。",
+            "words": [
+              {
+                "text": "それ",
+                "kana": "それ",
+                "romaji": "sore",
+                "meaning": "that thing"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "先生",
+                "kana": "せんせい",
+                "romaji": "sensei",
+                "meaning": "teacher"
+              },
+              {
+                "text": "の",
+                "kana": "の",
+                "romaji": "no",
+                "meaning": "modifier / of ('s)"
+              },
+              {
+                "text": "時計",
+                "kana": "とけい",
+                "romaji": "tokei",
+                "meaning": "clock; watch"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "か",
+                "kana": "か",
+                "romaji": "ka",
+                "meaning": "question marker"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "Is that the teacher’s watch?",
+                "lang": "en",
+                "explanation": "That’s right. それは先生の時計です states ownership; adding か at the end asks “Is that the teacher’s watch?”"
+              },
+              {
+                "id": "B",
+                "text": "That is the teacher’s watch.",
+                "lang": "en",
+                "explanation": "Not quite. それは先生の時計です states ownership; adding か at the end asks “Is that the teacher’s watch?”"
+              },
+              {
+                "id": "C",
+                "text": "Is this my friend’s watch?",
+                "lang": "en",
+                "explanation": "Not quite. それは先生の時計です states ownership; adding か at the end asks “Is that the teacher’s watch?”"
+              }
+            ],
+            "workedExample": {
+              "japanese": "それは先生の時計ですか。",
+              "reading": "それわせんせいのとけいですか。",
+              "english": "Is that the teacher’s watch?",
+              "breakdown": "それは先生の時計です states ownership; adding か at the end asks “Is that the teacher’s watch?”"
+            }
+          },
+          "patternId": "grammar:ka-question",
+          "conceptTag": "ka-question:variant-3"
+        },
+        {
+          "id": "question:ka-question-4",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "あそこは銀行です（　）。",
+          "reading": "あそこわぎんこうです（　）。",
+          "words": [
+            {
+              "text": "あそこ",
+              "kana": "あそこ",
+              "romaji": "asoko",
+              "meaning": "over there"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "銀行",
+              "kana": "ぎんこう",
+              "romaji": "ginkou",
+              "meaning": "bank"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "の",
+              "lang": "ja",
+              "explanation": "Not quite. か at the end of です turns the statement into a polite question (“Is over there a bank?”)."
+            },
+            {
+              "id": "B",
+              "text": "か",
+              "lang": "ja",
+              "explanation": "That’s right. か at the end of です turns the statement into a polite question (“Is over there a bank?”)."
+            },
+            {
+              "id": "C",
+              "text": "と",
+              "lang": "ja",
+              "explanation": "Not quite. か at the end of です turns the statement into a polite question (“Is over there a bank?”)."
+            }
+          ],
+          "targetMeaning": "Is over there a bank?",
+          "followUp": {
+            "id": "followup:ka-question-4",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "この店は新しいです（　）。",
+            "reading": "このみせわあたらしいです（　）。",
+            "words": [
+              {
+                "text": "この",
+                "kana": "この",
+                "romaji": "kono",
+                "meaning": "this"
+              },
+              {
+                "text": "店",
+                "kana": "みせ",
+                "romaji": "mise",
+                "meaning": "shop"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "新しい",
+                "kana": "あたらしい",
+                "romaji": "atarashii",
+                "meaning": "new"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "を",
+                "lang": "ja",
+                "explanation": "Not quite. Adding か after です asks “Is this shop new?” without changing word order."
+              },
+              {
+                "id": "B",
+                "text": "か",
+                "lang": "ja",
+                "explanation": "That’s right. Adding か after です asks “Is this shop new?” without changing word order."
+              },
+              {
+                "id": "C",
+                "text": "に",
+                "lang": "ja",
+                "explanation": "Not quite. Adding か after です asks “Is this shop new?” without changing word order."
+              }
+            ],
+            "targetMeaning": "Is this shop new?",
+            "workedExample": {
+              "japanese": "この店は新しいですか。",
+              "reading": "このみせわあたらしいですか。",
+              "english": "Is this shop new?",
+              "breakdown": "Adding か after です asks “Is this shop new?” without changing word order."
+            }
+          },
+          "patternId": "grammar:ka-question",
+          "conceptTag": "ka-question:variant-4"
+        },
+        {
+          "id": "question:ka-question-5",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "あのビルはホテルですか。",
+          "reading": "あのびるわほてるですか。",
+          "words": [
+            {
+              "text": "あの",
+              "kana": "あの",
+              "romaji": "ano",
+              "meaning": "that (over there)"
+            },
+            {
+              "text": "ビル",
+              "kana": "びる",
+              "romaji": "biru",
+              "meaning": "building"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "ホテル",
+              "kana": "ほてる",
+              "romaji": "hoteru",
+              "meaning": "hotel"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "か",
+              "kana": "か",
+              "romaji": "ka",
+              "meaning": "question marker"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "That building over there is a hotel.",
+              "lang": "en",
+              "explanation": "Not quite. あのビルはホテルです identifies the building; か makes it a yes/no question."
+            },
+            {
+              "id": "B",
+              "text": "Is this building a library?",
+              "lang": "en",
+              "explanation": "Not quite. あのビルはホテルです identifies the building; か makes it a yes/no question."
+            },
+            {
+              "id": "C",
+              "text": "Is that building over there a hotel?",
+              "lang": "en",
+              "explanation": "That’s right. あのビルはホテルです identifies the building; か makes it a yes/no question."
+            }
+          ],
+          "followUp": {
+            "id": "followup:ka-question-5",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "ここは図書館の出口ですか。",
+            "reading": "ここわとしょかんのでぐちですか。",
+            "words": [
+              {
+                "text": "ここ",
+                "kana": "ここ",
+                "romaji": "koko",
+                "meaning": "here"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "図書館",
+                "kana": "としょかん",
+                "romaji": "toshokan",
+                "meaning": "library"
+              },
+              {
+                "text": "の",
+                "kana": "の",
+                "romaji": "no",
+                "meaning": "modifier / of ('s)"
+              },
+              {
+                "text": "出口",
+                "kana": "でぐち",
+                "romaji": "deguchi",
+                "meaning": "exit"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "か",
+                "kana": "か",
+                "romaji": "ka",
+                "meaning": "question marker"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:出口"
+            ],
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "This is the library exit.",
+                "lang": "en",
+                "explanation": "Not quite. 図書館の出口 means “the library exit,” and ですか asks whether ここ (“here”) is it."
+              },
+              {
+                "id": "B",
+                "text": "Is this the library exit?",
+                "lang": "en",
+                "explanation": "That’s right. 図書館の出口 means “the library exit,” and ですか asks whether ここ (“here”) is it."
+              },
+              {
+                "id": "C",
+                "text": "Is this the station entrance?",
+                "lang": "en",
+                "explanation": "Not quite. 図書館の出口 means “the library exit,” and ですか asks whether ここ (“here”) is it."
+              }
+            ],
+            "workedExample": {
+              "japanese": "ここは図書館の出口ですか。",
+              "reading": "ここわとしょかんのでぐちですか。",
+              "english": "Is this the library exit?",
+              "breakdown": "図書館の出口 means “the library exit,” and ですか asks whether ここ (“here”) is it."
+            }
+          },
+          "patternId": "grammar:ka-question",
+          "conceptTag": "ka-question:variant-5"
+        },
+        {
+          "id": "question:ka-question-6",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "この川は長いです（　）。",
+          "reading": "このかわわながいです（　）。",
+          "words": [
+            {
+              "text": "この",
+              "kana": "この",
+              "romaji": "kono",
+              "meaning": "this"
+            },
+            {
+              "text": "川",
+              "kana": "かわ",
+              "romaji": "kawa",
+              "meaning": "river"
+            },
+            {
+              "text": "は",
+              "kana": "わ",
+              "romaji": "wa",
+              "meaning": "topic marker"
+            },
+            {
+              "text": "長い",
+              "kana": "ながい",
+              "romaji": "nagai",
+              "meaning": "long"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:川"
+          ],
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "も",
+              "lang": "ja",
+              "explanation": "Not quite. Place か at the very end after です to ask “Is this river long?”"
+            },
+            {
+              "id": "B",
+              "text": "が",
+              "lang": "ja",
+              "explanation": "Not quite. Place か at the very end after です to ask “Is this river long?”"
+            },
+            {
+              "id": "C",
+              "text": "か",
+              "lang": "ja",
+              "explanation": "That’s right. Place か at the very end after です to ask “Is this river long?”"
+            }
+          ],
+          "targetMeaning": "Is this river long?",
+          "followUp": {
+            "id": "followup:ka-question-6",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "あの人は友だちです（　）。",
+            "reading": "あのひとわともだちです（　）。",
+            "words": [
+              {
+                "text": "あの",
+                "kana": "あの",
+                "romaji": "ano",
+                "meaning": "that (over there)"
+              },
+              {
+                "text": "人",
+                "kana": "ひと",
+                "romaji": "hito",
+                "meaning": "person"
+              },
+              {
+                "text": "は",
+                "kana": "わ",
+                "romaji": "wa",
+                "meaning": "topic marker"
+              },
+              {
+                "text": "友だち",
+                "kana": "ともだち",
+                "romaji": "tomodachi",
+                "meaning": "friend"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:人"
+            ],
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "の",
+                "lang": "ja",
+                "explanation": "Not quite. です + か forms a polite question: “Is that person over there your friend?”"
+              },
+              {
+                "id": "B",
+                "text": "を",
+                "lang": "ja",
+                "explanation": "Not quite. です + か forms a polite question: “Is that person over there your friend?”"
+              },
+              {
+                "id": "C",
+                "text": "か",
+                "lang": "ja",
+                "explanation": "That’s right. です + か forms a polite question: “Is that person over there your friend?”"
+              }
+            ],
+            "targetMeaning": "Is that person over there your friend?",
+            "workedExample": {
+              "japanese": "あの人は友だちですか。",
+              "reading": "あのひとわともだちですか。",
+              "english": "Is that person over there your friend?",
+              "breakdown": "です + か forms a polite question: “Is that person over there your friend?”"
+            }
+          },
+          "patternId": "grammar:ka-question",
+          "conceptTag": "ka-question:variant-6"
+        }
+      ]
+    },
+    {
+      "id": "grammar:mo-also",
+      "order": 2,
+      "renshuuGrammarId": "117",
+      "renshuuMeaningIndex": 2,
+      "renshuuRef": "117#2",
+      "pattern": "A も B です",
+      "gloss": "A is also B / A too",
+      "readingNote": "も replaces the topic particle は directly (never say はも).",
+      "summary": "When a new topic (A) shares the same description (B) as something already mentioned, use も (“also / too”) in place of は.",
+      "subjectIds": [
+        "kanji:人",
+        "kanji:大",
+        "kanji:女",
+        "kanji:山",
+        "kanji:川",
+        "vocabulary:大人",
+        "vocabulary:人",
+        "vocabulary:女",
+        "vocabulary:山",
+        "vocabulary:川",
+        "vocabulary:大きい"
+      ],
+      "examples": [
+        {
+          "id": "example:mo-also-1",
+          "japanese": "あの女の人も大人です。",
+          "reading": "あの おんなの ひとも おとな です。",
+          "gloss": "あの女の人 that woman · も also / too · 大人 adult",
+          "english": "That woman is also an adult."
+        },
+        {
+          "id": "example:mo-also-2",
+          "japanese": "この川も大きいです。",
+          "reading": "この かわも おおきい です。",
+          "gloss": "この川 this river · も also / too · 大きい big",
+          "english": "This river is big, too."
+        }
+      ],
+      "questions": [
+        {
+          "id": "question:mo-also-1",
+          "patternId": "grammar:mo-also",
+          "kind": "cloze",
+          "isFreshSentence": false,
+          "prompt": "Choose the particle that means “That woman is ALSO an adult”:",
+          "japanese": "あの女の人（　）大人です。",
+          "targetMeaning": "That woman is also an adult.",
+          "reading": "あの おんなの ひと（　）おとな です。",
+          "gloss": "あの女の人 that woman · 大人 adult",
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "の",
+              "lang": "ja",
+              "explanation": "Not quite. あの女の人の大人 would try to make 大人 belong to あの女の人 (“that woman’s adult”) rather than saying she is also an adult."
+            },
+            {
+              "id": "B",
+              "text": "を",
+              "lang": "ja",
+              "explanation": "Not quite. を marks the direct object of an action verb and cannot link a topic to 大人です."
+            },
+            {
+              "id": "C",
+              "text": "も",
+              "lang": "ja",
+              "explanation": "That’s right! も replaces は to mean “also / too,” giving あの女の人も大人です (“That woman is also an adult”)."
+            }
+          ],
+          "followUp": {
+            "id": "followup:mo-also-1",
+            "kind": "cloze",
+            "prompt": "Follow-up check — Choose the particle that means “This mountain is big, TOO”:",
+            "japanese": "この山（　）大きいです。",
+            "targetMeaning": "This mountain is big, too.",
+            "reading": "この やま（　）おおきい です。",
+            "gloss": "この山 this mountain · 大きい big",
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "を",
+                "lang": "ja",
+                "explanation": "Not quite. を marks the direct object of an action verb, whereas 大きいです describes the topic."
+              },
+              {
+                "id": "B",
+                "text": "も",
+                "lang": "ja",
+                "explanation": "That’s right! も replaces は after この山 to express “This mountain is big, too.”"
+              },
+              {
+                "id": "C",
+                "text": "に",
+                "lang": "ja",
+                "explanation": "Not quite. に marks a location or destination, not “also / too.”"
+              }
+            ],
+            "workedExample": {
+              "japanese": "この山も大きいです。",
+              "reading": "この やまも おおきい です。",
+              "english": "This mountain is big, too.",
+              "breakdown": "Step 1: この山は大きいです means “This mountain is big.” Step 2: Replace は with も (この山も) to add “also / too”: “This mountain is big, too.”"
+            },
+            "words": [
+              {
+                "text": "この",
+                "kana": "この",
+                "romaji": "kono",
+                "meaning": "this"
+              },
+              {
+                "text": "山",
+                "kana": "やま",
+                "romaji": "yama",
+                "meaning": "mountain"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "大きい",
+                "kana": "おおきい",
+                "romaji": "ookii",
+                "meaning": "big, large"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "あの",
+              "kana": "あの",
+              "romaji": "ano",
+              "meaning": "that (over there)"
+            },
+            {
+              "text": "女の人",
+              "kana": "おんなのひと",
+              "romaji": "onna no hito",
+              "meaning": "woman"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "大人",
+              "kana": "おとな",
+              "romaji": "otona",
+              "meaning": "adult"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:mo-also-2",
+          "patternId": "grammar:mo-also",
+          "kind": "comprehension",
+          "isFreshSentence": true,
+          "prompt": "What does this sentence mean?",
+          "japanese": "ここもビルの入り口です。",
+          "reading": "ここも ビルの いりぐち です。",
+          "gloss": "ここ here · も also / too · ビル building · 入り口 entrance",
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "Here is the only entrance to the building.",
+              "lang": "en",
+              "explanation": "Not quite. も means “also / too,” which implies there is another entrance as well—the opposite of “only.”"
+            },
+            {
+              "id": "B",
+              "text": "Here is also an entrance to the building.",
+              "lang": "en",
+              "explanation": "That’s right! ここも means “here, too / here also,” and ビルの入り口です means “is an entrance to the building.”"
+            },
+            {
+              "id": "C",
+              "text": "Is here the entrance to the building?",
+              "lang": "en",
+              "explanation": "Not quite. There is no sentence-final か, so this is a statement with も (“also”), not a question."
+            }
+          ],
+          "followUp": {
+            "id": "followup:mo-also-2",
+            "kind": "comprehension",
+            "prompt": "Follow-up check — What does this new sentence mean?",
+            "japanese": "この川も大きいです。",
+            "reading": "この かわも おおきい です。",
+            "gloss": "この川 this river · も also / too · 大きい big",
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "This river is big, too.",
+                "lang": "en",
+                "explanation": "That’s right! この川も marks “this river, too,” and 大きいです states that it is big."
+              },
+              {
+                "id": "B",
+                "text": "Is this river big?",
+                "lang": "en",
+                "explanation": "Not quite. There is no か at the end; も after この川 means “this river, too.”"
+              },
+              {
+                "id": "C",
+                "text": "There is a big river here.",
+                "lang": "en",
+                "explanation": "Not quite. “There is a river” uses 川があります; この川も大きいです means “This river is big, too.”"
+              }
+            ],
+            "workedExample": {
+              "japanese": "この川も大きいです。",
+              "reading": "この かわも おおきい です。",
+              "english": "This river is big, too.",
+              "breakdown": "Step 1: この川 (“this river”) + も (“also / too”) sets the topic as an additional item. Step 2: 大きいです (“is big”) describes it."
+            },
+            "words": [
+              {
+                "text": "この",
+                "kana": "この",
+                "romaji": "kono",
+                "meaning": "this"
+              },
+              {
+                "text": "川",
+                "kana": "かわ",
+                "romaji": "kawa",
+                "meaning": "river"
+              },
+              {
+                "text": "も",
+                "kana": "も",
+                "romaji": "mo",
+                "meaning": "also, too"
+              },
+              {
+                "text": "大きい",
+                "kana": "おおきい",
+                "romaji": "ookii",
+                "meaning": "big, large"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "ここ",
+              "kana": "ここ",
+              "romaji": "koko",
+              "meaning": "here"
+            },
+            {
+              "text": "も",
+              "kana": "も",
+              "romaji": "mo",
+              "meaning": "also, too"
+            },
+            {
+              "text": "ビル",
+              "kana": "びる",
+              "romaji": "biru",
+              "meaning": "building"
+            },
+            {
+              "text": "の",
+              "kana": "の",
+              "romaji": "no",
+              "meaning": "modifier / of ('s)"
+            },
+            {
+              "text": "入り口",
+              "kana": "いりぐち",
+              "romaji": "iriguchi",
+              "meaning": "entrance"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:mo-also-3",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "私の友だちも学生です。",
+          "reading": "わたしのともだちもがくせいです。",
+          "words": [
+            {
+              "text": "私",
+              "kana": "わたし",
+              "romaji": "watashi",
+              "meaning": "I; me"
+            },
+            {
+              "text": "の",
+              "kana": "の",
+              "romaji": "no",
+              "meaning": "modifier / of ('s)"
+            },
+            {
+              "text": "友だち",
+              "kana": "ともだち",
+              "romaji": "tomodachi",
+              "meaning": "friend"
+            },
+            {
+              "text": "も",
+              "kana": "も",
+              "romaji": "mo",
+              "meaning": "also, too"
+            },
+            {
+              "text": "学生",
+              "kana": "がくせい",
+              "romaji": "gakusei",
+              "meaning": "student"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "My friend is also a student.",
+              "lang": "en",
+              "explanation": "That’s right. も replaces は after 私の友だち to add “also / too”: my friend is a student as well."
+            },
+            {
+              "id": "B",
+              "text": "My friend is not a student.",
+              "lang": "en",
+              "explanation": "Not quite. も replaces は after 私の友だち to add “also / too”: my friend is a student as well."
+            },
+            {
+              "id": "C",
+              "text": "My teacher is also a student.",
+              "lang": "en",
+              "explanation": "Not quite. も replaces は after 私の友だち to add “also / too”: my friend is a student as well."
+            }
+          ],
+          "followUp": {
+            "id": "followup:mo-also-3",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "あの先生も日本語の先生です。",
+            "reading": "あのせんせいもにほんごのせんせいです。",
+            "words": [
+              {
+                "text": "あの",
+                "kana": "あの",
+                "romaji": "ano",
+                "meaning": "that (over there)"
+              },
+              {
+                "text": "先生",
+                "kana": "せんせい",
+                "romaji": "sensei",
+                "meaning": "teacher"
+              },
+              {
+                "text": "も",
+                "kana": "も",
+                "romaji": "mo",
+                "meaning": "also, too"
+              },
+              {
+                "text": "日本語",
+                "kana": "にほんご",
+                "romaji": "nihongo",
+                "meaning": "Japanese language"
+              },
+              {
+                "text": "の",
+                "kana": "の",
+                "romaji": "no",
+                "meaning": "modifier / of ('s)"
+              },
+              {
+                "text": "先生",
+                "kana": "せんせい",
+                "romaji": "sensei",
+                "meaning": "teacher"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "That teacher is also a Japanese teacher.",
+                "lang": "en",
+                "explanation": "That’s right. あの先生も marks “that teacher too,” sharing the description 日本語の先生です."
+              },
+              {
+                "id": "B",
+                "text": "That teacher is an English teacher.",
+                "lang": "en",
+                "explanation": "Not quite. あの先生も marks “that teacher too,” sharing the description 日本語の先生です."
+              },
+              {
+                "id": "C",
+                "text": "This student is also a Japanese teacher.",
+                "lang": "en",
+                "explanation": "Not quite. あの先生も marks “that teacher too,” sharing the description 日本語の先生です."
+              }
+            ],
+            "workedExample": {
+              "japanese": "あの先生も日本語の先生です。",
+              "reading": "あのせんせいもにほんごのせんせいです。",
+              "english": "That teacher is also a Japanese teacher.",
+              "breakdown": "あの先生も marks “that teacher too,” sharing the description 日本語の先生です."
+            }
+          },
+          "patternId": "grammar:mo-also",
+          "conceptTag": "mo-also:variant-3"
+        },
+        {
+          "id": "question:mo-also-4",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "この部屋（　）新しいです。",
+          "reading": "このへや（　）あたらしいです。",
+          "words": [
+            {
+              "text": "この",
+              "kana": "この",
+              "romaji": "kono",
+              "meaning": "this"
+            },
+            {
+              "text": "部屋",
+              "kana": "へや",
+              "romaji": "heya",
+              "meaning": "room"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "新しい",
+              "kana": "あたらしい",
+              "romaji": "atarashii",
+              "meaning": "new"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "も",
+              "lang": "ja",
+              "explanation": "That’s right. Use も instead of は to say “This room is also new.”"
+            },
+            {
+              "id": "B",
+              "text": "を",
+              "lang": "ja",
+              "explanation": "Not quite. Use も instead of は to say “This room is also new.”"
+            },
+            {
+              "id": "C",
+              "text": "か",
+              "lang": "ja",
+              "explanation": "Not quite. Use も instead of は to say “This room is also new.”"
+            }
+          ],
+          "targetMeaning": "This room is also new.",
+          "followUp": {
+            "id": "followup:mo-also-4",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "あの橋（　）白いです。",
+            "reading": "あのはし（　）しろいです。",
+            "words": [
+              {
+                "text": "あの",
+                "kana": "あの",
+                "romaji": "ano",
+                "meaning": "that (over there)"
+              },
+              {
+                "text": "橋",
+                "kana": "はし",
+                "romaji": "hashi",
+                "meaning": "bridge"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "白い",
+                "kana": "しろい",
+                "romaji": "shiroi",
+                "meaning": "white"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:白い"
+            ],
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "に",
+                "lang": "ja",
+                "explanation": "Not quite. も marks あの橋 as sharing the same quality (“That bridge is also white”)."
+              },
+              {
+                "id": "B",
+                "text": "も",
+                "lang": "ja",
+                "explanation": "That’s right. も marks あの橋 as sharing the same quality (“That bridge is also white”)."
+              },
+              {
+                "id": "C",
+                "text": "の",
+                "lang": "ja",
+                "explanation": "Not quite. も marks あの橋 as sharing the same quality (“That bridge is also white”)."
+              }
+            ],
+            "targetMeaning": "That bridge is also white.",
+            "workedExample": {
+              "japanese": "あの橋も白いです。",
+              "reading": "あのはしもしろいです。",
+              "english": "That bridge is also white.",
+              "breakdown": "も marks あの橋 as sharing the same quality (“That bridge is also white”)."
+            }
+          },
+          "patternId": "grammar:mo-also",
+          "conceptTag": "mo-also:variant-4"
+        },
+        {
+          "id": "question:mo-also-5",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "二階もホテルの部屋です。",
+          "reading": "にかいもほてるのへやです。",
+          "words": [
+            {
+              "text": "二階",
+              "kana": "にかい",
+              "romaji": "nikai",
+              "meaning": "second floor"
+            },
+            {
+              "text": "も",
+              "kana": "も",
+              "romaji": "mo",
+              "meaning": "also, too"
+            },
+            {
+              "text": "ホテル",
+              "kana": "ほてる",
+              "romaji": "hoteru",
+              "meaning": "hotel"
+            },
+            {
+              "text": "の",
+              "kana": "の",
+              "romaji": "no",
+              "meaning": "modifier / of ('s)"
+            },
+            {
+              "text": "部屋",
+              "kana": "へや",
+              "romaji": "heya",
+              "meaning": "room"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "The first floor is also a shop.",
+              "lang": "en",
+              "explanation": "Not quite. 二階も means “the second floor too”; ホテルの部屋です describes what is there."
+            },
+            {
+              "id": "B",
+              "text": "The second floor is also hotel rooms.",
+              "lang": "en",
+              "explanation": "That’s right. 二階も means “the second floor too”; ホテルの部屋です describes what is there."
+            },
+            {
+              "id": "C",
+              "text": "The second floor is the station entrance.",
+              "lang": "en",
+              "explanation": "Not quite. 二階も means “the second floor too”; ホテルの部屋です describes what is there."
+            }
+          ],
+          "followUp": {
+            "id": "followup:mo-also-5",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "あそこも公園の入り口です。",
+            "reading": "あそこもこうえんのいりぐちです。",
+            "words": [
+              {
+                "text": "あそこ",
+                "kana": "あそこ",
+                "romaji": "asoko",
+                "meaning": "over there"
+              },
+              {
+                "text": "も",
+                "kana": "も",
+                "romaji": "mo",
+                "meaning": "also, too"
+              },
+              {
+                "text": "公園",
+                "kana": "こうえん",
+                "romaji": "kouen",
+                "meaning": "park"
+              },
+              {
+                "text": "の",
+                "kana": "の",
+                "romaji": "no",
+                "meaning": "modifier / of ('s)"
+              },
+              {
+                "text": "入り口",
+                "kana": "いりぐち",
+                "romaji": "iriguchi",
+                "meaning": "entrance"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:入り口"
+            ],
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "Here is the exit of the park.",
+                "lang": "en",
+                "explanation": "Not quite. あそこも means “over there too,” sharing the same role as another park entrance."
+              },
+              {
+                "id": "B",
+                "text": "Over there is a bank.",
+                "lang": "en",
+                "explanation": "Not quite. あそこも means “over there too,” sharing the same role as another park entrance."
+              },
+              {
+                "id": "C",
+                "text": "Over there is also an entrance to the park.",
+                "lang": "en",
+                "explanation": "That’s right. あそこも means “over there too,” sharing the same role as another park entrance."
+              }
+            ],
+            "workedExample": {
+              "japanese": "あそこも公園の入り口です。",
+              "reading": "あそこもこうえんのいりぐちです。",
+              "english": "Over there is also an entrance to the park.",
+              "breakdown": "あそこも means “over there too,” sharing the same role as another park entrance."
+            }
+          },
+          "patternId": "grammar:mo-also",
+          "conceptTag": "mo-also:variant-5"
+        },
+        {
+          "id": "question:mo-also-6",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "このかばん（　）私のです。",
+          "reading": "このかばん（　）わたしのです。",
+          "words": [
+            {
+              "text": "この",
+              "kana": "この",
+              "romaji": "kono",
+              "meaning": "this"
+            },
+            {
+              "text": "かばん",
+              "kana": "かばん",
+              "romaji": "kaban",
+              "meaning": "bag"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "私",
+              "kana": "わたし",
+              "romaji": "watashi",
+              "meaning": "I; me"
+            },
+            {
+              "text": "の",
+              "kana": "の",
+              "romaji": "no",
+              "meaning": "modifier / of ('s)"
+            },
+            {
+              "text": "です",
+              "kana": "です",
+              "romaji": "desu",
+              "meaning": "is, to be"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "が",
+              "lang": "ja",
+              "explanation": "Not quite. も replaces は to show that this bag also belongs to the speaker."
+            },
+            {
+              "id": "B",
+              "text": "を",
+              "lang": "ja",
+              "explanation": "Not quite. も replaces は to show that this bag also belongs to the speaker."
+            },
+            {
+              "id": "C",
+              "text": "も",
+              "lang": "ja",
+              "explanation": "That’s right. も replaces は to show that this bag also belongs to the speaker."
+            }
+          ],
+          "targetMeaning": "This bag is also mine.",
+          "followUp": {
+            "id": "followup:mo-also-6",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "その本（　）日本語の本です。",
+            "reading": "そのほん（　）にほんごのほんです。",
+            "words": [
+              {
+                "text": "その",
+                "kana": "その",
+                "romaji": "sono",
+                "meaning": "that (before a noun)"
+              },
+              {
+                "text": "本",
+                "kana": "ほん",
+                "romaji": "hon",
+                "meaning": "book"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "日本語",
+                "kana": "にほんご",
+                "romaji": "nihongo",
+                "meaning": "Japanese language"
+              },
+              {
+                "text": "の",
+                "kana": "の",
+                "romaji": "no",
+                "meaning": "modifier / of ('s)"
+              },
+              {
+                "text": "本",
+                "kana": "ほん",
+                "romaji": "hon",
+                "meaning": "book"
+              },
+              {
+                "text": "です",
+                "kana": "です",
+                "romaji": "desu",
+                "meaning": "is, to be"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:本"
+            ],
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "と",
+                "lang": "ja",
+                "explanation": "Not quite. も marks その本 as another Japanese-language book (“That book is also a Japanese book”)."
+              },
+              {
+                "id": "B",
+                "text": "か",
+                "lang": "ja",
+                "explanation": "Not quite. も marks その本 as another Japanese-language book (“That book is also a Japanese book”)."
+              },
+              {
+                "id": "C",
+                "text": "も",
+                "lang": "ja",
+                "explanation": "That’s right. も marks その本 as another Japanese-language book (“That book is also a Japanese book”)."
+              }
+            ],
+            "targetMeaning": "That book is also a Japanese-language book.",
+            "workedExample": {
+              "japanese": "その本も日本語の本です。",
+              "reading": "そのほんもにほんごのほんです。",
+              "english": "That book is also a Japanese-language book.",
+              "breakdown": "も marks その本 as another Japanese-language book (“That book is also a Japanese book”)."
+            }
+          },
+          "patternId": "grammar:mo-also",
+          "conceptTag": "mo-also:variant-6"
+        }
+      ]
+    },
+    {
+      "id": "grammar:wo-kudasai",
+      "order": 3,
+      "renshuuGrammarId": "333",
+      "renshuuMeaningIndex": 1,
+      "renshuuRef": "333#1",
+      "pattern": "A を 下さい",
+      "gloss": "Please give me A",
+      "readingNote": "When requesting a specific number of items, the counter (一つ, 二つ, 三つ) can sit between を and 下さい.",
+      "summary": "Mark the item you want with を and finish with 下さい (ください, “please give me”) to politely ask for something at a shop, table, or counter.",
+      "subjectIds": [
+        "kanji:下",
+        "kanji:一",
+        "kanji:二",
+        "kanji:三",
+        "vocabulary:下さい",
+        "vocabulary:一つ",
+        "vocabulary:二つ",
+        "vocabulary:三つ"
+      ],
+      "examples": [
+        {
+          "id": "example:wo-kudasai-1",
+          "japanese": "りんごを二つ下さい。",
+          "reading": "りんごを ふたつ ください。",
+          "gloss": "りんご apple · 二つ two things · 下さい please give me",
+          "english": "Please give me two apples."
+        },
+        {
+          "id": "example:wo-kudasai-2",
+          "japanese": "これを一つ下さい。",
+          "reading": "これを ひとつ ください。",
+          "gloss": "これ this · 一つ one thing · 下さい please give me",
+          "english": "Please give me one of these."
+        }
+      ],
+      "questions": [
+        {
+          "id": "question:wo-kudasai-1",
+          "patternId": "grammar:wo-kudasai",
+          "kind": "comprehension",
+          "isFreshSentence": false,
+          "prompt": "What does this sentence mean?",
+          "japanese": "りんごを二つ下さい。",
+          "reading": "りんごを ふたつ ください。",
+          "gloss": "りんご apple · 二つ two things · 下さい please give me",
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "There are two apples under the table.",
+              "lang": "en",
+              "explanation": "Not quite. Although 下さい uses the kanji 下, 下さい (ください) means “please give me,” not 下 (した, “under”) or あります (“there are”)."
+            },
+            {
+              "id": "B",
+              "text": "Please lower the two apples.",
+              "lang": "en",
+              "explanation": "Not quite. “To lower something” is 下げる (さげる); 下さい (ください) is the polite request word “please give me.”"
+            },
+            {
+              "id": "C",
+              "text": "Please give me two apples.",
+              "lang": "en",
+              "explanation": "That’s right! りんごを marks apples as the requested item, 二つ specifies “two,” and 下さい means “please give me.”"
+            }
+          ],
+          "followUp": {
+            "id": "followup:wo-kudasai-1",
+            "kind": "comprehension",
+            "prompt": "Follow-up check — What does this new sentence mean?",
+            "japanese": "これを三つ下さい。",
+            "reading": "これを みっつ ください。",
+            "gloss": "これ this · 三つ three things · 下さい please give me",
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "There are three of these here.",
+                "lang": "en",
+                "explanation": "Not quite. “There are three” would end with 三つあります, whereas 下さい asks “please give me.”"
+              },
+              {
+                "id": "B",
+                "text": "Please give me three of these.",
+                "lang": "en",
+                "explanation": "That’s right! これを marks “this,” 三つ specifies “three things,” and 下さい politely requests “please give me.”"
+              },
+              {
+                "id": "C",
+                "text": "Please give me two of these.",
+                "lang": "en",
+                "explanation": "Not quite. 三つ (みっつ) means “three things,” whereas “two things” is 二つ (ふたつ)."
+              }
+            ],
+            "workedExample": {
+              "japanese": "これを三つ下さい。",
+              "reading": "これを みっつ ください。",
+              "english": "Please give me three of these.",
+              "breakdown": "Step 1: これを marks the item you want (“this”). Step 2: 三つ states the quantity (“three things”). Step 3: 下さい means “please give me.”"
+            },
+            "words": [
+              {
+                "text": "これ",
+                "kana": "これ",
+                "romaji": "kore",
+                "meaning": "this"
+              },
+              {
+                "text": "を",
+                "kana": "お",
+                "romaji": "o",
+                "meaning": "object marker"
+              },
+              {
+                "text": "三つ",
+                "kana": "みっつ",
+                "romaji": "mittsu",
+                "meaning": "three (things)"
+              },
+              {
+                "text": "下さい",
+                "kana": "ください",
+                "romaji": "kudasai",
+                "meaning": "please give me"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "りんご",
+              "kana": "りんご",
+              "romaji": "ringo",
+              "meaning": "apple"
+            },
+            {
+              "text": "を",
+              "kana": "お",
+              "romaji": "o",
+              "meaning": "object marker"
+            },
+            {
+              "text": "二つ",
+              "kana": "ふたつ",
+              "romaji": "futatsu",
+              "meaning": "two (things)"
+            },
+            {
+              "text": "下さい",
+              "kana": "ください",
+              "romaji": "kudasai",
+              "meaning": "please give me"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:wo-kudasai-2",
+          "patternId": "grammar:wo-kudasai",
+          "kind": "cloze",
+          "isFreshSentence": true,
+          "prompt": "Choose the word that completes “Please give me one box”:",
+          "japanese": "箱を一つ（　）。",
+          "targetMeaning": "Please give me one box.",
+          "reading": "はこを ひとつ（　）。",
+          "gloss": "箱 box · 一つ one thing",
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "下さい",
+              "lang": "ja",
+              "explanation": "That’s right! 箱を一つ下さい uses A を + counter + 下さい to politely say “Please give me one box.”"
+            },
+            {
+              "id": "B",
+              "text": "あります",
+              "lang": "ja",
+              "explanation": "Not quite. あります means “there is” and takes が (箱が一つあります), not the object particle を."
+            },
+            {
+              "id": "C",
+              "text": "います",
+              "lang": "ja",
+              "explanation": "Not quite. います means “there is” for living beings and takes が, whereas 箱を一つ下さい requests a box."
+            }
+          ],
+          "followUp": {
+            "id": "followup:wo-kudasai-2",
+            "kind": "cloze",
+            "prompt": "Follow-up check — Choose the particle that marks みず (water) as the item requested in “Please give me water”:",
+            "japanese": "みず（　）下さい。",
+            "targetMeaning": "Please give me water.",
+            "reading": "みず（　）ください。",
+            "gloss": "みず water · 下さい please give me",
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "の",
+                "lang": "ja",
+                "explanation": "Not quite. の connects two nouns (A の B), whereas 下さい needs the object particle を."
+              },
+              {
+                "id": "B",
+                "text": "に",
+                "lang": "ja",
+                "explanation": "Not quite. に marks a location or destination, not the item requested with 下さい."
+              },
+              {
+                "id": "C",
+                "text": "を",
+                "lang": "ja",
+                "explanation": "That’s right! を marks みず (“water”) as the object of 下さい (“Please give me water”)."
+              }
+            ],
+            "workedExample": {
+              "japanese": "みずを下さい。",
+              "reading": "みずを ください。",
+              "english": "Please give me water.",
+              "breakdown": "Step 1: Name the item you are asking for: みず (“water”). Step 2: Mark it with を. Step 3: Add 下さい (“please give me”)."
+            },
+            "words": [
+              {
+                "text": "みず",
+                "kana": "みず",
+                "romaji": "mizu",
+                "meaning": "water"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "下さい",
+                "kana": "ください",
+                "romaji": "kudasai",
+                "meaning": "please give me"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ]
+          },
+          "words": [
+            {
+              "text": "箱",
+              "kana": "はこ",
+              "romaji": "hako",
+              "meaning": "box"
+            },
+            {
+              "text": "を",
+              "kana": "お",
+              "romaji": "o",
+              "meaning": "object marker"
+            },
+            {
+              "text": "一つ",
+              "kana": "ひとつ",
+              "romaji": "hitotsu",
+              "meaning": "one (thing)"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ]
+        },
+        {
+          "id": "question:wo-kudasai-3",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "コーヒーを二つ下さい。",
+          "reading": "コーヒーおふたつください。",
+          "words": [
+            {
+              "text": "コーヒー",
+              "kana": "コーヒー",
+              "romaji": "koohii",
+              "meaning": "coffee"
+            },
+            {
+              "text": "を",
+              "kana": "お",
+              "romaji": "o",
+              "meaning": "object marker"
+            },
+            {
+              "text": "二つ",
+              "kana": "ふたつ",
+              "romaji": "futatsu",
+              "meaning": "two (things)"
+            },
+            {
+              "text": "下さい",
+              "kana": "ください",
+              "romaji": "kudasai",
+              "meaning": "please give me"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:二つ",
+            "vocabulary:下さい"
+          ],
+          "correctChoice": "A",
+          "choices": [
+            {
+              "id": "A",
+              "text": "Please give me two coffees.",
+              "lang": "en",
+              "explanation": "That’s right. コーヒーを二つ下さい combines the item (コーヒー), object marker を, counter 二つ, and polite request 下さい."
+            },
+            {
+              "id": "B",
+              "text": "Please give me one tea.",
+              "lang": "en",
+              "explanation": "Not quite. コーヒーを二つ下さい combines the item (コーヒー), object marker を, counter 二つ, and polite request 下さい."
+            },
+            {
+              "id": "C",
+              "text": "There are two coffees here.",
+              "lang": "en",
+              "explanation": "Not quite. コーヒーを二つ下さい combines the item (コーヒー), object marker を, counter 二つ, and polite request 下さい."
+            }
+          ],
+          "followUp": {
+            "id": "followup:wo-kudasai-3",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "白いパンを一つ下さい。",
+            "reading": "しろいパンおひとつください。",
+            "words": [
+              {
+                "text": "白い",
+                "kana": "しろい",
+                "romaji": "shiroi",
+                "meaning": "white"
+              },
+              {
+                "text": "パン",
+                "kana": "パン",
+                "romaji": "pan",
+                "meaning": "bread"
+              },
+              {
+                "text": "を",
+                "kana": "お",
+                "romaji": "o",
+                "meaning": "object marker"
+              },
+              {
+                "text": "一つ",
+                "kana": "ひとつ",
+                "romaji": "hitotsu",
+                "meaning": "one (thing)"
+              },
+              {
+                "text": "下さい",
+                "kana": "ください",
+                "romaji": "kudasai",
+                "meaning": "please give me"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:白い",
+              "vocabulary:一つ",
+              "vocabulary:下さい"
+            ],
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "Please give me one white bread.",
+                "lang": "en",
+                "explanation": "That’s right. 白いパンを一つ下さい politely requests one loaf/piece of white bread."
+              },
+              {
+                "id": "B",
+                "text": "Please give me three apples.",
+                "lang": "en",
+                "explanation": "Not quite. 白いパンを一つ下さい politely requests one loaf/piece of white bread."
+              },
+              {
+                "id": "C",
+                "text": "This white bread is new.",
+                "lang": "en",
+                "explanation": "Not quite. 白いパンを一つ下さい politely requests one loaf/piece of white bread."
+              }
+            ],
+            "workedExample": {
+              "japanese": "白いパンを一つ下さい。",
+              "reading": "しろいパンおひとつください。",
+              "english": "Please give me one white bread.",
+              "breakdown": "白いパンを一つ下さい politely requests one loaf/piece of white bread."
+            }
+          },
+          "patternId": "grammar:wo-kudasai",
+          "conceptTag": "wo-kudasai:variant-3"
+        },
+        {
+          "id": "question:wo-kudasai-4",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "お茶（　）一つ下さい。",
+          "reading": "おちゃ（　）ひとつください。",
+          "words": [
+            {
+              "text": "お茶",
+              "kana": "おちゃ",
+              "romaji": "ocha",
+              "meaning": "tea"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "一つ",
+              "kana": "ひとつ",
+              "romaji": "hitotsu",
+              "meaning": "one (thing)"
+            },
+            {
+              "text": "下さい",
+              "kana": "ください",
+              "romaji": "kudasai",
+              "meaning": "please give me"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:一つ",
+            "vocabulary:下さい"
+          ],
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "に",
+              "lang": "ja",
+              "explanation": "Not quite. を marks お茶 as the item you are requesting with 下さい."
+            },
+            {
+              "id": "B",
+              "text": "を",
+              "lang": "ja",
+              "explanation": "That’s right. を marks お茶 as the item you are requesting with 下さい."
+            },
+            {
+              "id": "C",
+              "text": "は",
+              "lang": "ja",
+              "explanation": "Not quite. を marks お茶 as the item you are requesting with 下さい."
+            }
+          ],
+          "targetMeaning": "Please give me one tea.",
+          "followUp": {
+            "id": "followup:wo-kudasai-4",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "その時計（　）下さい。",
+            "reading": "そのとけい（　）ください。",
+            "words": [
+              {
+                "text": "その",
+                "kana": "その",
+                "romaji": "sono",
+                "meaning": "that (before a noun)"
+              },
+              {
+                "text": "時計",
+                "kana": "とけい",
+                "romaji": "tokei",
+                "meaning": "clock; watch"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "下さい",
+                "kana": "ください",
+                "romaji": "kudasai",
+                "meaning": "please give me"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:下さい"
+            ],
+            "correctChoice": "A",
+            "choices": [
+              {
+                "id": "A",
+                "text": "を",
+                "lang": "ja",
+                "explanation": "That’s right. Use を before 下さい to mark その時計 (“that watch”) as what you are asking for."
+              },
+              {
+                "id": "B",
+                "text": "で",
+                "lang": "ja",
+                "explanation": "Not quite. Use を before 下さい to mark その時計 (“that watch”) as what you are asking for."
+              },
+              {
+                "id": "C",
+                "text": "か",
+                "lang": "ja",
+                "explanation": "Not quite. Use を before 下さい to mark その時計 (“that watch”) as what you are asking for."
+              }
+            ],
+            "targetMeaning": "Please give me that watch.",
+            "workedExample": {
+              "japanese": "その時計を下さい。",
+              "reading": "そのとけいおください。",
+              "english": "Please give me that watch.",
+              "breakdown": "Use を before 下さい to mark その時計 (“that watch”) as what you are asking for."
+            }
+          },
+          "patternId": "grammar:wo-kudasai",
+          "conceptTag": "wo-kudasai:variant-4"
+        },
+        {
+          "id": "question:wo-kudasai-5",
+          "kind": "comprehension",
+          "prompt": "What does this sentence mean?",
+          "japanese": "新しい本を三つ下さい。",
+          "reading": "あたらしいほんおみっつください。",
+          "words": [
+            {
+              "text": "新しい",
+              "kana": "あたらしい",
+              "romaji": "atarashii",
+              "meaning": "new"
+            },
+            {
+              "text": "本",
+              "kana": "ほん",
+              "romaji": "hon",
+              "meaning": "book"
+            },
+            {
+              "text": "を",
+              "kana": "お",
+              "romaji": "o",
+              "meaning": "object marker"
+            },
+            {
+              "text": "三つ",
+              "kana": "みっつ",
+              "romaji": "mittsu",
+              "meaning": "three (things)"
+            },
+            {
+              "text": "下さい",
+              "kana": "ください",
+              "romaji": "kudasai",
+              "meaning": "please give me"
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:本",
+            "vocabulary:三つ",
+            "vocabulary:下さい"
+          ],
+          "correctChoice": "B",
+          "choices": [
+            {
+              "id": "A",
+              "text": "Please give me two new bags.",
+              "lang": "en",
+              "explanation": "Not quite. 新しい本を三つ下さい asks for three new books using を + counter + 下さい."
+            },
+            {
+              "id": "B",
+              "text": "Please give me three new books.",
+              "lang": "en",
+              "explanation": "That’s right. 新しい本を三つ下さい asks for three new books using を + counter + 下さい."
+            },
+            {
+              "id": "C",
+              "text": "Is there a new book?",
+              "lang": "en",
+              "explanation": "Not quite. 新しい本を三つ下さい asks for three new books using を + counter + 下さい."
+            }
+          ],
+          "followUp": {
+            "id": "followup:wo-kudasai-5",
+            "kind": "comprehension",
+            "prompt": "What does this sentence mean?",
+            "japanese": "小さい箱を二つ下さい。",
+            "reading": "ちいさいはこおふたつください。",
+            "words": [
+              {
+                "text": "小さい",
+                "kana": "ちいさい",
+                "romaji": "chiisai",
+                "meaning": "small"
+              },
+              {
+                "text": "箱",
+                "kana": "はこ",
+                "romaji": "hako",
+                "meaning": "box"
+              },
+              {
+                "text": "を",
+                "kana": "お",
+                "romaji": "o",
+                "meaning": "object marker"
+              },
+              {
+                "text": "二つ",
+                "kana": "ふたつ",
+                "romaji": "futatsu",
+                "meaning": "two (things)"
+              },
+              {
+                "text": "下さい",
+                "kana": "ください",
+                "romaji": "kudasai",
+                "meaning": "please give me"
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:小さい",
+              "vocabulary:二つ",
+              "vocabulary:下さい"
+            ],
+            "correctChoice": "B",
+            "choices": [
+              {
+                "id": "A",
+                "text": "Please give me one big box.",
+                "lang": "en",
+                "explanation": "Not quite. 小さい箱を二つ下さい politely asks for two small boxes."
+              },
+              {
+                "id": "B",
+                "text": "Please give me two small boxes.",
+                "lang": "en",
+                "explanation": "That’s right. 小さい箱を二つ下さい politely asks for two small boxes."
+              },
+              {
+                "id": "C",
+                "text": "There are two small boxes in the room.",
+                "lang": "en",
+                "explanation": "Not quite. 小さい箱を二つ下さい politely asks for two small boxes."
+              }
+            ],
+            "workedExample": {
+              "japanese": "小さい箱を二つ下さい。",
+              "reading": "ちいさいはこおふたつください。",
+              "english": "Please give me two small boxes.",
+              "breakdown": "小さい箱を二つ下さい politely asks for two small boxes."
+            }
+          },
+          "patternId": "grammar:wo-kudasai",
+          "conceptTag": "wo-kudasai:variant-5"
+        },
+        {
+          "id": "question:wo-kudasai-6",
+          "kind": "cloze",
+          "prompt": "Choose the missing part.",
+          "japanese": "水を二つ（　）。",
+          "reading": "みずおふたつ（　）。",
+          "words": [
+            {
+              "text": "水",
+              "kana": "みず",
+              "romaji": "mizu",
+              "meaning": "water"
+            },
+            {
+              "text": "を",
+              "kana": "お",
+              "romaji": "o",
+              "meaning": "object marker"
+            },
+            {
+              "text": "二つ",
+              "kana": "ふたつ",
+              "romaji": "futatsu",
+              "meaning": "two (things)"
+            },
+            {
+              "text": "（　）",
+              "blank": true
+            },
+            {
+              "text": "。",
+              "punctuation": true
+            }
+          ],
+          "subjectIds": [
+            "vocabulary:水",
+            "vocabulary:二つ"
+          ],
+          "correctChoice": "C",
+          "choices": [
+            {
+              "id": "A",
+              "text": "います",
+              "lang": "ja",
+              "explanation": "Not quite. 下さい completes the polite request “Please give me two waters.”"
+            },
+            {
+              "id": "B",
+              "text": "です",
+              "lang": "ja",
+              "explanation": "Not quite. 下さい completes the polite request “Please give me two waters.”"
+            },
+            {
+              "id": "C",
+              "text": "下さい",
+              "lang": "ja",
+              "explanation": "That’s right. 下さい completes the polite request “Please give me two waters.”"
+            }
+          ],
+          "targetMeaning": "Please give me two waters.",
+          "followUp": {
+            "id": "followup:wo-kudasai-6",
+            "kind": "cloze",
+            "prompt": "Choose the missing part.",
+            "japanese": "パンを三つ（　）。",
+            "reading": "パンおみっつ（　）。",
+            "words": [
+              {
+                "text": "パン",
+                "kana": "パン",
+                "romaji": "pan",
+                "meaning": "bread"
+              },
+              {
+                "text": "を",
+                "kana": "お",
+                "romaji": "o",
+                "meaning": "object marker"
+              },
+              {
+                "text": "三つ",
+                "kana": "みっつ",
+                "romaji": "mittsu",
+                "meaning": "three (things)"
+              },
+              {
+                "text": "（　）",
+                "blank": true
+              },
+              {
+                "text": "。",
+                "punctuation": true
+              }
+            ],
+            "subjectIds": [
+              "vocabulary:三つ"
+            ],
+            "correctChoice": "C",
+            "choices": [
+              {
+                "id": "A",
+                "text": "あります",
+                "lang": "ja",
+                "explanation": "Not quite. Use 下さい after パンを三つ to politely request three breads."
+              },
+              {
+                "id": "B",
+                "text": "でした",
+                "lang": "ja",
+                "explanation": "Not quite. Use 下さい after パンを三つ to politely request three breads."
+              },
+              {
+                "id": "C",
+                "text": "下さい",
+                "lang": "ja",
+                "explanation": "That’s right. Use 下さい after パンを三つ to politely request three breads."
+              }
+            ],
+            "targetMeaning": "Please give me three breads.",
+            "workedExample": {
+              "japanese": "パンを三つ下さい。",
+              "reading": "パンおみっつください。",
+              "english": "Please give me three breads.",
+              "breakdown": "Use 下さい after パンを三つ to politely request three breads."
+            }
+          },
+          "patternId": "grammar:wo-kudasai",
+          "conceptTag": "wo-kudasai:variant-6"
+        }
+      ]
+    }
+  ],
+  "sources": [
+    "Komorebi Level 1 curriculum (data/level-1.json): kanji 山, 入, 口, 人, 大, 女, 川, 下, 一, 二, 三 and vocabulary ふじ山, 山, 入り口, 大人, 人, 女, 川, 大きい, 下さい, 一つ, 二つ, 三つ.",
+    "JLPT N5 grammar progression (local Renshuu reference IDs): sentence-final question か (37#3 / 741#1), inclusive topic particle も (117#2), and polite noun request A を下さい (333#1).",
+    "All example sentences, fresh transfer prompts, follow-up questions, worked examples, brief glosses, and distractor explanations are original study material authored for Komorebi."
+  ],
+  "bankVersion": 1
+}

@@ -2429,6 +2429,38 @@ body.lesson-active main {
   }
 }
 
+.context-next-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  margin: 14px 0 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(58, 122, 74, 0.22);
+  background: rgba(58, 122, 74, 0.06);
+}
+.context-next-card strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 15px;
+}
+.context-next-card .context-pack-patterns {
+  margin: 4px 0 0;
+}
+.context-next-card.is-caught-up {
+  border-color: rgba(111, 122, 108, 0.25);
+  background: rgba(111, 122, 108, 0.06);
+}
+.context-next-card.is-caught-up p {
+  margin: 0;
+  font-weight: 500;
+}
+.context-review-link {
+  margin: 0 0 14px;
+}
+
 
 
 

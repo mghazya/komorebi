@@ -92,6 +92,7 @@ function projectDashboard(snapshot, learnerLevel, summaryStats) {
       subjects,
       resumableReview: snapshot.studySession?.resumableReview ?? null,
       contextCatalog: snapshot.grammarPackCatalog || EMPTY_GRAMMAR_PACK_CATALOG,
+      grammarStatus: snapshot.grammarStatus ?? null,
       now,
     },
   };

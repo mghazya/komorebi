@@ -11,6 +11,7 @@ import {
   renderSubjectDetails,
 } from './subject-view.mjs';
 import { createContextPractice } from './context.mjs';
+import { emptyGrammar, summarizeGrammarStatus } from './grammar.mjs';
 import { icon, glyph as renderSubjectGlyph, renderPage, renderGuestProfilesModal, renderCloudAccountModal } from './app-view.mjs';
 
 import { createCloudClient, MIN_PASSWORD_LENGTH } from './cloud.mjs';
@@ -119,6 +120,19 @@ const activeContextView = () => shell.activeContextView();
 const glyph = (item, alt = 'radical image') => renderSubjectGlyph(item, alt, { resolveImage: curriculum.resolveImage });
 const prettyDate = timestamp => new Date(timestamp).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 function toast(message) { $('#toast').textContent = message; $('#toast').classList.add('visible'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),4500); }
+function readLocalGrammarStatus(pv, p, now) {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const userId = pv?.mode === 'cloud' ? cloud.getSession()?.user?.id : null;
+    const owner = userId ? `account:${userId}` : `guest:${p?.id || 'grammar-pilot'}`;
+    const raw = localStorage.getItem(`komorebi.grammar.v1:${owner}`);
+    if (!raw) return summarizeGrammarStatus(emptyGrammar(), now);
+    const parsed = JSON.parse(raw);
+    return summarizeGrammarStatus(parsed, now);
+  } catch {
+    return null;
+  }
+}
 function render() {
   const sv = activeStudyView();
   const prevAns = typeof document !== 'undefined' ? document.getElementById('answer') : null;
@@ -126,7 +140,10 @@ function render() {
   const prevPos = matchesActiveAnswer ? prevAns.selectionStart : null;
   const prevEnd = matchesActiveAnswer ? prevAns.selectionEnd : null;
   const draftAnswer = matchesActiveAnswer ? (prevAns.value || '') : '';
-  const snapshot = shell.snapshot({ now: Date.now(), draftAnswer });
+  const now = Date.now();
+  const pv = profileStore.view();
+  const grammarStatus = readLocalGrammarStatus(pv, pv.profile, now);
+  const snapshot = shell.snapshot({ now, draftAnswer, grammarStatus });
   const projection = projectWorkspace(snapshot);
   $('#app').innerHTML = renderPage(projection, {
     resolveImage: curriculum.resolveImage,

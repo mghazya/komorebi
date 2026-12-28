@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'sha256-l1W4+kYDyysAc0m50mSAE9DZ0WthbN3V93Dbvhwi8HY='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self';"
+    />
+    <meta name="theme-color" content="#285b42" />
+    <title>Grammar reviews · Komorebi pilot</title>
+    <link rel="icon" href="./favicon.svg" />
+    <link rel="stylesheet" href="./grammar.css?v=20261223-packs-1-12-release" />
+  <script type="importmap">
+    {
+      "imports": {
+        "./app-view.mjs": "./app-view.mjs?v=20261223-packs-1-12-release",
+        "./app.mjs": "./app.mjs?v=20261223-packs-1-12-release",
+        "./cloud.mjs": "./cloud.mjs?v=20261223-packs-1-12-release",
+        "./config.js": "./config.js?v=20261223-packs-1-12-release",
+        "./context.mjs": "./context.mjs?v=20261223-packs-1-12-release",
+        "./curriculum.mjs": "./curriculum.mjs?v=20261223-packs-1-12-release",
+        "./engine.mjs": "./engine.mjs?v=20261223-packs-1-12-release",
+        "./grammar-app.mjs": "./grammar-app.mjs?v=20261223-packs-1-12-release",
+        "./grammar-store.mjs": "./grammar-store.mjs?v=20261223-packs-1-12-release",
+        "./grammar.mjs": "./grammar.mjs?v=20261223-packs-1-12-release",
+        "./kanji-readings.mjs": "./kanji-readings.mjs?v=20261223-packs-1-12-release",
+        "./notifications.mjs": "./notifications.mjs?v=20261223-packs-1-12-release",
+        "./profile.mjs": "./profile.mjs?v=20261223-packs-1-12-release",
+        "./push-config.mjs": "./push-config.mjs?v=20261223-packs-1-12-release",
+        "./study-session.mjs": "./study-session.mjs?v=20261223-packs-1-12-release",
+        "./subject-view.mjs": "./subject-view.mjs?v=20261223-packs-1-12-release",
+        "./workspace-projection.mjs": "./workspace-projection.mjs?v=20261223-packs-1-12-release",
+        "./workspace-shell.mjs": "./workspace-shell.mjs?v=20261223-packs-1-12-release"
+      }
+    }
+  </script>
+</head>
+  <body>
+    <main id="grammar-app" aria-live="polite">
+      <h1>Opening grammar reviews…</h1>
+    </main>
+    <script
+      type="module"
+      src="./grammar-app.mjs?v=20261223-packs-1-12-release"
+    ></script>
+  </body>
+</html>

@@ -4,9 +4,9 @@
 
 ### Release Status
 - **Overall Status**: **LIVE** (Verified on production GitHub Pages)
-- **Live Production URL**: [https://mghazya.github.io/komorebi/](https://mghazya.github.io/komorebi/)
-- **Live Asset Version Tag**: `?v=20261109-packs-8-10-dialogue`
-- **Release Date**: 2026-11-09
+- **Live Production URL**: [https://mghazya.github.io/komorebi/](https://mghazya.github.io/komorebi/) · Pilot: [https://mghazya.github.io/komorebi/grammar.html](https://mghazya.github.io/komorebi/grammar.html)
+- **Live Asset Version Tag**: `?v=20261220-grammar-pilot`
+- **Release Date**: 2026-12-20
 
 ---
 
@@ -139,3 +139,28 @@ All checks executed against `https://mghazya.github.io/komorebi/` using automate
    - Overlapping direction particles (`へ` vs `に`): requires dedicated contrast notes before introducing `へ`.
    - Register-sensitive items (`わ`, abusive `が` 462#3): requires native language review or omission from beginner family content.
    - Polite past negative (`ではありませんでした` 743#2): ready to pair with negative noun/な-adjective state review in Pack 11.
+
+## 2026-11-17 — Codex Pack 1 grammar-review implementation & Antigravity integration (local only)
+
+Implemented in Codex branch `codex/grammar-review-pilot` (`e60bb50`) and integrated into `feat/grammar-review-pilot` from `1b788af` (prior uncommitted proposal saved separately on `docs/grammar-review-pilot-proposal` at `1e5be46`). See `docs/CODEX_GRAMMAR_PILOT_HANDOFF.md` for the separate append-only event-store architecture and `docs/CONTINUING_GRAMMAR_PATH.md` for the continuing Packs 11–14 + review-bank expansion plan.
+
+- **Antigravity integration refinements**:
+  - Added full-sentence `"Show reading"` / `"Hide reading"` toggle (`q.reading` and `workedExample.reading`) to `grammar-app.mjs` and `grammar.css`.
+  - Removed redundant double cloud `store.append` round-trip on final question completion in `grammar-app.mjs`.
+  - Expanded `docs/CONTINUING_GRAMMAR_PATH.md` with prerequisite-ordered Packs 11–14 (explicitly teaching `て-form` before `〜て下さい` / `〜ています` and separating ongoing action `16#2` from resulting state `16#1`) alongside batched 6-variant bank expansion for Packs 2–10.
+- **Verified locally & against hosted Supabase (2026-12-20)**:
+  - `node --test tests/*.test.mjs`: **52/52 pass**.
+  - `node scripts/validate-context-packs.mjs`: all 10 existing packs pass.
+  - `scripts/verify-grammar-pilot.mjs` against `http://127.0.0.1:8083`: all **16/16** Chromium checks pass.
+  - `scripts/verify-grammar-sql.mjs` (PGlite PostgreSQL): all **10/10** SQL/RLS checks pass.
+  - `scripts/verify-grammar-cloud-live.mjs` (`runTag: "stg-mxvezlqh"`, saved in `docs/verification/grammar-cloud-live.json`): all **10/10** hosted Supabase checks pass using isolated disposable test accounts (anonymous RPC denial, direct table overwrite denial, `append_grammar_events` sync, duplicate replay server no-op, offline outbox reload survival, two-device concurrent/offline merge, live `PT409` CAS conflict, RLS cross-account isolation, account-switch guard, and 100% untouched core `learner_progress`).
+  - Applied unified release asset tag `?v=20261220-grammar-pilot` across all changed/new browser modules (`index.html`, `app.mjs`, `grammar.html`, `grammar-app.mjs`, `grammar-store.mjs`).
+- **Production Release & Live Verification (2026-12-20)**:
+  - **PR**: [#19](https://github.com/mghazya/komorebi/pull/19) (`feat/grammar-review-pilot` → `main`)
+  - **Merge Commit**: [`7df35aab870ffb68b6034899c17a12afbae5540c`](https://github.com/mghazya/komorebi/commit/7df35aab870ffb68b6034899c17a12afbae5540c)
+  - **GitHub Pages Deployment Run**: [Run `50588542364`](https://github.com/mghazya/komorebi/actions/runs/50588542364) (`completed` / `success`)
+  - **Test Suite on `main`**: **171/171 pass** (`npm test`) and `npm run verify` passes.
+  - **Live Production Disposable-Profile Smoke Test**: Verified `https://mghazya.github.io/komorebi/` and `https://mghazya.github.io/komorebi/grammar.html` serve `?v=20261220-grammar-pilot` with `0` console errors; dashboard link navigates to `./grammar.html`; Pack 1's 3 patterns enroll cleanly; `"Show reading"` toggle, tap-to-read word help, fresh follow-up on wrong answer, and inert `<span>` cloze blanks work live; pre-seeded 9-stage core SRS `profile.progress` remained 100% byte-for-byte unchanged.
+- **Next Planned Tasks (Post-Pilot)**:
+  - Gather learner feedback from the live Pack 1 grammar-review pilot.
+  - Implement Track A (expand Packs 2–10 review banks in 3 batches) alongside Track B (Packs 11–14 in prerequisite order + dashboard readiness recommendation) per `docs/CONTINUING_GRAMMAR_PATH.md`.
