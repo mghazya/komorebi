@@ -2122,28 +2122,33 @@ test('dispatch rename and set-days-studied validate input, save to Profile Store
   assert.equal(profile().name, 'Hana');
   assert.deepEqual(fakePorts.toasts, ['Your name has been updated.']);
 
-  // Negative, fractional, non-numeric, or blank days-studied values are rejected
+  // Negative, non-numeric, or blank days-studied values are rejected
   fakePorts.toasts.length = 0;
-  for (const bad of [-1, 2.5, '3.5', '12abc', '', '   ', null, undefined, false, NaN, Infinity]) {
+  for (const bad of ['-3', -1, '', '   ', null, undefined, false, NaN, Infinity, 'abc']) {
     assert.deepEqual(await shell.dispatch('set-days-studied', { value: bad }), { handled: true });
   }
   await flushRender();
   assert.equal(profile().daysStudied, undefined);
   assert.deepEqual(fakePorts.toasts, []);
 
-  // Non-negative integer (0 or positive, number or numeric string) saves and toasts
+  // Leading integer parsing (like parseInt(text, 10)): "1e2" -> 1, "12" -> 12, "0" -> 0, 42 -> 42
+  assert.deepEqual(await shell.dispatch('set-days-studied', { value: '1e2' }), { handled: true });
+  await flushRender();
+  assert.equal(profile().daysStudied, 1);
+  assert.deepEqual(fakePorts.toasts, ['Total days studied has been updated.']);
+
+  assert.deepEqual(await shell.dispatch('set-days-studied', { value: '12' }), { handled: true });
+  await flushRender();
+  assert.equal(profile().daysStudied, 12);
+
   assert.deepEqual(await shell.dispatch('set-days-studied', { value: '0' }), { handled: true });
   await flushRender();
   assert.equal(profile().daysStudied, 0);
-  assert.deepEqual(fakePorts.toasts, ['Total days studied has been updated.']);
 
   assert.deepEqual(await shell.dispatch('set-days-studied', { value: 42 }), { handled: true });
   await flushRender();
   assert.equal(profile().daysStudied, 42);
-  assert.deepEqual(fakePorts.toasts, [
-    'Total days studied has been updated.',
-    'Total days studied has been updated.',
-  ]);
+  assert.equal(fakePorts.toasts.length, 4);
 });
 
 test('settings commands apply real Profile Store save outcomes (stale, ok notice, failure notice) and reject silently while busy', async () => {

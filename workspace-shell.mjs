@@ -736,8 +736,8 @@ export function createWorkspaceShell({
       await saveSettingsUpdate((p) => ({ ...p, name }), 'Your name has been updated.');
     },
     async 'set-days-studied'(payload) {
-      const days = parseNumberPayload(payload, 'value');
-      if (!Number.isInteger(days) || days < 0) return;
+      const days = parseInt(payload?.value, 10);
+      if (Number.isNaN(days) || days < 0) return;
       await saveSettingsUpdate((p) => ({ ...p, daysStudied: days }), 'Total days studied has been updated.');
     },
     export() {
