@@ -2016,21 +2016,21 @@ test('Study Session notifies onChange on every state transition', async () => {
 
 test('Review checkpoint is saved under the session owner when the profile switches before forced leave, including after resume', async () => {
   const nowVal = 1_700_000_000_000;
-  const items = [
+  const subjects = [
     { id: 'rad-1', type: 'radical', level: 1, character: '一', meaning: 'Ground', meanings: ['Ground'] },
     { id: 'rad-2', type: 'radical', level: 1, character: '二', meaning: 'Two', meanings: ['Two'] },
     { id: 'rad-3', type: 'radical', level: 1, character: '三', meaning: 'Three', meanings: ['Three'] },
   ];
   const profileA = newProfile('Learner A', 'prof-a');
   const profileB = newProfile('Learner B', 'prof-b');
-  for (const item of items) {
-    profileA.progress[item.id] = makeDueProgress(1, 1000, nowVal);
-    profileB.progress[item.id] = makeDueProgress(1, 1000, nowVal);
+  for (const subject of subjects) {
+    profileA.progress[subject.id] = makeDueProgress(1, 1000, nowVal);
+    profileB.progress[subject.id] = makeDueProgress(1, 1000, nowVal);
   }
 
   const reviewStore = createMemoryReviewStore();
   const h = makeHarness({
-    items,
+    items: subjects,
     profile: profileA,
     reviewStore,
     nowValue: nowVal,
