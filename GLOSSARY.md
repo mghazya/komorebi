@@ -8,6 +8,10 @@ A spaced-repetition Japanese learning app built around **Subjects**, **Study Ses
 A single curriculum item—a radical, kanji, or vocabulary word—tracked in a learner’s progress map.
 _Avoid_: Item, card, entry
 
+**Curriculum**:
+The full set of **Subjects** the app ships, grouped by level, from which a learner's level, **Lessons**, and **Reviews** are derived.
+_Avoid_: Catalog, dataset, deck
+
 **Study Session**:
 A learner’s active run through **Subjects** in one of four modes: **Lesson**, **Review**, **Placement**, or **Free Practice**.
 _Avoid_: Quiz run, session wrapper
