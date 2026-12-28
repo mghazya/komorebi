@@ -1,6 +1,6 @@
 import { createReviewNotifications } from './notifications.mjs';
 import { PUSH_PUBLIC_KEY } from './push-config.mjs';
-import { newProfile, toHiragana, hasPassed } from './engine.mjs';
+import { newProfile, toHiragana } from './engine.mjs';
 import { createWorkspaceShell, createRenderScheduler, installQuizViewport } from './workspace-shell.mjs';
 import { projectWorkspace } from './workspace-projection.mjs';
 import { createProfileStore } from './profile.mjs';
@@ -149,10 +149,11 @@ function render() {
   }
 }
 function subjectDetails(item, context='detail') {
+  const status = curriculum.statusOf(item, profile(), Date.now());
   return renderSubjectDetails(item, {
     context,
-    status: context === 'detail' ? curriculum.statusOf(item, profile()) : null,
-    canMarkKnown: !hasPassed(profile().progress[item.id]) && !activeContextView(),
+    status: context === 'detail' ? status : null,
+    canMarkKnown: !status.passed && !activeContextView(),
     resolveSubject: curriculum.get,
     glyph,
     formatDate: prettyDate,

@@ -13,7 +13,6 @@ import {
   srsTiers,
   reviewForecast,
   studyHabitMilestones,
-  hasPassed,
   daysStudiedOf,
 } from './engine.mjs';
 import {
@@ -36,11 +35,12 @@ function clampDashboardLevel(requestedLevel, curriculum, learnerLevel) {
 }
 
 function projectStudySession(snapshot, activeStudy) {
+  const { curriculum, now } = snapshot;
   const profile = snapshot.profileView?.profile;
   const preserveDraft = !activeStudy.feedback || Boolean(activeStudy.feedback.retry);
   const draftAnswer = preserveDraft ? String(snapshot.draftAnswer ?? '') : '';
-  const canMarkKnown = activeStudy.phase === 'learn'
-    ? !hasPassed(profile?.progress?.[activeStudy.item?.id])
+  const canMarkKnown = activeStudy.phase === 'learn' && activeStudy.item
+    ? !curriculum.statusOf(activeStudy.item, profile, now).passed
     : false;
   const nextGrammarPack = activeStudy.phase === 'done' && activeStudy.mode === 'review'
     ? (snapshot.grammarPackCatalog?.nextPack ?? null)
