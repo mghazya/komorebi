@@ -4,7 +4,6 @@ import {
   REVIEW_BATCH_SIZES,
   serializeBackup,
 } from './profile.mjs';
-import { clampDashboardLevel } from './workspace-projection.mjs';
 
 /**
  * DOM-free Workspace Shell coordinator.
@@ -264,7 +263,7 @@ export function createWorkspaceShell({
       shell: { ...state(), libraryPageSize },
       studySession: studySession?.view?.() || null,
       contextPractice: contextPractice?.view?.() || null,
-      contextCatalog: profile && contextPractice?.catalog ? contextPractice.catalog(profile) : null,
+      grammarPackCatalog: profile && contextPractice?.catalog ? contextPractice.catalog(profile) : null,
       reviewReminder: reviewReminder?.view?.() || null,
       busy: busy(),
       now,
@@ -289,9 +288,6 @@ export function createWorkspaceShell({
       libraryPage = 0;
     }
     view = target;
-    if (view === 'dashboard' && filter === 'all') {
-      filter = 'radical';
-    }
     if (view === 'settings' && (prevView !== 'settings' || fromSession)) {
       reviewReminder?.refresh?.();
     }
@@ -337,10 +333,6 @@ export function createWorkspaceShell({
     if (totalSubjects !== undefined) clampLibraryPage(totalSubjects);
     onRender();
     return libraryPage;
-  }
-
-  function stepLibraryPage(delta, totalSubjects) {
-    return setLibraryPage(libraryPage + (Number(delta) || 0), totalSubjects);
   }
 
   function go(next) {
@@ -467,20 +459,10 @@ export function createWorkspaceShell({
     }
   }
 
-  function dashboardBoundsFor(requestedLevel = dashboardLevel) {
-    const activeCurriculum = currentCurriculum();
-    const profile = profileStore?.view?.()?.profile;
-    if (!activeCurriculum || !profile) return null;
-    const learnerLevel = activeCurriculum.learnerLevel(profile);
-    return { learnerLevel, ...clampDashboardLevel(requestedLevel, activeCurriculum, learnerLevel) };
-  }
-
-  function stepDashboardLevel(delta) {
-    const bounds = dashboardBoundsFor();
-    if (!bounds) return;
-    const nextLevel = bounds.selectedLevel + delta;
-    if (nextLevel >= bounds.minLevel && nextLevel <= bounds.learnerLevel) {
-      setDashboardLevel(nextLevel);
+  function setRequestedDashboardLevel(payload, key) {
+    const level = parseNumberPayload(payload, key);
+    if (Number.isInteger(level) && level >= 1) {
+      setDashboardLevel(level);
     }
   }
 
@@ -549,7 +531,9 @@ export function createWorkspaceShell({
    * - Markup actions and data-* click bindings receive the element's dataset object:
    *   nav: { nav }
    *   set-filter: { filter }
-   *   library-page: { page }
+   *   library-page: { page, pageDir }
+   *   prev-dashboard-level: { level }
+   *   next-dashboard-level: { level }
    *   context-practice: { pack }
    *   lesson-jump: { lessonJump }
    *   mark-known: { item }
@@ -577,11 +561,12 @@ export function createWorkspaceShell({
       requestFocus('#search');
     },
     'library-page'(payload) {
-      const dir = payload?.page;
-      const delta = dir === 'next' ? 1 : dir === 'prev' ? -1 : 0;
-      if (!delta) return;
-      stepLibraryPage(delta);
-      requestFocus(`[data-page="${dir}"]`);
+      const page = parseNumberPayload(payload, 'page');
+      if (!Number.isInteger(page) || page < 0) return;
+      setLibraryPage(page);
+      if (payload?.pageDir === 'prev' || payload?.pageDir === 'next') {
+        requestFocus(`[data-page-dir="${payload.pageDir}"]`);
+      }
     },
     'library-level'(payload) {
       const level = payload?.value === 'all' ? 'all' : parseNumberPayload(payload, 'value');
@@ -799,17 +784,14 @@ export function createWorkspaceShell({
     async 'refresh-reminders'() {
       await reviewReminder?.refresh?.();
     },
-    'prev-dashboard-level'() {
-      stepDashboardLevel(-1);
+    'prev-dashboard-level'(payload) {
+      setRequestedDashboardLevel(payload, 'level');
     },
-    'next-dashboard-level'() {
-      stepDashboardLevel(1);
+    'next-dashboard-level'(payload) {
+      setRequestedDashboardLevel(payload, 'level');
     },
     'dashboard-level'(payload) {
-      const requested = parseNumberPayload(payload, 'value');
-      if (!Number.isInteger(requested)) return;
-      const bounds = dashboardBoundsFor(requested);
-      if (bounds) setDashboardLevel(bounds.selectedLevel);
+      setRequestedDashboardLevel(payload, 'value');
     },
   };
 
@@ -835,7 +817,6 @@ export function createWorkspaceShell({
     setLibraryLevel,
     clampLibraryPage,
     setLibraryPage,
-    stepLibraryPage,
     activeStudyView,
     activeContextView,
     handleOwnerChange,

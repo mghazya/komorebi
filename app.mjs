@@ -47,7 +47,6 @@ const profileStore = createProfileStore({
 });
 const $ = (s, root = document) => root.querySelector(s);
 let curriculum = createCurriculum(), ready = false, toastTimer;
-const LIBRARY_PAGE_SIZE = 48;
 const profile = () => profileStore.view().profile;
 const studySession = createStudySession({
   getCurriculum: () => curriculum,
@@ -114,7 +113,6 @@ const shell = createWorkspaceShell({
   isReady: () => ready,
   onRender: scheduleRender,
   afterRender,
-  libraryPageSize: LIBRARY_PAGE_SIZE,
 });
 const activeStudyView = () => shell.activeStudyView();
 const activeContextView = () => shell.activeContextView();

@@ -344,6 +344,8 @@ export function renderDashboard({
   selectedLevel,
   learnerLevel,
   availableLevels = [],
+  prevDashboardLevel,
+  nextDashboardLevel,
   nextLevel = null,
   failedLevels = [],
   filter = 'radical',
@@ -359,8 +361,12 @@ export function renderDashboard({
   now = Date.now(),
 }, { resolveImage, resolveStatus } = {}) {
   const minLevel = availableLevels[0] || 1;
-  const canPrev = selectedLevel > minLevel;
-  const canNext = selectedLevel < learnerLevel;
+  const prevTarget = prevDashboardLevel !== undefined
+    ? prevDashboardLevel
+    : (selectedLevel > minLevel ? selectedLevel - 1 : null);
+  const nextTarget = nextDashboardLevel !== undefined
+    ? nextDashboardLevel
+    : (selectedLevel < learnerLevel ? selectedLevel + 1 : null);
 
   const passedInFilter = filter === 'radical' ? lp.radicalPassed : filter === 'kanji' ? lp.kanjiPassed : lp.vocabularyPassed;
   const next = stats.nextReviewAt;
@@ -424,7 +430,7 @@ export function renderDashboard({
     <h2>Level Progress</h2>
    </div>
    <div class="level-nav" role="navigation" aria-label="Select level">
-    <button type="button" class="level-nav-arrow" data-action="prev-dashboard-level" ${canPrev ? '' : 'disabled'} aria-label="Previous level">
+    <button type="button" class="level-nav-arrow" data-action="prev-dashboard-level"${prevTarget == null ? ' disabled' : ` data-level="${prevTarget}"`} aria-label="Previous level">
      ${icon('back')}
     </button>
     <label class="level-nav-label" title="Jump to level">
@@ -433,7 +439,7 @@ export function renderDashboard({
      </select>
      <span class="level-nav-text">Level ${selectedLevel} <span class="nav-caret">▾</span></span>
     </label>
-    <button type="button" class="level-nav-arrow" data-action="next-dashboard-level" ${canNext ? '' : 'disabled'} aria-label="Next level">
+    <button type="button" class="level-nav-arrow" data-action="next-dashboard-level"${nextTarget == null ? ' disabled' : ` data-level="${nextTarget}"`} aria-label="Next level">
      ${icon('arrow')}
     </button>
    </div>
@@ -477,6 +483,8 @@ function libraryStatusLabel(status) {
 /** Render the Study Library view from pre-clamped page state and resolved Subject statuses. */
 export function renderStudyLibrary({
   page = 0,
+  prevPage,
+  nextPage,
   pageSize = 48,
   totalSubjects = 0,
   filteredCount,
@@ -491,6 +499,8 @@ export function renderStudyLibrary({
 } = {}, { resolveImage } = {}) {
   const matchCount = filteredCount ?? subjects.length;
   const pages = Math.max(1, Math.ceil(matchCount / pageSize));
+  const prevTarget = prevPage !== undefined ? prevPage : (page > 0 ? page - 1 : null);
+  const nextTarget = nextPage !== undefined ? nextPage : (page < pages - 1 ? page + 1 : null);
   const start = page * pageSize;
   const failed = selectedLevel !== 'all' && failedLevels.includes(selectedLevel);
   const levelChoices = availableLevels.map((lvl) => `<option value="${esc(lvl)}" ${selectedLevel === lvl ? 'selected' : ''}>Level ${esc(lvl)}${failedLevels.includes(lvl) ? ' · not loaded' : lvl > learnerLevel ? ' · locked' : lvl === learnerLevel ? ' · your level' : ''}</option>`).join('');
@@ -502,7 +512,7 @@ export function renderStudyLibrary({
     return `<button class="library-row" data-item="${esc(subject.id)}" aria-label="${esc(glyphLabel(subject))}, ${esc(subject.meaning)}, Level ${esc(subject.level)}, ${esc(statusText)}"><span class="library-character ${typeClass} ${lenClass}">${glyph(subject, '', { resolveImage })}</span><span class="library-meaning"><strong>${esc(subject.meaning)}</strong><small>${subject.type === 'radical' ? 'Radical · building block' : esc(readingsOf(subject).join(' / '))}</small></span><span class="subject-label ${typeClass}">${typeClass}</span><span class="status-label">L${esc(subject.level)} · ${esc(statusText)}</span>${icon('chevron')}</button>`;
   }).join('') || `<div class="empty-state">${failed ? `Level ${esc(selectedLevel)} could not be loaded. Your saved progress for it is kept. Reload to try again.` : 'No subjects found. Try a character, meaning, or reading.'}</div>`;
   const pagerHtml = pages > 1
-    ? `<nav class="pager" aria-label="Library pages"><button class="button secondary" data-page="prev" ${page === 0 ? 'disabled' : ''}>${icon('back')} Previous</button><span>Page ${page + 1} of ${pages}</span><button class="button secondary" data-page="next" ${page >= pages - 1 ? 'disabled' : ''}>Next ${icon('arrow')}</button></nav>`
+    ? `<nav class="pager" aria-label="Library pages"><button class="button secondary" data-page-dir="prev"${prevTarget == null ? ' disabled' : ` data-page="${prevTarget}"`}>${icon('back')} Previous</button><span>Page ${page + 1} of ${pages}</span><button class="button secondary" data-page-dir="next"${nextTarget == null ? ' disabled' : ` data-page="${nextTarget}"`}>Next ${icon('arrow')}</button></nav>`
     : '';
   return `<section class="page-intro"><div><div class="eyebrow">A PLACE TO EXPLORE</div><h1>Study library</h1><p>Browse all ${totalSubjects.toLocaleString('en')} subjects across ${loadedLevelsCount} level${loadedLevelsCount === 1 ? '' : 's'}. Browsing never unlocks lessons.</p></div><button class="button secondary" data-action="practice">${icon('play')} Free practice</button></section><section class="panel library-panel"><div class="library-toolbar"><label class="level-select"><span>Level</span><select id="library-level" aria-label="Browse level"><option value="all" ${selectedLevel === 'all' ? 'selected' : ''}>All levels</option>${levelChoices}</select></label><div class="type-tabs">${typeTabsHtml}</div><label class="search-box"><span class="sr-only">Search subjects</span><input id="search" type="search" placeholder="Search characters, meanings or readings…" value="${esc(search)}"></label></div>${selectedLevel !== 'all' && selectedLevel > learnerLevel ? `<p class="small-note library-note">Level ${esc(selectedLevel)} is browse-only for now. Its lessons open when you reach Level ${esc(selectedLevel)}.</p>` : ''}<p class="library-count" aria-live="polite">${matchCount ? `Showing ${start + 1}–${start + subjects.length} of ${matchCount.toLocaleString('en')}` : ''}</p><div class="library-list">${rowsHtml}</div>${pagerHtml}</section><p class="page-note">Free practice explores the visible list without changing your review schedule.</p>`;
 }

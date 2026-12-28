@@ -546,6 +546,8 @@ test('renderDashboard renders 24-hour forecast, consistency milestones, Grammar 
   assert.match(vocabHtml, /class="subject-grid is-vocabulary"/);
   assert.match(vocabHtml, /class="subject-tile vocabulary char-len-3\s*"/);
   assert.match(vocabHtml, /tile-srs-bar is-apprentice/);
+  assert.match(vocabHtml, /data-action="prev-dashboard-level" data-level="1"/);
+  assert.match(vocabHtml, /data-action="next-dashboard-level" disabled/);
 });
 
 function makeLibraryInput(overrides = {}) {
@@ -648,26 +650,32 @@ test('renderStudyLibrary distinguishes failed-level empty state from no-match em
 test('renderStudyLibrary renders pagination buttons with accurate disabled states', () => {
   const pageOneHtml = renderStudyLibrary(makeLibraryInput({
     page: 0,
+    prevPage: null,
+    nextPage: 1,
     pageSize: 48,
     filteredCount: 100,
   }));
   assert.match(pageOneHtml, /Showing 1–2 of 100/);
   assert.match(pageOneHtml, /<span>Page 1 of 3<\/span>/);
-  assert.match(pageOneHtml, /<button class="button secondary" data-page="prev" disabled>/);
-  assert.match(pageOneHtml, /<button class="button secondary" data-page="next" >/);
+  assert.match(pageOneHtml, /<button class="button secondary" data-page-dir="prev" disabled>/);
+  assert.match(pageOneHtml, /<button class="button secondary" data-page-dir="next" data-page="1">/);
 
   const middlePageHtml = renderStudyLibrary(makeLibraryInput({
     page: 1,
+    prevPage: 0,
+    nextPage: 2,
     pageSize: 48,
     filteredCount: 100,
   }));
   assert.match(middlePageHtml, /Showing 49–50 of 100/);
   assert.match(middlePageHtml, /<span>Page 2 of 3<\/span>/);
-  assert.match(middlePageHtml, /<button class="button secondary" data-page="prev" >/);
-  assert.match(middlePageHtml, /<button class="button secondary" data-page="next" >/);
+  assert.match(middlePageHtml, /<button class="button secondary" data-page-dir="prev" data-page="0">/);
+  assert.match(middlePageHtml, /<button class="button secondary" data-page-dir="next" data-page="2">/);
 
   const lastPageHtml = renderStudyLibrary(makeLibraryInput({
     page: 2,
+    prevPage: 1,
+    nextPage: null,
     pageSize: 48,
     filteredCount: 100,
     subjects: [
@@ -679,11 +687,13 @@ test('renderStudyLibrary renders pagination buttons with accurate disabled state
   }));
   assert.match(lastPageHtml, /Showing 97–100 of 100/);
   assert.match(lastPageHtml, /<span>Page 3 of 3<\/span>/);
-  assert.match(lastPageHtml, /<button class="button secondary" data-page="prev" >/);
-  assert.match(lastPageHtml, /<button class="button secondary" data-page="next" disabled>/);
+  assert.match(lastPageHtml, /<button class="button secondary" data-page-dir="prev" data-page="1">/);
+  assert.match(lastPageHtml, /<button class="button secondary" data-page-dir="next" disabled>/);
 
   const singlePageHtml = renderStudyLibrary(makeLibraryInput({
     page: 0,
+    prevPage: null,
+    nextPage: null,
     pageSize: 48,
     filteredCount: 2,
   }));

@@ -51,7 +51,7 @@ test('projectWorkspace projects dashboard, clamps dashboardLevel to learnerLevel
     k1: { stage: 5, nextReviewAt: now + 7200_000 },
     r2: { stage: 1, nextReviewAt: now - 1000 },
   };
-  const contextCatalog = {
+  const grammarPackCatalog = {
     totalPacks: 1,
     completedCount: 0,
     packs: [{ id: 'pack-1', title: 'Pack 1', label: 'Level 1' }],
@@ -62,7 +62,7 @@ test('projectWorkspace projects dashboard, clamps dashboardLevel to learnerLevel
     profileView: { mode: 'guest', profile },
     shell: {
       view: 'dashboard',
-      filter: 'radical',
+      filter: 'all', // normalized to 'radical' by projection on read
       search: '',
       dashboardLevel: 3, // exceeds learnerLevel (2)
       libraryLevel: null,
@@ -71,7 +71,7 @@ test('projectWorkspace projects dashboard, clamps dashboardLevel to learnerLevel
     },
     studySession: { active: false, resumableReview: { remainingCount: 4 } },
     contextPractice: { active: false },
-    contextCatalog,
+    grammarPackCatalog,
     now,
     draftAnswer: '',
   });
@@ -80,12 +80,14 @@ test('projectWorkspace projects dashboard, clamps dashboardLevel to learnerLevel
   assert.equal(projected.screen, 'dashboard');
   assert.equal(projected.props.learnerLevel, 2);
   assert.equal(projected.props.selectedLevel, 2);
+  assert.equal(projected.props.prevDashboardLevel, 1);
+  assert.equal(projected.props.nextDashboardLevel, null);
   assert.deepEqual(projected.props.availableLevels, [1, 2]);
   assert.equal(projected.props.nextLevel, 3);
   assert.equal(projected.props.filter, 'radical');
   assert.equal(projected.props.now, now);
   assert.deepEqual(projected.props.resumableReview, { remainingCount: 4 });
-  assert.deepEqual(projected.props.contextCatalog, contextCatalog);
+  assert.deepEqual(projected.props.contextCatalog, grammarPackCatalog);
 
   // Dashboard aggregates agree with Learning Engine
   const expectedStats = stats(curriculum.subjects, profile, now, { maxLevel: 2 });
@@ -113,6 +115,24 @@ test('projectWorkspace projects dashboard, clamps dashboardLevel to learnerLevel
   });
   const belowMinProjected = projectWorkspace(belowMinSnap);
   assert.equal(belowMinProjected.props.selectedLevel, 1);
+  assert.equal(belowMinProjected.props.prevDashboardLevel, null);
+  assert.equal(belowMinProjected.props.nextDashboardLevel, 2);
+
+  // Middle level within [1, 3] exposes both prev and next targets
+  const level3Profile = newProfile('Aki');
+  level3Profile.progress = {
+    k1: { stage: 5, nextReviewAt: now + 7200_000 },
+    k2: { stage: 5, nextReviewAt: now + 7200_000 },
+  };
+  const midProjected = projectWorkspace(deepFreeze({
+    ...snapshot,
+    profileView: { mode: 'guest', profile: level3Profile },
+    shell: { ...snapshot.shell, dashboardLevel: 2 },
+  }));
+  assert.equal(midProjected.props.learnerLevel, 3);
+  assert.equal(midProjected.props.selectedLevel, 2);
+  assert.equal(midProjected.props.prevDashboardLevel, 1);
+  assert.equal(midProjected.props.nextDashboardLevel, 3);
 });
 
 test('projectWorkspace projects Study Library with level clamping, page clamping, filter, and search without mutating snapshot', () => {
@@ -140,7 +160,7 @@ test('projectWorkspace projects Study Library with level clamping, page clamping
     },
     studySession: { active: false },
     contextPractice: { active: false },
-    contextCatalog: { totalPacks: 0, completedCount: 0, packs: [] },
+    grammarPackCatalog: { totalPacks: 0, completedCount: 0, packs: [] },
     now,
     draftAnswer: '',
   });
@@ -155,6 +175,8 @@ test('projectWorkspace projects Study Library with level clamping, page clamping
   assert.deepEqual(projected.props.failedLevels, []);
   assert.equal(projected.props.pageSize, 2);
   assert.equal(projected.props.page, 1); // clamped from 10 -> 1
+  assert.equal(projected.props.prevPage, 0);
+  assert.equal(projected.props.nextPage, null);
   assert.deepEqual(
     projected.props.subjects.map((entry) => entry.subject.id),
     ['v2'],
@@ -176,6 +198,8 @@ test('projectWorkspace projects Study Library with level clamping, page clamping
   const lockedProjected = projectWorkspace(lockedBrowseSnap);
   assert.equal(lockedProjected.props.selectedLevel, 3);
   assert.equal(lockedProjected.props.page, 0);
+  assert.equal(lockedProjected.props.prevPage, null);
+  assert.equal(lockedProjected.props.nextPage, null);
   assert.deepEqual(
     lockedProjected.props.subjects.map((entry) => entry.subject.id),
     ['k3'],
@@ -217,7 +241,25 @@ test('projectWorkspace projects Study Library with level clamping, page clamping
   const emptyProjected = projectWorkspace(emptySnap);
   assert.equal(emptyProjected.props.filteredCount, 0);
   assert.equal(emptyProjected.props.page, 0);
+  assert.equal(emptyProjected.props.prevPage, null);
+  assert.equal(emptyProjected.props.nextPage, null);
   assert.deepEqual(emptyProjected.props.subjects, []);
+
+  // Middle page of 3 (pageSize 1 over 3 subjects on level 2) exposes both prevPage and nextPage
+  const middlePageProjected = projectWorkspace(deepFreeze({
+    ...outOfRangeSnap,
+    shell: {
+      ...outOfRangeSnap.shell,
+      libraryLevel: 2,
+      filter: 'all',
+      search: '',
+      libraryPage: 1,
+      libraryPageSize: 1,
+    },
+  }));
+  assert.equal(middlePageProjected.props.page, 1);
+  assert.equal(middlePageProjected.props.prevPage, 0);
+  assert.equal(middlePageProjected.props.nextPage, 2);
 
   // Projected props render cleanly with app-view renderers
   const libraryHtml = renderStudyLibrary(searched.props);
@@ -256,7 +298,7 @@ test('projectWorkspace projects active Study Session with draftAnswer, canMarkKn
       tray: [],
     },
     contextPractice: { active: false },
-    contextCatalog: { totalPacks: 1, completedCount: 0, packs: [], nextPack: { id: 'pack:a', title: 'Pack A', label: 'L1' } },
+    grammarPackCatalog: { totalPacks: 1, completedCount: 0, packs: [], nextPack: { id: 'pack:a', title: 'Pack A', label: 'L1' } },
     reviewReminder: null,
     busy: null,
     now,
@@ -352,7 +394,7 @@ test('projectWorkspace projects active Study Session with draftAnswer, canMarkKn
       completion: { finishedCount: 1, accuracy: 100 },
     },
     contextPractice: { active: false },
-    contextCatalog: { totalPacks: 2, completedCount: 0, packs: [pack1, pack2], nextPack: pack1 },
+    grammarPackCatalog: { totalPacks: 2, completedCount: 0, packs: [pack1, pack2], nextPack: pack1 },
     now,
     draftAnswer: '',
   }));
@@ -375,7 +417,7 @@ test('projectWorkspace projects active Study Session with draftAnswer, canMarkKn
       completion: { finishedCount: 1, accuracy: 100 },
     },
     contextPractice: { active: false },
-    contextCatalog: { totalPacks: 2, completedCount: 1, packs: [pack1, pack2], nextPack: pack2 },
+    grammarPackCatalog: { totalPacks: 2, completedCount: 1, packs: [pack1, pack2], nextPack: pack2 },
     now,
     draftAnswer: '',
   }));
@@ -394,7 +436,7 @@ test('projectWorkspace projects active Study Session with draftAnswer, canMarkKn
       completion: { firstReviewIntervalMs: 7200_000, accuracy: 100 },
     },
     contextPractice: { active: false },
-    contextCatalog: { totalPacks: 2, completedCount: 0, packs: [pack1], nextPack: pack1 },
+    grammarPackCatalog: { totalPacks: 2, completedCount: 0, packs: [pack1], nextPack: pack1 },
     now,
     draftAnswer: '',
   }));

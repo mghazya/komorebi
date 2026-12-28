@@ -1,3 +1,10 @@
+/**
+ * Pure, DOM-free Workspace Projection.
+ * Turns a plain-data snapshot assembled by the Workspace Shell (`shell.snapshot`)
+ * into screen props, workspace chrome, body classes, and busy-cover state.
+ * Holds no module handles and never mutates its input snapshot.
+ */
+
 import {
   stats,
   matchesSearch,
@@ -16,10 +23,9 @@ import {
   unknownProgressIds,
 } from './profile.mjs';
 
-const DEFAULT_LIBRARY_PAGE_SIZE = 48;
-const EMPTY_CONTEXT_CATALOG = Object.freeze({ totalPacks: 0, completedCount: 0, packs: [] });
+const EMPTY_GRAMMAR_PACK_CATALOG = Object.freeze({ totalPacks: 0, completedCount: 0, packs: [] });
 
-export function clampDashboardLevel(requestedLevel, curriculum, learnerLevel) {
+function clampDashboardLevel(requestedLevel, curriculum, learnerLevel) {
   const availableLevels = (curriculum.availableLevels.length ? curriculum.availableLevels : [learnerLevel])
     .filter((level) => level <= learnerLevel);
   const minLevel = availableLevels[0] || 1;
@@ -37,7 +43,7 @@ function projectStudySession(snapshot, activeStudy) {
     ? !hasPassed(profile?.progress?.[activeStudy.item?.id])
     : false;
   const nextGrammarPack = activeStudy.phase === 'done' && activeStudy.mode === 'review'
-    ? (snapshot.contextCatalog?.nextPack ?? null)
+    ? (snapshot.grammarPackCatalog?.nextPack ?? null)
     : null;
   return {
     screen: 'study-session',
@@ -54,11 +60,13 @@ function projectDashboard(snapshot, learnerLevel, summaryStats) {
   const { curriculum, now } = snapshot;
   const profile = snapshot.profileView?.profile;
   const shellState = snapshot.shell || {};
-  const { availableLevels, selectedLevel } = clampDashboardLevel(
+  const { availableLevels, minLevel, selectedLevel } = clampDashboardLevel(
     shellState.dashboardLevel,
     curriculum,
     learnerLevel,
   );
+  const prevDashboardLevel = selectedLevel > minLevel ? selectedLevel - 1 : null;
+  const nextDashboardLevel = selectedLevel < learnerLevel ? selectedLevel + 1 : null;
   const filter = shellState.filter === 'all' ? 'radical' : (shellState.filter || 'radical');
   const subjects = curriculum.subjects
     .filter((subject) => subject.level === selectedLevel && subject.type === filter)
@@ -70,6 +78,8 @@ function projectDashboard(snapshot, learnerLevel, summaryStats) {
       selectedLevel,
       learnerLevel,
       availableLevels,
+      prevDashboardLevel,
+      nextDashboardLevel,
       nextLevel: curriculum.nextLevelAfter(selectedLevel) ?? null,
       failedLevels: curriculum.failedLevels,
       filter,
@@ -81,7 +91,7 @@ function projectDashboard(snapshot, learnerLevel, summaryStats) {
       milestones: studyHabitMilestones(profile, now),
       subjects,
       resumableReview: snapshot.studySession?.resumableReview ?? null,
-      contextCatalog: snapshot.contextCatalog || EMPTY_CONTEXT_CATALOG,
+      contextCatalog: snapshot.grammarPackCatalog || EMPTY_GRAMMAR_PACK_CATALOG,
       now,
     },
   };
@@ -109,11 +119,12 @@ function projectStudyLibrary(snapshot, learnerLevel) {
     && (filter === 'all' || subject.type === filter)
     && matchesSearch(subject, search)
   ));
-  const rawPageSize = shellState.libraryPageSize ?? DEFAULT_LIBRARY_PAGE_SIZE;
-  const pageSize = Number.isInteger(rawPageSize) && rawPageSize > 0 ? rawPageSize : DEFAULT_LIBRARY_PAGE_SIZE;
+  const pageSize = Math.max(1, Math.trunc(shellState.libraryPageSize) || 1);
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const rawPage = Number.isFinite(shellState.libraryPage) ? Math.trunc(shellState.libraryPage) : 0;
   const page = Math.min(pages - 1, Math.max(0, rawPage));
+  const prevPage = page > 0 ? page - 1 : null;
+  const nextPage = page < pages - 1 ? page + 1 : null;
   const start = page * pageSize;
   const shown = filtered.slice(start, start + pageSize);
 
@@ -121,6 +132,8 @@ function projectStudyLibrary(snapshot, learnerLevel) {
     screen: 'library',
     props: {
       page,
+      prevPage,
+      nextPage,
       pageSize,
       totalSubjects: curriculum.counts.total,
       filteredCount: filtered.length,

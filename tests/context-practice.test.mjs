@@ -1519,7 +1519,7 @@ test('Workspace Projection offers the next Grammar Pack from the catalog on dash
     shell: { view: 'dashboard', filter: 'radical', search: '' },
     studySession: { active: false },
     contextPractice: { active: false },
-    contextCatalog: initialCatalog,
+    grammarPackCatalog: initialCatalog,
     now,
     draftAnswer: '',
   });
@@ -1535,7 +1535,7 @@ test('Workspace Projection offers the next Grammar Pack from the catalog on dash
     shell: { view: 'dashboard', filter: 'radical', search: '' },
     studySession: reviewDoneView,
     contextPractice: { active: false },
-    contextCatalog: initialCatalog,
+    grammarPackCatalog: initialCatalog,
     now,
     draftAnswer: '',
   });
@@ -1565,7 +1565,7 @@ test('Workspace Projection offers the next Grammar Pack from the catalog on dash
     shell: { view: 'dashboard', filter: 'radical', search: '' },
     studySession: reviewDoneView,
     contextPractice: { active: false },
-    contextCatalog: afterCatalog,
+    grammarPackCatalog: afterCatalog,
     now,
     draftAnswer: '',
   });
@@ -1582,7 +1582,7 @@ test('Workspace Projection offers the next Grammar Pack from the catalog on dash
     shell: { view: 'dashboard', filter: 'radical', search: '' },
     studySession: reviewDoneView,
     contextPractice: { active: false },
-    contextCatalog: { totalPacks: 1, completedCount: 0, packs: [customPack], nextPack: customPack },
+    grammarPackCatalog: { totalPacks: 1, completedCount: 0, packs: [customPack], nextPack: customPack },
     now,
     draftAnswer: '',
   });

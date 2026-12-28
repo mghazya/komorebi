@@ -230,7 +230,7 @@ test('VIEWS and viewFromHash parse valid workspace hashes and return null for un
   assert.equal(viewFromHash('#unknown'), null);
 });
 
-test('Navigation initializes from hash, updates history, resets Library state, normalizes Dashboard filter, and clamps Library pages', () => {
+test('Navigation initializes from hash, updates history, resets Library state, and clamps Library pages', () => {
   const browser = createFakeBrowser({ hash: '#library' });
   const studySession = createFakeSession();
   const contextPractice = createFakeSession();
@@ -263,12 +263,12 @@ test('Navigation initializes from hash, updates history, resets Library state, n
   assert.deepEqual(clamped, { page: 1, pages: 2 });
   assert.equal(shell.state().libraryPage, 1);
 
-  // Navigating from Library to Dashboard resets search & libraryPage and normalizes filter 'all' -> 'radical'
+  // Navigating from Library to Dashboard resets search & libraryPage (filter normalization happens in projection)
   assert.equal(shell.go('dashboard'), true);
   assert.equal(shell.state().view, 'dashboard');
   assert.equal(shell.state().search, '');
   assert.equal(shell.state().libraryPage, 0);
-  assert.equal(shell.state().filter, 'radical');
+  assert.equal(shell.state().filter, 'all');
   assert.equal(renders, 4);
   assert.deepEqual(browser.historyCalls.at(-1), {
     method: 'pushState',
@@ -852,13 +852,13 @@ test('dispatch handles Study Library controls: set-filter, search, library-page,
   assert.equal(shell.state().search, 'sun');
   assert.equal(fakePorts.focuses.at(-1), '#search');
 
-  assert.deepEqual(await shell.dispatch('library-page', { page: 'next' }), { handled: true });
+  assert.deepEqual(await shell.dispatch('library-page', { page: '1', pageDir: 'next' }), { handled: true });
   assert.equal(shell.state().libraryPage, 1);
-  assert.equal(fakePorts.focuses.at(-1), '[data-page="next"]');
+  assert.equal(fakePorts.focuses.at(-1), '[data-page-dir="next"]');
 
-  assert.deepEqual(await shell.dispatch('library-page', { page: 'prev' }), { handled: true });
+  assert.deepEqual(await shell.dispatch('library-page', { page: '0', pageDir: 'prev' }), { handled: true });
   assert.equal(shell.state().libraryPage, 0);
-  assert.equal(fakePorts.focuses.at(-1), '[data-page="prev"]');
+  assert.equal(fakePorts.focuses.at(-1), '[data-page-dir="prev"]');
 
   assert.deepEqual(await shell.dispatch('library-level', { value: '2' }), { handled: true });
   assert.equal(shell.state().libraryLevel, 2);
@@ -991,8 +991,8 @@ test('focus and scrollTop port requests during dispatch run after the coalesced 
 
   // Library pagination schedules render first, then focus runs after render
   events.length = 0;
-  await shell.dispatch('library-page', { page: 'next' });
-  assert.deepEqual(events, ['render', 'focus:[data-page="next"]']);
+  await shell.dispatch('library-page', { page: '1', pageDir: 'next' });
+  assert.deepEqual(events, ['render', 'focus:[data-page-dir="next"]']);
 
   // Starting a Study Session schedules render first, then scrollTop runs after render
   events.length = 0;
@@ -2483,110 +2483,65 @@ test('dispatch routes Review Reminder commands to reviewReminder.toggle() and re
   assert.deepEqual(calls, ['toggle', 'refresh']);
 });
 
-test('dispatch handles prev-dashboard-level and next-dashboard-level within learner bounds', async () => {
+test('library-page steps from the visible clamped page when stored libraryPage exceeds page count', async () => {
   const subjects = [
-    { id: 'k1', type: 'kanji', level: 1, character: '一', meaning: 'One', meanings: ['One'] },
-    { id: 'k2', type: 'kanji', level: 2, character: '二', meaning: 'Two', meanings: ['Two'] },
-    { id: 'k3', type: 'kanji', level: 3, character: '三', meaning: 'Three', meanings: ['Three'] },
+    { id: 'r1', type: 'radical', level: 1, character: '一', meaning: 'One', meanings: ['One'] },
+    { id: 'r2', type: 'radical', level: 1, character: '二', meaning: 'Two', meanings: ['Two'] },
+    { id: 'r3', type: 'radical', level: 1, character: '三', meaning: 'Three', meanings: ['Three'] },
   ];
-  // Learner has passed level 1 and level 2 kanji -> learnerLevel is 3
-  const curriculum = createCurriculum({ subjects, availableLevels: [1, 2, 3], loadedLevels: [1, 2, 3] });
-  const profileStore = createFakeProfileStore({
-    profile: {
-      progress: {
-        k1: { stage: 5 },
-        k2: { stage: 5 },
-      },
-    },
-  });
-  let renders = 0;
-
+  const curriculum = createCurriculum({ subjects, availableLevels: [1], loadedLevels: [1] });
+  const profileStore = createFakeProfileStore({ mode: 'guest', profile: newProfile('Aki') });
   const shell = createWorkspaceShell({
-    win: createFakeBrowser().win,
+    win: createFakeBrowser({ hash: '#library' }).win,
     profileStore,
     getCurriculum: () => curriculum,
-    onRender: () => { renders++; },
+    libraryPageSize: 1,
   });
+  shell.init();
+  shell.setFilter('all');
+  // Stored page is 3, while the list has 3 pages (0, 1, 2)
+  shell.setLibraryPage(3);
 
-  // Starts at default (null -> learnerLevel 3); next-dashboard-level is a no-op
-  assert.deepEqual(await shell.dispatch('next-dashboard-level'), { handled: true });
-  assert.equal(shell.state().dashboardLevel, null);
-  assert.equal(renders, 0);
+  const before = projectWorkspace(shell.snapshot({ now: 1_000_000 }));
+  assert.equal(before.screen, 'library');
+  assert.equal(before.props.page, 2);
+  assert.equal(before.props.prevPage, 1);
+  assert.equal(before.props.nextPage, null);
 
-  // Step down from 3 -> 2 -> 1, then stop at minLevel (1)
-  assert.deepEqual(await shell.dispatch('prev-dashboard-level'), { handled: true });
-  assert.equal(shell.state().dashboardLevel, 2);
-  assert.equal(renders, 1);
-
-  assert.deepEqual(await shell.dispatch('prev-dashboard-level'), { handled: true });
-  assert.equal(shell.state().dashboardLevel, 1);
-  assert.equal(renders, 2);
-
-  assert.deepEqual(await shell.dispatch('prev-dashboard-level'), { handled: true });
-  assert.equal(shell.state().dashboardLevel, 1);
-  assert.equal(renders, 2);
-
-  // Step back up 1 -> 2 -> 3, then stop at learnerLevel (3)
-  assert.deepEqual(await shell.dispatch('next-dashboard-level'), { handled: true });
-  assert.equal(shell.state().dashboardLevel, 2);
-  assert.equal(renders, 3);
-
-  assert.deepEqual(await shell.dispatch('next-dashboard-level'), { handled: true });
-  assert.equal(shell.state().dashboardLevel, 3);
-  assert.equal(renders, 4);
-
-  assert.deepEqual(await shell.dispatch('next-dashboard-level'), { handled: true });
-  assert.equal(shell.state().dashboardLevel, 3);
-  assert.equal(renders, 4);
+  // Dispatching Previous using the projection's absolute prevPage moves visibly from 2 -> 1
+  await shell.dispatch('library-page', { page: String(before.props.prevPage), pageDir: 'prev' });
+  const after = projectWorkspace(shell.snapshot({ now: 1_000_000 }));
+  assert.equal(after.props.page, 1);
+  assert.equal(after.props.prevPage, 0);
+  assert.equal(after.props.nextPage, 2);
 });
 
-test('dispatch handles dashboard-level within learner bounds and steps from clamped value', async () => {
-  const subjects = [
-    { id: 'k1', type: 'kanji', level: 1, character: '一', meaning: 'One', meanings: ['One'] },
-    { id: 'k2', type: 'kanji', level: 2, character: '二', meaning: 'Two', meanings: ['Two'] },
-    { id: 'k3', type: 'kanji', level: 3, character: '三', meaning: 'Three', meanings: ['Three'] },
-  ];
-  const curriculum = createCurriculum({ subjects, availableLevels: [1, 2, 3], loadedLevels: [1, 2, 3] });
-  const profileStore = createFakeProfileStore({
-    profile: { progress: { k1: { stage: 5 } } }, // learnerLevel is 2
-  });
+test('dispatch stores the requested level for prev-dashboard-level, next-dashboard-level, and dashboard-level', async () => {
   let renders = 0;
-
   const shell = createWorkspaceShell({
     win: createFakeBrowser().win,
-    profileStore,
-    getCurriculum: () => curriculum,
     onRender: () => { renders++; },
   });
 
-  // Valid level within [1, 2]
-  assert.deepEqual(await shell.dispatch('dashboard-level', { value: '1' }), { handled: true });
-  assert.equal(shell.state().dashboardLevel, 1);
+  assert.deepEqual(await shell.dispatch('prev-dashboard-level', { level: '2' }), { handled: true });
+  assert.equal(shell.state().dashboardLevel, 2);
   assert.equal(renders, 1);
 
-  // Above learnerLevel clamps to learnerLevel (2)
-  assert.deepEqual(await shell.dispatch('dashboard-level', { value: '3' }), { handled: true });
-  assert.equal(shell.state().dashboardLevel, 2);
+  assert.deepEqual(await shell.dispatch('next-dashboard-level', { level: '3' }), { handled: true });
+  assert.equal(shell.state().dashboardLevel, 3);
   assert.equal(renders, 2);
 
-  // Below minLevel clamps to minLevel (1)
+  assert.deepEqual(await shell.dispatch('dashboard-level', { value: '1' }), { handled: true });
+  assert.equal(shell.state().dashboardLevel, 1);
+  assert.equal(renders, 3);
+
+  // Missing or invalid levels are ignored
+  assert.deepEqual(await shell.dispatch('prev-dashboard-level', {}), { handled: true });
+  assert.deepEqual(await shell.dispatch('next-dashboard-level', { level: '0' }), { handled: true });
+  assert.deepEqual(await shell.dispatch('dashboard-level', { value: 'abc' }), { handled: true });
   assert.deepEqual(await shell.dispatch('dashboard-level', { value: '0' }), { handled: true });
   assert.equal(shell.state().dashboardLevel, 1);
   assert.equal(renders, 3);
-
-  // Invalid payload is ignored
-  assert.deepEqual(await shell.dispatch('dashboard-level', { value: 'abc' }), { handled: true });
-  assert.equal(shell.state().dashboardLevel, 1);
-  assert.equal(renders, 3);
-
-  // Stepping from an out-of-range raw dashboardLevel uses the clamped value
-  shell.setDashboardLevel(0, { silent: true });
-  assert.deepEqual(await shell.dispatch('next-dashboard-level'), { handled: true });
-  assert.equal(shell.state().dashboardLevel, 2);
-
-  shell.setDashboardLevel(5, { silent: true });
-  assert.deepEqual(await shell.dispatch('prev-dashboard-level'), { handled: true });
-  assert.equal(shell.state().dashboardLevel, 1);
 });
 
 test('shell.snapshot returns plain data without store or session handles and feeds projectWorkspace', () => {
@@ -2599,10 +2554,10 @@ test('shell.snapshot returns plain data without store or session handles and fee
   const profile = newProfile('Aki');
   const profileStore = createFakeProfileStore({ mode: 'guest', profile });
   const studySession = createFakeSession({ active: false, resumableReview: { remainingCount: 2 } });
-  const contextCatalog = { totalPacks: 1, completedCount: 0, packs: [{ id: 'p1', title: 'Pack 1', label: 'L1' }] };
+  const grammarPackCatalog = { totalPacks: 1, completedCount: 0, packs: [{ id: 'p1', title: 'Pack 1', label: 'L1' }] };
   const contextPractice = {
     ...createFakeSession({ active: false }),
-    catalog: () => contextCatalog,
+    catalog: () => grammarPackCatalog,
   };
 
   const reminderView = {
@@ -2639,7 +2594,7 @@ test('shell.snapshot returns plain data without store or session handles and fee
   assert.equal(typeof snap.reviewReminder.toggle, 'undefined');
   assert.deepEqual(snap.studySession, { active: false, resumableReview: { remainingCount: 2 } });
   assert.deepEqual(snap.contextPractice, { active: false });
-  assert.deepEqual(snap.contextCatalog, contextCatalog);
+  assert.deepEqual(snap.grammarPackCatalog, grammarPackCatalog);
   assert.deepEqual(snap.reviewReminder, reminderView);
   assert.equal(snap.busy, null);
   assert.equal(snap.shell.view, 'dashboard');
@@ -2654,7 +2609,7 @@ test('shell.snapshot returns plain data without store or session handles and fee
   assert.equal(projected.screen, 'dashboard');
   assert.equal(projected.props.selectedLevel, 1);
   assert.deepEqual(projected.props.resumableReview, { remainingCount: 2 });
-  assert.deepEqual(projected.props.contextCatalog, contextCatalog);
+  assert.deepEqual(projected.props.contextCatalog, grammarPackCatalog);
 });
 
 test('dispatch import-backup delegates to profileStore and toasts failures or cloud success without double-toasting guest success', async () => {
