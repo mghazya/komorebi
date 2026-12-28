@@ -8,13 +8,13 @@ After this ticket, the checkpoint is always saved for the learner who started th
 
 **Blocked by:** 02 and 06 (their Revision 1, because they touch Study Session)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Before you start:** Read the spec and the glossary. Keep learner-visible behaviour identical unless this ticket says otherwise. Run `npm test` and `npm run verify` before and after. When done, tick the boxes, set `Status: resolved`, and add a `## Comments` entry naming the commit.
 
-- [ ] Study Session records the Learner Profile id when a session starts, including when a paused Review is resumed. The Review checkpoint is written under that recorded id, never under the owner current at leave time.
-- [ ] Offering a resumable Review still only shows a checkpoint to the Learner Profile that owns it.
-- [ ] A Study Session test covers this scenario:
+- [x] Study Session records the Learner Profile id when a session starts, including when a paused Review is resumed. The Review checkpoint is written under that recorded id, never under the owner current at leave time.
+- [x] Offering a resumable Review still only shows a checkpoint to the Learner Profile that owns it.
+- [x] A Study Session test covers this scenario:
   1. Start a Review as Learner Profile A and answer at least one Subject.
   2. Switch the owner to B the way the owner-change hook does (forced leave after the profile changes).
 
@@ -22,4 +22,8 @@ After this ticket, the checkpoint is always saved for the learner who started th
   - the checkpoint is stored for A;
   - B is offered no resumable Review;
   - switching back to A offers the resume.
-- [ ] `npm test` and `npm run verify` pass.
+- [x] `npm test` and `npm run verify` pass.
+
+## Comments
+
+- Implemented in commit `a491339` (`Save Review checkpoints under the session owner's Learner Profile id`): Study Session records `profileId` when starting or resuming a session, writes Review checkpoints and evicts completed checkpoints under `session.profileId`, and adds a regression test covering owner switch before forced leave on both initial and resumed Reviews. `npm test` (214/214 passing) and `npm run verify` (`ok: true`) pass.
