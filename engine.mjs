@@ -853,12 +853,103 @@ export function classifyKanjiReadings(subject) {
 
 const DEFAULT_MEANING_MNEMONIC = 'Look closely at the character and connect its shape with its meaning.';
 
+const CONTEXT_PARTICLES = [
+  'から', 'まで', 'より', 'ので', 'のに', 'って',
+  'には', 'では', 'とは', 'への', 'との', 'での',
+  'の', 'を', 'に', 'が', 'は', 'で', 'と', 'へ', 'も', 'や', 'な',
+];
+
+function isFullContextSentence(entry) {
+  const jp = (entry?.japanese || '').trim();
+  const en = (entry?.english || '').trim();
+  if (/[。！？?!」』）)]$/.test(jp)) return true;
+  if (en.length > 25 && /^[A-Z"“]/.test(en) && /[.!?"]$/.test(en)) return true;
+  return false;
+}
+
+function inferPatternLabel(word, japanese) {
+  const jp = (japanese || '').trim();
+  if (!word || !jp) return 'Other';
+  const idx = jp.indexOf(word);
+  if (idx === -1) return 'Other';
+  const before = jp.slice(0, idx);
+  const after = jp.slice(idx + word.length);
+  if (before && !after) {
+    const bp = CONTEXT_PARTICLES.find((p) => before.endsWith(p) && before.length > p.length) || '';
+    return `〜${bp}${word}`;
+  }
+  if (!before && after) {
+    const ap = CONTEXT_PARTICLES.find((p) => after.startsWith(p) && after.length > p.length) || '';
+    return `${word}${ap}〜`;
+  }
+  if (before && after) {
+    const bp = CONTEXT_PARTICLES.find((p) => before.endsWith(p) && before.length > p.length) || '';
+    const ap = CONTEXT_PARTICLES.find((p) => after.startsWith(p) && after.length > p.length) || '';
+    return `〜${bp}${word}${ap}〜`;
+  }
+  return word;
+}
+
+/**
+ * Partition a vocabulary subject's sentences into WaniKani-style Patterns of Use
+ * (grouped collocations) and full Context Sentences.
+ */
+export function splitVocabularyContext(subject) {
+  const raw = subject?.sentences;
+  if (!raw?.length) return { patterns: [], sentences: [] };
+  const list = raw.map((s) => ({
+    japanese: s?.japanese || '',
+    english: s?.english || '',
+  }));
+  if (subject.type !== 'vocabulary') {
+    return { patterns: [], sentences: list };
+  }
+
+  const collocations = [];
+  const sentences = [];
+  let seenSentence = false;
+  for (const entry of list) {
+    if (seenSentence || isFullContextSentence(entry)) {
+      seenSentence = true;
+      sentences.push(entry);
+    } else {
+      collocations.push(entry);
+    }
+  }
+
+  if (!collocations.length) {
+    return { patterns: [], sentences };
+  }
+
+  const word = (subject.character || '').trim();
+  const groups = new Map();
+  for (const item of collocations) {
+    const label = inferPatternLabel(word, item.japanese);
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(item);
+  }
+
+  return {
+    patterns: Array.from(groups, ([pattern, items]) => ({ pattern, items })),
+    sentences,
+  };
+}
+
 /** Project a pure, HTML-free Subject info view model gated by reveal flags. */
 export function subjectInfo(subject, { revealMeaning = true, revealReading = true } = {}) {
   if (!subject) return null;
   const readings = readingsOf(subject);
   const isKanji = subject.type === 'kanji';
   const classified = isKanji ? classifyKanjiReadings(subject) : null;
+  const sentences = revealMeaning && subject.sentences?.length
+    ? subject.sentences.map((s) => ({
+        japanese: s?.japanese || '',
+        english: s?.english || '',
+      }))
+    : [];
+  const context = revealMeaning && subject.sentences?.length
+    ? splitVocabularyContext(subject)
+    : null;
 
   return {
     id: subject.id,
@@ -887,12 +978,8 @@ export function subjectInfo(subject, { revealMeaning = true, revealReading = tru
       character: c?.character || '',
       fallbackType: c?.id?.startsWith('radical:') ? 'radical' : 'kanji',
     })),
-    sentences: revealMeaning && subject.sentences?.length
-      ? subject.sentences.map((s) => ({
-          japanese: s?.japanese || '',
-          english: s?.english || '',
-        }))
-      : [],
+    sentences,
+    context,
     sourceUrl: subject.sourceUrl || null,
   };
 }

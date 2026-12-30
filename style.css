@@ -332,9 +332,8 @@ footer{font-size:14px;line-height:1.6;color:var(--muted-aa)}
  .quiz-active main{margin:0;padding:0}
  .quiz-active .session-header{position:fixed;top:var(--quiz-viewport-top,0px);left:0;right:0;height:44px;margin:0;padding:4px 12px;background:var(--paper,#f6f7f2);z-index:31;flex-wrap:nowrap;font-size:12px}
  .quiz-active .session-header .text-button{min-height:36px;font-size:14px}
- .quiz-active .quiz-card{position:fixed;top:calc(var(--quiz-viewport-top,0px) + 44px);left:8px;right:8px;height:calc(var(--quiz-viewport-height,100dvh) - 50px);margin:0;max-width:none;display:flex;flex-direction:column;overflow:hidden;z-index:30;border-radius:16px}
- .quiz-active .quiz-prompt{flex:none;padding:4px 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:72px;max-height:110px}
- .quiz-active .quiz-prompt .subject-kind{display:block;font-size:11px;line-height:1.2;margin:0}
+ .quiz-active .quiz-card{position:fixed;top:var(--quiz-viewport-top,0px);left:0;right:0;height:var(--quiz-viewport-height,100dvh);margin:0;max-width:none;display:flex;flex-direction:column;overflow:hidden;z-index:30;border:0;border-radius:0}
+ .quiz-active .quiz-prompt{flex:none;padding:8px 12px 10px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-height:98px;max-height:142px}
  .quiz-active .quiz-character{font-size:64px;line-height:1.2;margin:0;overflow:hidden;scrollbar-width:none;max-height:92px}
  .quiz-active .quiz-character.char-len-1{font-size:64px}
  .quiz-active .quiz-character.char-len-2{font-size:56px}
@@ -2460,6 +2459,525 @@ body.lesson-active main {
 .context-review-link {
   margin: 0 0 14px;
 }
+
+/* ==========================================================================
+   Integrated WaniKani-style Quiz Top Bar & Progress
+   ========================================================================== */
+@media (min-width: 701px) {
+  body.quiz-active .sidebar,
+  body.quiz-active .topbar,
+  body.quiz-active footer {
+    display: none;
+  }
+  body.quiz-active .main-shell {
+    margin-left: 0;
+  }
+  body.quiz-active main {
+    padding: 0;
+    max-width: none;
+    min-height: 100vh;
+  }
+  body.quiz-active .quiz-card {
+    width: 100%;
+    max-width: none;
+    min-height: 100vh;
+    border: 0;
+    border-radius: 0;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+  }
+  body.quiz-active .quiz-prompt {
+    padding: 16px 28px 34px;
+  }
+  body.quiz-active .quiz-body {
+    flex: 1;
+    padding: 36px 28px 56px;
+  }
+  body.quiz-active .quiz-body h1 {
+    margin-bottom: 20px;
+  }
+  body.quiz-active .quiz-body .answer-input,
+  body.quiz-active .quiz-body .answer-feedback,
+  body.quiz-active .quiz-body .button.full-width,
+  body.quiz-active .quiz-body .answer-explanation {
+    display: block;
+    max-width: 680px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  body.quiz-active .quiz-body .answer-feedback {
+    display: flex;
+  }
+  body.quiz-active .quiz-body .button.full-width {
+    display: flex;
+  }
+  body.quiz-active .quiz-body .collapsed-item-info {
+    max-width: 920px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+.quiz-progress {
+  height: 4px;
+  width: 100%;
+  background: rgba(37, 62, 53, 0.1);
+  overflow: hidden;
+}
+.quiz-progress span {
+  display: block;
+  height: 100%;
+  background: var(--green);
+  transition: width 0.25s ease;
+}
+
+.quiz-prompt {
+  padding: 14px 18px 26px;
+}
+.quiz-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 6px;
+}
+.quiz-topbar-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.quiz-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.quiz-icon-btn:hover {
+  background: rgba(0, 0, 0, 0.08);
+}
+.quiz-icon-btn .icon {
+  width: 19px;
+  height: 19px;
+}
+.quiz-icon-btn.wrapup-btn {
+  background: transparent;
+  color: inherit;
+}
+.quiz-icon-btn.wrapup-btn:hover {
+  background: rgba(0, 0, 0, 0.08);
+  color: inherit;
+}
+.quiz-icon-btn.wrapup-btn.active {
+  background: #c3843f;
+  color: #ffffff !important;
+}
+
+.quiz-topbar-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+}
+.quiz-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.quiz-stat .icon {
+  width: 16px;
+  height: 16px;
+  opacity: 0.9;
+}
+
+@media (max-width: 700px) {
+  .quiz-topbar {
+    margin-bottom: 2px;
+  }
+  .quiz-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .quiz-topbar-stats {
+    gap: 10px;
+    font-size: 12px;
+  }
+  .quiz-stat .icon {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+/* ==========================================================================
+   Foldable Item Info Drawer (<details class="info-fold">) — Flat WaniKani Style
+   ========================================================================== */
+.collapsed-item-info {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 12px 0 4px;
+  margin: 14px 0 20px;
+}
+.info-fold {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  margin-bottom: 18px;
+}
+.info-fold + .info-fold,
+.info-section + .info-fold,
+.info-fold + .info-section {
+  margin-top: 16px;
+}
+.info-fold-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0 10px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  background: transparent;
+  border-bottom: 1px solid #dde5d8;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.info-fold-summary::-webkit-details-marker {
+  display: none;
+}
+.info-fold-summary:hover {
+  border-bottom-color: #b5c6ae;
+}
+.info-fold-summary .info-eyebrow {
+  margin-bottom: 0;
+  font-size: 13px;
+  letter-spacing: 0.6px;
+  color: #3d5446;
+}
+.info-fold-summary:hover .info-eyebrow {
+  color: #1b3028;
+}
+.info-fold-chevron {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-right: 1.8px solid #5c7263;
+  border-bottom: 1.8px solid #5c7263;
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+  margin-right: 4px;
+}
+.info-fold[open] > .info-fold-summary .info-fold-chevron {
+  transform: rotate(45deg);
+}
+.info-fold-body {
+  padding: 14px 0 6px;
+}
+.info-mnemonic {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 1.75;
+  color: #2b3f34;
+}
+
+/* ==========================================================================
+   Meaning Metadata Rows & Inline Mnemonic Highlights (Komorebi Palette)
+   ========================================================================== */
+.meaning-meta-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.meaning-meta-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.meaning-meta-label {
+  min-width: 78px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-aa);
+  flex-shrink: 0;
+}
+.meaning-meta-value {
+  color: var(--ink);
+  font-size: 15px;
+}
+.detail-mnemonic {
+  margin-top: 4px;
+  line-height: 1.85;
+}
+
+.hl-chip {
+  display: inline;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-weight: 600;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.hl-radical {
+  background: #dcece5;
+  color: #2f5a4a;
+}
+.hl-kanji {
+  background: #f3e2de;
+  color: #8d4838;
+}
+.hl-vocabulary {
+  background: #e8e6f4;
+  color: #5c498c;
+}
+.hl-reading {
+  background: #e6ece1;
+  color: #284634;
+}
+
+/* ==========================================================================
+   Dedicated Radical Combination (Kanji) & Kanji Composition (Vocabulary)
+   ========================================================================== */
+.radical-combination-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.radical-combo-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 10px 4px 4px;
+  border: 1px solid #d5e4dc;
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+.radical-combo-item:hover {
+  border-color: #7ca894;
+  background: #f3f9f6;
+  transform: translateY(-1px);
+}
+.radical-combo-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1;
+}
+.radical-combo-badge .glyph-img {
+  width: 22px;
+  height: 22px;
+}
+.radical-combo-name {
+  color: var(--ink);
+}
+.radical-combo-plus {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--muted-aa);
+  padding: 0 2px;
+}
+
+.kanji-composition-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.kanji-comp-card {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 92px;
+  padding: 12px 14px;
+  border: 1px solid #e7d8d4;
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--ink);
+  text-align: center;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+.kanji-comp-card:hover {
+  border-color: #c89385;
+  background: #fdf9f8;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(149, 83, 66, 0.08);
+}
+.kanji-comp-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+.kanji-comp-reading {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.kanji-comp-meaning {
+  font-size: 12px;
+  color: var(--muted-aa);
+}
+
+/* ==========================================================================
+   WaniKani-style Vocabulary Context (Komorebi Sage/Forest Palette)
+   ========================================================================== */
+.vocab-subhead {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-aa);
+  margin-bottom: 10px;
+}
+.vocab-patterns {
+  display: grid;
+  grid-template-columns: minmax(128px, 38%) 1fr;
+  gap: 0;
+  margin-bottom: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e5ece0;
+}
+.vocab-patterns-nav {
+  padding-right: 16px;
+  border-right: 1px solid #e5ece0;
+}
+.vocab-pattern-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.vocab-pattern-tab {
+  position: relative;
+  width: 100%;
+  text-align: left;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: #e8efe3;
+  color: #2d463a;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.35;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.vocab-pattern-tab:hover {
+  background: #dce7d5;
+}
+.vocab-pattern-tab.is-active {
+  background: var(--green);
+  color: #f5f8ed;
+  font-weight: 600;
+}
+.vocab-pattern-tab.is-active::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 0;
+  height: 0;
+  border-top: 7px solid transparent;
+  border-bottom: 7px solid transparent;
+  border-right: 7px solid #ffffff;
+}
+.collapsed-item-info .vocab-pattern-tab.is-active::after {
+  border-right-color: #ffffff;
+}
+
+.vocab-patterns-content {
+  padding-left: 18px;
+}
+.vocab-pattern-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.vocab-pattern-panel[hidden] {
+  display: none;
+}
+.vocab-combo-item p,
+.vocab-sentence-item p {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: #1b3028;
+}
+.vocab-combo-item small,
+.vocab-sentence-item small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted-aa);
+}
+.vocab-sentences-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.vocab-sentence-item {
+  padding: 2px 0;
+}
+
+@media (max-width: 540px) {
+  .vocab-patterns {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .vocab-patterns-nav {
+    padding-right: 0;
+    border-right: 0;
+  }
+  .vocab-pattern-tabs {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .vocab-pattern-tab {
+    width: auto;
+    padding: 6px 11px;
+    font-size: 13px;
+  }
+  .vocab-pattern-tab.is-active::after {
+    display: none;
+  }
+  .vocab-patterns-content {
+    padding-left: 0;
+  }
+}
+
 
 
 

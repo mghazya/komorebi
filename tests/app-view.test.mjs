@@ -316,9 +316,45 @@ test('renderStudySession delegates Lesson details to Subject view module', () =>
     },
     tray: [{ id: 'radical:cross', type: 'radical', character: '十', meaning: 'Cross', active: true, completed: false }],
   });
+  assert.match(learnHtml, /class="session-header"/);
   assert.match(learnHtml, /class="lesson-card"/);
   assert.match(learnHtml, /Two lines crossing\./);
   assert.match(learnHtml, /data-action="mark-known"/);
+});
+
+test('renderStudySession renders WaniKani-style integrated quiz top bar without Spaced reviews or subject-kind text', () => {
+  const quizHtml = renderStudySession({
+    phase: 'quiz',
+    mode: 'review',
+    item: { id: 'kanji:山', type: 'kanji', character: '山', meaning: 'Mountain' },
+    kind: 'reading',
+    position: 0,
+    progress: { selectedCount: 83, finishedCount: 3, accuracy: 92 },
+    subjectKindLabel: 'Kanji · Reading',
+    prompt: 'What is the on’yomi reading?',
+    subtext: 'Enter the on’yomi reading taught in this lesson, in kana or romaji.',
+    inputLabel: 'Kanji · Reading: What is the on’yomi reading?',
+    inputLang: 'ja',
+    placeholder: 'かな or romaji…',
+    feedback: null,
+    infoOpen: false,
+    canShowInfo: false,
+    hints: [],
+    wrapUp: { available: true, active: true },
+    milestone: null,
+  });
+
+  assert.doesNotMatch(quizHtml, /class="session-header"/);
+  assert.doesNotMatch(quizHtml, /Spaced reviews/);
+  assert.doesNotMatch(quizHtml, /class="subject-kind"/);
+  assert.match(quizHtml, /class="quiz-progress"/);
+  assert.match(quizHtml, /class="quiz-topbar"/);
+  assert.match(quizHtml, /class="quiz-icon-btn" data-action="exit-session"/);
+  assert.match(quizHtml, /class="quiz-icon-btn wrapup-btn active" data-action="toggle-wrapup"[^>]*aria-pressed="true"/);
+  assert.match(quizHtml, /aria-label="92% accuracy, 3 completed, 80 remaining"/);
+  assert.match(quizHtml, /title="Accuracy"[\s\S]*<span>92%<\/span>/);
+  assert.match(quizHtml, /title="Completed"[\s\S]*<span>3<\/span>/);
+  assert.match(quizHtml, /title="Remaining"[\s\S]*<span>80<\/span>/);
 });
 
 function makeDashboardInput(overrides = {}) {

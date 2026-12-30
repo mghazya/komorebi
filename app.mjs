@@ -253,6 +253,23 @@ appRoot.addEventListener('click', async (event) => {
   }
 });
 
+// Switch Vocabulary "Patterns of Use" tabs locally (works in Quiz drawer, Lessons, and Subject modal).
+document.addEventListener('click', (event) => {
+  const tab = event.target?.closest?.('[data-pattern-tab]');
+  if (!tab) return;
+  const container = tab.closest('.vocab-patterns');
+  if (!container) return;
+  const idx = tab.dataset.patternTab;
+  container.querySelectorAll('[data-pattern-tab]').forEach((btn) => {
+    const active = btn.dataset.patternTab === idx;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  container.querySelectorAll('[data-pattern-panel]').forEach((panel) => {
+    panel.hidden = panel.dataset.patternPanel !== idx;
+  });
+});
+
 appRoot.addEventListener('change', (event) => {
   const target = event.target;
   if (!target) return;

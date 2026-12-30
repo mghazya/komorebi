@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {checkAnswer,subjectKindLabel,meaningPrompt,meaningSubtext,answerInputLabel,readingPrompt,readingSubtext,readingTypeLabel,readingsOf,classifyKanjiReadings,subjectInfo,newProfile} from '../engine.mjs';
+import {checkAnswer,subjectKindLabel,meaningPrompt,meaningSubtext,answerInputLabel,readingPrompt,readingSubtext,readingTypeLabel,readingsOf,classifyKanjiReadings,subjectInfo,splitVocabularyContext,newProfile} from '../engine.mjs';
 import {KANJI_READINGS} from '../kanji-readings.mjs';
 import {createCurriculum} from '../curriculum.mjs';
 import {createStudySession} from '../study-session.mjs';
@@ -58,8 +58,9 @@ test('Meaning prompts, visible labels, and accessible input labels distinguish r
    revealable:{meaning:false,reading:false},wrapUp:{available:false,active:false},milestone:null,
   };
   const html=renderStudySession(studyView);
-  assert.match(html, new RegExp(`<span class="subject-kind">${expectedKind}</span>`));
+  assert.doesNotMatch(html, /class="subject-kind"/);
   assert.match(html, new RegExp(`<h1>${expectedPrompt.replace('?','\\?')}</h1>`));
+  assert.match(html, new RegExp(`<label class="sr-only" for="answer">${expectedKind}`));
   const textOnly = html.replace(/<[^>]+>/g, ' ');
   assert.doesNotMatch(textOnly, new RegExp(`\\b${forbiddenAnswer}\\b`, 'i'), `${subject.id} must not reveal ${forbiddenAnswer} before answering`);
  }
@@ -253,8 +254,49 @@ test('subjectInfo projects full kanji details without HTML and omits otherReadin
    { id: 'radical:ground', name: 'Ground', character: '一', fallbackType: 'radical' },
   ],
   sentences: [{ japanese: '上にあります。', english: 'It is above.' }],
+  context: {
+   patterns: [],
+   sentences: [{ japanese: '上にあります。', english: 'It is above.' }],
+  },
   sourceUrl: 'https://www.wanikani.com/kanji/%E4%B8%8A',
  });
+});
+
+test('splitVocabularyContext partitions collocations into Patterns of Use and separates Context Sentences', () => {
+ const eyeball = vocab('目玉');
+ const eyeballCtx = splitVocabularyContext(eyeball);
+ assert.deepEqual(
+  eyeballCtx.patterns.map((p) => p.pattern),
+  ['〜の目玉', '目玉〜', '目玉を〜']
+ );
+ assert.equal(eyeballCtx.patterns[0].items.length, 3);
+ assert.equal(eyeballCtx.patterns[0].items[0].japanese, 'イベントの目玉');
+ assert.equal(eyeballCtx.sentences.length, 3);
+ assert.match(eyeballCtx.sentences[0].japanese, /サーモンは目玉もおいしいですよ。/);
+
+ const big = vocab('大きい');
+ assert.deepEqual(
+  splitVocabularyContext(big).patterns.map((p) => p.pattern),
+  ['大きい〜', '〜が大きい']
+ );
+
+ const genki = vocab('元気');
+ assert.deepEqual(
+  splitVocabularyContext(genki).patterns.map((p) => p.pattern),
+  ['元気な〜', '元気に〜', '元気を〜', '元気が〜']
+ );
+
+ // Sentence-only vocabulary (higher level) keeps patterns empty and returns full sentences
+ const sentenceOnly = {
+  id: 'vocabulary:テスト',
+  type: 'vocabulary',
+  level: 40,
+  character: 'テスト',
+  sentences: [{ japanese: '明日はテストがあります。', english: 'There is a test tomorrow.' }],
+ };
+ const sentenceOnlyCtx = splitVocabularyContext(sentenceOnly);
+ assert.deepEqual(sentenceOnlyCtx.patterns, []);
+ assert.equal(sentenceOnlyCtx.sentences.length, 1);
 });
 
 test('subjectInfo gates meaning/reading/sentences, handles unmapped kanji, non-kanji otherReadings, radicals, and building blocks', () => {
