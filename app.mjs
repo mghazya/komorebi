@@ -148,6 +148,8 @@ function render() {
   $('#app').innerHTML = renderPage(projection, {
     resolveImage: curriculum.resolveImage,
     resolveSubject: curriculum.get,
+    resolveVocabulary: curriculum.vocabularyForKanji,
+    resolveStatus: (subject) => curriculum.statusOf(subject, pv.profile, now),
   });
   for (const [cls, active] of Object.entries(projection.bodyClasses)) {
     document.body.classList.toggle(cls, active);
@@ -166,12 +168,16 @@ function render() {
   }
 }
 function subjectDetails(item, context='detail') {
-  const status = curriculum.statusOf(item, profile(), Date.now());
+  const now = Date.now();
+  const prof = profile();
+  const status = curriculum.statusOf(item, prof, now);
   return renderSubjectDetails(item, {
     context,
     status: context === 'detail' ? status : null,
     canMarkKnown: !status.passed && !activeContextView(),
     resolveSubject: curriculum.get,
+    resolveVocabulary: curriculum.vocabularyForKanji,
+    resolveStatus: (subject) => curriculum.statusOf(subject, prof, now),
     glyph,
     formatDate: prettyDate,
   });
@@ -268,6 +274,18 @@ document.addEventListener('click', (event) => {
   container.querySelectorAll('[data-pattern-panel]').forEach((panel) => {
     panel.hidden = panel.dataset.patternPanel !== idx;
   });
+});
+
+// Expand remaining "Found in Vocabulary" cards locally without full re-render.
+document.addEventListener('click', (event) => {
+  const btn = event.target?.closest?.('[data-vocab-show-all]');
+  if (!btn) return;
+  const section = btn.closest('.found-in-vocab-section');
+  if (!section) return;
+  section.querySelectorAll('.vocab-ref-card.is-extra').forEach((card) => {
+    card.hidden = false;
+  });
+  btn.remove();
 });
 
 appRoot.addEventListener('change', (event) => {

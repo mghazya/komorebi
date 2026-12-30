@@ -8,6 +8,7 @@ import {
   renderBuildingBlocks,
   renderRadicalCombination,
   renderKanjiComposition,
+  renderFoundInVocabulary,
   highlightMnemonic,
   renderSubjectSections,
   renderSubjectDetails,
@@ -296,11 +297,12 @@ test('renderSubjectInfoDrawer gates on canShowInfo, toggles infoOpen, respects p
 });
 
 test('renderRadicalCombination, renderKanjiComposition, highlightMnemonic, and Vocabulary Patterns of Use', () => {
-  // Radical Combination with + separator
+  // Radical Combination is foldable and open by default, with + separator
   const radHtml = renderRadicalCombination([
     { id: 'radical:ground', name: 'Ground', character: '一' },
     { id: 'radical:prison', name: 'Prison', character: '勹' },
   ]);
+  assert.match(radHtml, /<details class="info-section info-fold radical-combination-section" data-info-section="radical-combination" open>/);
   assert.match(radHtml, /RADICAL COMBINATION/);
   assert.match(radHtml, /radical-combo-plus[^>]*>\+<\/span>/);
   assert.match(radHtml, /data-item="radical:ground"/);
@@ -312,6 +314,7 @@ test('renderRadicalCombination, renderKanjiComposition, highlightMnemonic, and V
     [{ id: 'kanji:人', name: 'Person', character: '人' }],
     { resolveSubject: (id) => (id === 'kanji:人' ? kanjiPerson : null) },
   );
+  assert.match(compHtml, /<details class="info-section info-fold kanji-composition-section" data-info-section="kanji-composition">/);
   assert.match(compHtml, /KANJI COMPOSITION/);
   assert.match(compHtml, /class="kanji-comp-card" data-action="view-subject" data-item="kanji:人"/);
   assert.match(compHtml, /<span class="kanji-comp-reading" lang="ja">にん<\/span>/);
@@ -332,10 +335,32 @@ test('renderRadicalCombination, renderKanjiComposition, highlightMnemonic, and V
   assert.match(highlightedMeaning, /<mark class="hl-chip hl-vocabulary">firmament<\/mark>!/);
 
   const highlightedReading = highlightMnemonic(
-    'Stocked with man ga ( まん ).',
+    'Stocked with man ga ( まん ). Say まん again. Hints Picture まん volumes.',
     { kind: 'reading', readings: ['まん'] },
   );
   assert.match(highlightedReading, /\(<mark class="hl-chip hl-reading" lang="ja">まん<\/mark>\)\./);
+  assert.equal((highlightedReading.match(/<mark /g) || []).length, 1);
+  assert.match(highlightedReading, /<span class="mnemonic-hint"><span class="mnemonic-hint-label">Hints<\/span> Picture まん volumes\.<\/span>/);
+
+  // First-occurrence-only highlighting + suffix spacing fix ("stand s" -> "[stand]s") + unhighlighted Hints
+  const municipalHighlighted = highlightMnemonic(
+    'When the city stand s something up, that thing becomes municipal . Like a city-run library or a city-run gym. The city is what keeps it standing. Hints Remember city and municipal.',
+    {
+      kind: 'meaning',
+      subjectType: 'vocabulary',
+      meanings: ['Municipal', 'City-Run'],
+      components: [
+        { id: 'kanji:市', name: 'City', fallbackType: 'kanji' },
+        { id: 'kanji:立', name: 'Stand', fallbackType: 'kanji' },
+      ],
+    },
+  );
+  assert.match(municipalHighlighted, /<mark class="hl-chip hl-kanji">city<\/mark> <mark class="hl-chip hl-kanji">stand<\/mark>s something/);
+  assert.match(municipalHighlighted, /<mark class="hl-chip hl-vocabulary">municipal<\/mark>\./);
+  assert.match(municipalHighlighted, /<mark class="hl-chip hl-vocabulary">city-run<\/mark> library or a city-run gym\./);
+  assert.match(municipalHighlighted, /The city is what keeps it standing\./);
+  assert.equal((municipalHighlighted.match(/<mark /g) || []).length, 4);
+  assert.match(municipalHighlighted, /<span class="mnemonic-hint"><span class="mnemonic-hint-label">Hints<\/span> Remember city and municipal\.<\/span>/);
 
   // Vocabulary sections order: Meaning -> Reading -> Context (with Patterns of Use tabs) -> Kanji Composition (bottom)
   const vocabInfo = subjectInfo({
@@ -368,4 +393,36 @@ test('renderRadicalCombination, renderKanjiComposition, highlightMnemonic, and V
   assert.match(vocabHtml, /Context Sentences/);
   assert.match(vocabHtml, /KANJI COMPOSITION/);
   assert.ok(vocabHtml.indexOf('CONTEXT') < vocabHtml.indexOf('KANJI COMPOSITION'));
+});
+
+test('renderFoundInVocabulary sorts unlocked first, marks locked dashed, caps at 12 with Show all, and renders at bottom of Kanji views', () => {
+  const vocabList = Array.from({ length: 14 }, (_, i) => ({
+    id: `vocabulary:五${i}`,
+    type: 'vocabulary',
+    level: i < 2 ? 18 : 2 + Math.floor(i / 4),
+    character: `五${i}`,
+    meaning: `Five ${i}`,
+    readings: [`ご${i}`],
+  }));
+  const resolveStatus = (v) => (v.level >= 18 ? { state: 'locked' } : { state: 'review' });
+
+  const html = renderFoundInVocabulary(vocabList, { resolveStatus });
+  assert.match(html, /<details class="info-section info-fold found-in-vocab-section" data-info-section="found-in-vocabulary">/);
+  assert.match(html, /FOUND IN VOCABULARY/);
+  // Unlocked items appear before locked items
+  assert.ok(html.indexOf('data-item="vocabulary:五2"') < html.indexOf('data-item="vocabulary:五0"'));
+  assert.match(html, /vocab-ref-badge vocabulary is-locked/);
+  // Overflow items beyond 12 are hidden with is-extra, and Show all button renders
+  assert.equal((html.match(/class="vocab-ref-card[^"]*is-extra"[^>]*hidden/g) || []).length, 2);
+  assert.match(html, /data-vocab-show-all>Show all 14 vocabulary<\/button>/);
+
+  // Integrated at bottom of Kanji renderSubjectSections (after READINGS)
+  const kanjiInfo = subjectInfo(MOUNTAIN_SUBJECT);
+  const kanjiHtml = renderSubjectSections(kanjiInfo, {
+    mode: 'detail',
+    resolveVocabulary: (id) => (id === 'kanji:山' ? vocabList.slice(0, 2) : []),
+    resolveStatus,
+  });
+  assert.match(kanjiHtml, /FOUND IN VOCABULARY/);
+  assert.ok(kanjiHtml.indexOf('READINGS') < kanjiHtml.indexOf('FOUND IN VOCABULARY'));
 });

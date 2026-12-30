@@ -228,6 +228,24 @@ export function createCurriculum(data = {}) {
   const nextLevelAfter = (level) => availableLevels.find((candidate) => candidate > level);
   const resolveImage = (path) => imageMap.get(path) ?? null;
 
+  const EMPTY_VOCAB_LIST = Object.freeze([]);
+  const vocabByKanji = new Map();
+  for (const subject of subjects) {
+    if (subject.type !== 'vocabulary' || !subject.components?.length) continue;
+    const seenKanji = new Set();
+    for (const c of subject.components) {
+      if (!c?.id || seenKanji.has(c.id)) continue;
+      seenKanji.add(c.id);
+      if (!vocabByKanji.has(c.id)) vocabByKanji.set(c.id, []);
+      vocabByKanji.get(c.id).push(subject);
+    }
+  }
+  for (const [kanjiId, list] of vocabByKanji.entries()) {
+    list.sort((a, b) => (a.level ?? 0) - (b.level ?? 0));
+    vocabByKanji.set(kanjiId, Object.freeze(list));
+  }
+  const vocabularyForKanji = (kanjiId) => vocabByKanji.get(kanjiId) || EMPTY_VOCAB_LIST;
+
   return Object.freeze({
     subjects,
     get: (id) => byId.get(id),
@@ -242,5 +260,6 @@ export function createCurriculum(data = {}) {
     statusOf,
     nextLevelAfter,
     resolveImage,
+    vocabularyForKanji,
   });
 }

@@ -207,6 +207,8 @@ export function renderStudySession(studyView, {
   draftAnswer = '',
   nextGrammarPack = null,
   resolveSubject,
+  resolveVocabulary,
+  resolveStatus,
   resolveImage,
   canMarkKnown = true,
 } = {}) {
@@ -230,6 +232,8 @@ export function renderStudySession(studyView, {
       context: 'lesson',
       canMarkKnown,
       resolveSubject,
+      resolveVocabulary,
+      resolveStatus,
       glyph: boundGlyph,
     });
     return `<section class="session-header"><div class="session-header-left"><button class="text-button" data-action="exit-session">${icon('back')} Dashboard</button></div><span>New lessons <b>·</b> ${studyView.position + 1} of ${studyView.progress.selectedCount}</span></section><div class="session-progress"><span style="width:${pct}%"></span></div><section class="lesson-card">${lessonDetailsHtml}<div class="lesson-controls"><button class="button secondary" data-action="previous-lesson" ${studyView.position === 0 ? 'disabled' : ''}>${icon('back')} Previous</button><span>${studyView.position + 1} / ${studyView.progress.selectedCount}</span><button class="button primary" data-action="next-lesson">${studyView.position === studyView.progress.selectedCount - 1 ? 'Start the quiz' : 'Next subject'} ${icon('arrow')}</button></div></section><footer class="lesson-tray-footer" aria-label="Lesson batch queue"><div class="lesson-tray-scroll">${studyView.tray.map((traySubject, idx) => { const lenClass = charLenClass(traySubject); return `<button type="button" class="lesson-tray-item ${traySubject.type} ${lenClass} ${traySubject.active ? 'active' : ''} ${traySubject.completed ? 'completed' : ''}" data-lesson-jump="${idx}" aria-label="${esc(traySubject.meaning)} (${traySubject.type})"><span class="lesson-tray-glyph ${lenClass}">${boundGlyph(traySubject, '')}</span><span class="lesson-tray-name">${esc(traySubject.meaning)}</span></button>`; }).join('')}</div></footer>`;
@@ -242,6 +246,8 @@ export function renderStudySession(studyView, {
   const hintHtml = hints.length ? `<div class="hint-banners-list">${hints.map((h) => `<button type="button" class="hint-banner" data-action="toggle-info" role="button" aria-expanded="${Boolean(studyView.infoOpen)}" title="Click to view subject details">${esc(h)}</button>`).join('')}</div>` : '';
   const infoDrawerHtml = renderSubjectInfoDrawer(studyView, {
     resolveSubject,
+    resolveVocabulary,
+    resolveStatus,
     glyph: boundGlyph,
     icon,
   });
@@ -690,11 +696,13 @@ export function renderBusyCover(busy) {
 }
 
 const SCREEN_RENDERERS = {
-  'study-session': (props, { resolveImage, resolveSubject }) => renderStudySession(props.studyView, {
+  'study-session': (props, { resolveImage, resolveSubject, resolveVocabulary, resolveStatus }) => renderStudySession(props.studyView, {
     draftAnswer: props.draftAnswer,
     nextGrammarPack: props.nextGrammarPack,
     canMarkKnown: props.canMarkKnown,
     resolveSubject,
+    resolveVocabulary,
+    resolveStatus,
     resolveImage,
   }),
   'context-practice': (props, { resolveImage }) => renderContextSession(props.contextView, { resolveImage }),
@@ -705,10 +713,10 @@ const SCREEN_RENDERERS = {
 };
 
 /** Render the entire workspace page (chrome + active screen + optional busy cover) from a Workspace Projection. */
-export function renderPage(projection, { resolveImage, resolveSubject, resolveStatus } = {}) {
+export function renderPage(projection, { resolveImage, resolveSubject, resolveVocabulary, resolveStatus } = {}) {
   const { screen, props, chrome, busy } = projection || {};
   const renderScreen = SCREEN_RENDERERS[screen] || SCREEN_RENDERERS.settings;
-  const mainContent = renderScreen(props, { resolveImage, resolveSubject, resolveStatus });
+  const mainContent = renderScreen(props, { resolveImage, resolveSubject, resolveVocabulary, resolveStatus });
   return `${renderWorkspaceShell({ ...chrome, mainContent })}${renderBusyCover(busy)}`;
 }
 

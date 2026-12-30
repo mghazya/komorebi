@@ -317,3 +317,19 @@ test('loadCurriculum reports integrity-failed levels while loading others, skips
   );
 });
 
+test('createCurriculum.vocabularyForKanji indexes deduplicated level-sorted vocabulary per kanji', () => {
+  const curriculum = createCurriculum({
+    subjects: [
+      { id: 'kanji:五', type: 'kanji', level: 2, character: '五', meaning: 'Five', meanings: ['Five'] },
+      { id: 'vocabulary:五百', type: 'vocabulary', level: 4, character: '五百', meaning: 'Five Hundred', meanings: ['Five Hundred'], components: [{ id: 'kanji:五' }] },
+      { id: 'vocabulary:五日', type: 'vocabulary', level: 2, character: '五日', meaning: 'Fifth Day', meanings: ['Fifth Day'], components: [{ id: 'kanji:五' }] },
+      { id: 'vocabulary:五五', type: 'vocabulary', level: 3, character: '五五', meaning: 'Five Five', meanings: ['Five Five'], components: [{ id: 'kanji:五' }, { id: 'kanji:五' }] },
+    ],
+  });
+
+  const list = curriculum.vocabularyForKanji('kanji:五');
+  assert.equal(Object.isFrozen(list), true);
+  assert.deepEqual(list.map((v) => v.id), ['vocabulary:五日', 'vocabulary:五五', 'vocabulary:五百']);
+  assert.deepEqual(curriculum.vocabularyForKanji('kanji:missing'), []);
+});
+
