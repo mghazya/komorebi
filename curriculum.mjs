@@ -8,6 +8,8 @@
  *   outside it is preserved by the app, never deleted.
  * Downloaded JSON is data only: it is validated and later escaped at render time.
  */
+import { learnerLevel as engineLearnerLevel, statusFor } from './engine.mjs';
+
 export const MANIFEST_PATH = './data/manifest.json';
 export const LEGACY_LEVEL_PATH = './data/level-1.json';
 export const SUBJECT_TYPES = Object.freeze(['radical', 'kanji', 'vocabulary']);
@@ -95,13 +97,11 @@ async function mapLimit(values, limit, fn) {
 
 /**
  * Loads the curriculum. Throws CurriculumError only when nothing usable can be loaded
- * (manifest unreachable/invalid, or every level failed). Otherwise returns:
- * { mode, datasetVersion, levels: [{level, path, itemCount, counts, status, problems}],
- *   items, knownIds, availableLevels, loadedLevels, failedLevels, counts, imagePaths, warnings }
+ * (manifest unreachable/invalid, or every level failed). Otherwise fetches and sanitises
+ * every radical SVG and returns an immutable Curriculum built by createCurriculum.
  */
 export async function loadCurriculum({ fetch = globalThis.fetch?.bind(globalThis), digest = defaultDigest, concurrency = 6 } = {}) {
   let manifest;
-  let mode = 'manifest';
   let response;
   try {
     response = await fetch(MANIFEST_PATH, { cache: 'no-cache' });
@@ -109,7 +109,6 @@ export async function loadCurriculum({ fetch = globalThis.fetch?.bind(globalThis
     throw new CurriculumError('Study data could not be loaded. Check your connection and try again.', 'NETWORK');
   }
   if (response.status === 404) {
-    mode = 'legacy';
     manifest = { schemaVersion: 1, datasetVersion: 'legacy-level-1', levels: [{ level: 1, path: LEGACY_LEVEL_PATH, itemCount: null, counts: null, sha256: null }] };
   } else if (!response.ok) {
     throw new CurriculumError('Study data could not be loaded. Please try again.', 'NETWORK');
@@ -138,38 +137,42 @@ export async function loadCurriculum({ fetch = globalThis.fetch?.bind(globalThis
     }
   });
 
-  const items = [];
-  const knownIds = new Set();
+  const subjects = [];
+  const seenIds = new Set();
   const warnings = [];
   for (const level of loaded) {
-    for (const item of level.items) {
-      if (knownIds.has(item.id)) { warnings.push(`Duplicate subject ${item.id} in level ${level.level} was skipped.`); continue; }
-      knownIds.add(item.id);
-      items.push(item);
+    for (const subject of level.items) {
+      if (seenIds.has(subject.id)) { warnings.push(`Duplicate subject ${subject.id} in level ${level.level} was skipped.`); continue; }
+      seenIds.add(subject.id);
+      subjects.push(subject);
     }
   }
   const loadedLevels = loaded.filter((l) => l.status === 'loaded').map((l) => l.level);
   if (!loadedLevels.length) throw new CurriculumError('Study data could not be loaded. Please try again.', 'NO_LEVELS');
-  const counts = { total: items.length };
-  for (const type of SUBJECT_TYPES) counts[type] = items.filter((i) => i.type === type).length;
   const imagePaths = new Set();
-  for (const item of items) {
-    if (isSafeImagePath(item.characterImage)) imagePaths.add(item.characterImage);
-    for (const c of item.components || []) if (isSafeImagePath(c?.characterImage)) imagePaths.add(c.characterImage);
+  for (const subject of subjects) {
+    if (isSafeImagePath(subject.characterImage)) imagePaths.add(subject.characterImage);
+    for (const c of subject.components || []) if (isSafeImagePath(c?.characterImage)) imagePaths.add(c.characterImage);
   }
-  return {
-    mode,
-    datasetVersion: manifest.datasetVersion,
-    levels: loaded.map(({ items: _items, ...rest }) => rest),
-    items,
-    knownIds,
+  const images = new Map();
+  await mapLimit([...imagePaths], concurrency, async (imagePath) => {
+    try {
+      const res = await fetch(imagePath);
+      const svg = res.ok ? sanitizeSvg(await res.text()) : null;
+      images.set(imagePath, svg ? svgDataUrl(svg) : null);
+    } catch {
+      images.set(imagePath, null);
+    }
+  });
+  return createCurriculum({
+    version: manifest.datasetVersion,
+    subjects,
     availableLevels: manifest.levels.map((l) => l.level),
     loadedLevels,
     failedLevels: loaded.filter((l) => l.status === 'failed').map((l) => l.level),
-    counts,
-    imagePaths: [...imagePaths],
     warnings,
-  };
+    images,
+  });
 }
 
 /**
@@ -191,3 +194,53 @@ export function sanitizeSvg(text) {
 }
 
 export const svgDataUrl = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+
+export function createCurriculum(data = {}) {
+  const subjects = Object.freeze([...(data.subjects || [])]);
+  const byId = new Map(subjects.map((subject) => [subject.id, subject]));
+  const presentLevels = [...new Set(subjects.map((subject) => subject.level).filter(Number.isInteger))].sort((a, b) => a - b);
+  const availableLevels = Object.freeze(
+    Array.isArray(data.availableLevels) ? [...data.availableLevels] : presentLevels
+  );
+  const loadedLevels = Object.freeze(
+    Array.isArray(data.loadedLevels) ? [...data.loadedLevels] : [...availableLevels]
+  );
+  const failedLevels = Object.freeze([...(data.failedLevels || [])]);
+  const counts = Object.freeze(
+    SUBJECT_TYPES.reduce(
+      (acc, type) => ({ ...acc, [type]: subjects.filter((subject) => subject.type === type).length }),
+      { total: subjects.length }
+    )
+  );
+  const knownIds = Object.freeze({
+    has: (id) => byId.has(id),
+    get size() { return byId.size; },
+    [Symbol.iterator]: () => byId.keys(),
+  });
+  const warnings = Object.freeze([...(data.warnings || [])]);
+  const version = typeof data.version === 'string' ? data.version : '';
+  const levelOptions = Object.freeze({ levels: availableLevels, loadedLevels });
+  const imageMap = new Map(data.images || []);
+
+  const learnerLevel = (profile) => engineLearnerLevel(subjects, profile, levelOptions);
+  const statusOf = (subject, profile, now = Date.now()) =>
+    statusFor(subject, profile, now, { maxLevel: learnerLevel(profile) });
+  const nextLevelAfter = (level) => availableLevels.find((candidate) => candidate > level);
+  const resolveImage = (path) => imageMap.get(path) ?? null;
+
+  return Object.freeze({
+    subjects,
+    get: (id) => byId.get(id),
+    availableLevels,
+    loadedLevels,
+    failedLevels,
+    counts,
+    knownIds,
+    warnings,
+    version,
+    learnerLevel,
+    statusOf,
+    nextLevelAfter,
+    resolveImage,
+  });
+}

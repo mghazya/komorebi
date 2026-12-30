@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { icon, glyph, renderContextSession, renderLevelUpTooltip, renderStudySession, renderDashboard, renderStudyLibrary, renderGuide, renderSettings, renderAccountBanner, renderDataBanner, renderWorkspaceShell, renderGuestProfilesModal, renderCloudAccountModal } from '../app-view.mjs';
+import { icon, glyph, renderBusyCover, renderPage, renderContextSession, renderLevelUpTooltip, renderStudySession, renderDashboard, renderStudyLibrary, renderGuide, renderSettings, renderReviewReminderPanel, renderAccountBanner, renderDataBanner, renderWorkspaceShell, renderGuestProfilesModal, renderCloudAccountModal } from '../app-view.mjs';
+import { createWorkspaceShell } from '../workspace-shell.mjs';
 
 test('icon renders known SVG icons with extra classes and falls back to leaf', () => {
   const checkHtml = icon('check', 'status-icon');
@@ -545,6 +546,8 @@ test('renderDashboard renders 24-hour forecast, consistency milestones, Grammar 
   assert.match(vocabHtml, /class="subject-grid is-vocabulary"/);
   assert.match(vocabHtml, /class="subject-tile vocabulary char-len-3\s*"/);
   assert.match(vocabHtml, /tile-srs-bar is-apprentice/);
+  assert.match(vocabHtml, /data-action="prev-dashboard-level" data-level="1"/);
+  assert.match(vocabHtml, /data-action="next-dashboard-level" disabled/);
 });
 
 test('renderDashboard renders next grammar recommendation, due grammar reviews CTA, and end-of-published-packs message', () => {
@@ -684,26 +687,32 @@ test('renderStudyLibrary distinguishes failed-level empty state from no-match em
 test('renderStudyLibrary renders pagination buttons with accurate disabled states', () => {
   const pageOneHtml = renderStudyLibrary(makeLibraryInput({
     page: 0,
+    prevPage: null,
+    nextPage: 1,
     pageSize: 48,
     filteredCount: 100,
   }));
   assert.match(pageOneHtml, /Showing 1–2 of 100/);
   assert.match(pageOneHtml, /<span>Page 1 of 3<\/span>/);
-  assert.match(pageOneHtml, /<button class="button secondary" data-page="prev" disabled>/);
-  assert.match(pageOneHtml, /<button class="button secondary" data-page="next" >/);
+  assert.match(pageOneHtml, /<button class="button secondary" data-page-dir="prev" disabled>/);
+  assert.match(pageOneHtml, /<button class="button secondary" data-page-dir="next" data-page="1">/);
 
   const middlePageHtml = renderStudyLibrary(makeLibraryInput({
     page: 1,
+    prevPage: 0,
+    nextPage: 2,
     pageSize: 48,
     filteredCount: 100,
   }));
   assert.match(middlePageHtml, /Showing 49–50 of 100/);
   assert.match(middlePageHtml, /<span>Page 2 of 3<\/span>/);
-  assert.match(middlePageHtml, /<button class="button secondary" data-page="prev" >/);
-  assert.match(middlePageHtml, /<button class="button secondary" data-page="next" >/);
+  assert.match(middlePageHtml, /<button class="button secondary" data-page-dir="prev" data-page="0">/);
+  assert.match(middlePageHtml, /<button class="button secondary" data-page-dir="next" data-page="2">/);
 
   const lastPageHtml = renderStudyLibrary(makeLibraryInput({
     page: 2,
+    prevPage: 1,
+    nextPage: null,
     pageSize: 48,
     filteredCount: 100,
     subjects: [
@@ -715,11 +724,13 @@ test('renderStudyLibrary renders pagination buttons with accurate disabled state
   }));
   assert.match(lastPageHtml, /Showing 97–100 of 100/);
   assert.match(lastPageHtml, /<span>Page 3 of 3<\/span>/);
-  assert.match(lastPageHtml, /<button class="button secondary" data-page="prev" >/);
-  assert.match(lastPageHtml, /<button class="button secondary" data-page="next" disabled>/);
+  assert.match(lastPageHtml, /<button class="button secondary" data-page-dir="prev" data-page="1">/);
+  assert.match(lastPageHtml, /<button class="button secondary" data-page-dir="next" disabled>/);
 
   const singlePageHtml = renderStudyLibrary(makeLibraryInput({
     page: 0,
+    prevPage: null,
+    nextPage: null,
     pageSize: 48,
     filteredCount: 2,
   }));
@@ -1023,4 +1034,603 @@ test('renderCloudAccountModal renders signin, signup, reset, new-password, and r
   assert.doesNotMatch(recoveryHtml, /id="auth-current-password"/);
   assert.match(recoveryHtml, /id="auth-password-confirm"[^>]*minlength="12"/);
   assert.match(recoveryHtml, /id="auth-submit">Save new password /);
+});
+
+test('renderReviewReminderPanel renders unavailable, disabled, enabled, pending, and error states with escaping', () => {
+  const emptyHtml = renderReviewReminderPanel();
+  assert.doesNotMatch(emptyHtml, /Checking notification support/);
+  assert.match(emptyHtml, /<p><\/p>/);
+
+  const unavailableHtml = renderReviewReminderPanel({
+    message: 'Sign in to receive reminders <now>.',
+    canEnable: false,
+    enabled: false,
+    pending: false,
+    error: null,
+  });
+  assert.match(unavailableHtml, /id="notification-settings"/);
+  assert.match(unavailableHtml, /<p>Sign in to receive reminders &lt;now&gt;\.<\/p>/);
+  assert.doesNotMatch(unavailableHtml, /data-action="toggle-reminders"/);
+  assert.doesNotMatch(unavailableHtml, /data-action="refresh-reminders"/);
+
+  const disabledHtml = renderReviewReminderPanel({
+    message: 'Get a reminder when reviews are due.',
+    canEnable: true,
+    enabled: false,
+    pending: false,
+    error: null,
+  });
+  assert.match(disabledHtml, /data-action="toggle-reminders">Enable on this device<\/button>/);
+  assert.doesNotMatch(disabledHtml, /data-action="toggle-reminders" disabled/);
+
+  const enabledHtml = renderReviewReminderPanel({
+    message: 'Reminders are on for this device.',
+    canEnable: true,
+    enabled: true,
+    pending: false,
+    error: null,
+  });
+  assert.match(enabledHtml, /data-action="toggle-reminders">Turn off on this device<\/button>/);
+
+  const pendingHtml = renderReviewReminderPanel({
+    message: 'Reminders are on for this device.',
+    canEnable: true,
+    enabled: true,
+    pending: true,
+    error: null,
+  });
+  assert.match(pendingHtml, /data-action="toggle-reminders" disabled>Turn off on this device<\/button>/);
+
+  const errorHtml = renderReviewReminderPanel({
+    message: 'Account changed <err>.',
+    canEnable: false,
+    enabled: false,
+    pending: false,
+    error: 'Account changed <err>.',
+  });
+  assert.match(errorHtml, /<p role="alert">Account changed &lt;err&gt;\.<\/p>/);
+  assert.match(errorHtml, /data-action="refresh-reminders">Back to reminder settings<\/button>/);
+  assert.doesNotMatch(errorHtml, /data-action="toggle-reminders"/);
+
+  const settingsHtml = renderSettings({
+    reviewReminder: {
+      message: 'Reminders are on for this device.',
+      canEnable: true,
+      enabled: true,
+      pending: false,
+      error: null,
+    },
+  });
+  assert.match(settingsHtml, /data-action="toggle-reminders">Turn off on this device<\/button>/);
+});
+
+test('renderBusyCover renders escaped status overlay if and only if busy is set', () => {
+  assert.equal(renderBusyCover(null), '');
+  assert.equal(renderBusyCover(undefined), '');
+  assert.equal(
+    renderBusyCover({ message: 'Saving <progress>…' }),
+    '<div class="busy-cover" role="status"><span>Saving &lt;progress&gt;…</span></div>',
+  );
+});
+
+test('renderPage picks each screen renderer, wraps in workspace chrome, forwards resolvers, and includes busy cover only when busy', () => {
+  const baseChrome = {
+    view: 'dashboard',
+    studyMode: null,
+    contextActive: false,
+    dueReviews: 3,
+    level: 2,
+    profileName: 'Aki',
+    account: { mode: 'guest', guest: { storageOK: true } },
+    failedLevels: [],
+  };
+  const safeSvg = 'data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C/svg%3E';
+  const resolveImage = (path) => (path === './data/radicals/stick.svg' ? safeSvg : null);
+
+  // 1. Dashboard with resolveStatus & resolveImage, not busy
+  const dashHtml = renderPage({
+    screen: 'dashboard',
+    props: {
+      selectedLevel: 2,
+      learnerLevel: 2,
+      availableLevels: [1, 2],
+      filter: 'radical',
+      subjects: [{ id: 'r1', type: 'radical', level: 2, character: '', characterImage: './data/radicals/stick.svg', meaning: 'Stick' }],
+      now: Date.UTC(2026, 11, 23, 12, 0),
+    },
+    chrome: baseChrome,
+    busy: null,
+  }, {
+    resolveImage,
+    resolveStatus: () => ({ state: 'active', stage: 5, stageName: 'Guru I' }),
+  });
+  assert.match(dashHtml, /class="sidebar"/);
+  assert.match(dashHtml, /class="nav-count">3<\/span>/);
+  assert.match(dashHtml, /LEVEL <b>02<\/b>/);
+  assert.match(dashHtml, /Your Japanese journey/);
+  assert.match(dashHtml, /is-guru/);
+  assert.match(dashHtml, /data:image\/svg\+xml/);
+  assert.doesNotMatch(dashHtml, /class="busy-cover"/);
+
+  // 2. Active Study Session with resolveSubject and busy cover
+  const studyHtml = renderPage({
+    screen: 'study-session',
+    props: {
+      studyView: {
+        active: true,
+        mode: 'review',
+        phase: 'done',
+        completion: { finishedCount: 2, accuracy: 100 },
+      },
+      draftAnswer: '',
+      canMarkKnown: false,
+      nextGrammarPack: { id: 'pack:next', title: 'Pack Next', label: 'L1' },
+    },
+    chrome: { ...baseChrome, studyMode: 'review' },
+    busy: { message: 'Saving your progress…' },
+  });
+  assert.match(studyHtml, /Nicely remembered\./);
+  assert.match(studyHtml, /data-pack="pack:next"/);
+  assert.match(studyHtml, /<strong>Reviews<\/strong>/);
+  assert.match(studyHtml, /<div class="busy-cover" role="status"><span>Saving your progress…<\/span><\/div>/);
+
+  // 3. Active Practice in Context
+  const contextHtml = renderPage({
+    screen: 'context-practice',
+    props: { contextView: { active: true, phase: 'saving' } },
+    chrome: { ...baseChrome, contextActive: true },
+    busy: null,
+  });
+  assert.match(contextHtml, /Saving your practice completion/);
+  assert.match(contextHtml, /<strong>Practice in context<\/strong>/);
+  assert.doesNotMatch(contextHtml, /class="busy-cover"/);
+
+  // 4. Study Library
+  const libraryHtml = renderPage({
+    screen: 'library',
+    props: { page: 0, pageSize: 48, totalSubjects: 10, filteredCount: 0, availableLevels: [1], selectedLevel: 1, learnerLevel: 1, filter: 'all', search: '', subjects: [] },
+    chrome: { ...baseChrome, view: 'library' },
+    busy: null,
+  });
+  assert.match(libraryHtml, /Study library/);
+
+  // 5. Guide
+  const guideHtml = renderPage({
+    screen: 'guide',
+    props: {},
+    chrome: { ...baseChrome, view: 'guide' },
+    busy: null,
+  });
+  assert.match(guideHtml, /The review rhythm/);
+
+  // 6. Settings
+  const settingsHtml = renderPage({
+    screen: 'settings',
+    props: {
+      profileName: 'Aki',
+      daysStudied: 5,
+      reviewReminder: { message: 'Ready', canEnable: true, enabled: false, pending: false, error: null },
+    },
+    chrome: { ...baseChrome, view: 'settings' },
+    busy: null,
+  });
+  assert.match(settingsHtml, /Your study space/);
+  assert.match(settingsHtml, /Enable on this device/);
+});
+
+test('every data-action rendered across all workspace screens is handled by Workspace Shell dispatch', async () => {
+  // Cloud Account (renderCloudAccountModal) and Guest Profile (renderGuestProfilesModal)
+  // modal renderers are intentionally excluded here because their flows stay in app.mjs.
+  const baseChrome = {
+    view: 'dashboard',
+    studyMode: null,
+    contextActive: false,
+    dueReviews: 4,
+    level: 2,
+    profileName: 'Aki',
+    account: { mode: 'guest', cloud: { configured: true }, guest: { storageOK: true } },
+    failedLevels: [],
+  };
+
+  const sampleSubject = {
+    id: 'kanji:山',
+    type: 'kanji',
+    level: 1,
+    character: '山',
+    meaning: 'Mountain',
+    readings: ['さん', 'やま'],
+    components: [{ id: 'radical:mountain', name: 'Mountain', character: '山', fallbackType: 'radical' }],
+    meaningMnemonic: 'Three peaks.',
+    readingMnemonic: 'San.',
+    sentences: [{ japanese: '山です。', english: 'It is a mountain.' }],
+  };
+
+  const projections = [
+    // Dashboard: regular Review + guest chrome + busy cover (with prev/next level targets)
+    {
+      screen: 'dashboard',
+      props: makeDashboardInput({
+        selectedLevel: 2,
+        learnerLevel: 3,
+        availableLevels: [1, 2, 3],
+        prevLevel: 1,
+        nextLevel: 3,
+        resumableReview: null,
+      }),
+      chrome: baseChrome,
+      busy: { message: 'Saving your progress…' },
+    },
+    // Dashboard: resumable Review + cloud error chrome with pending changes & failed levels
+    {
+      screen: 'dashboard',
+      props: makeDashboardInput({ resumableReview: { remainingCount: 3 } }),
+      chrome: {
+        ...baseChrome,
+        account: {
+          mode: 'cloud',
+          cloud: { configured: true, error: 'Offline', errorCode: 'NETWORK', hasPending: true },
+          guest: { storageOK: true },
+        },
+        failedLevels: [3],
+      },
+      busy: null,
+    },
+    // Study Library + cloud guest-transfer chrome (multi-page with absolute prev/next targets)
+    {
+      screen: 'library',
+      props: makeLibraryInput({ page: 1, pageSize: 48, filteredCount: 100, prevPage: 0, nextPage: 2 }),
+      chrome: {
+        ...baseChrome,
+        view: 'library',
+        account: {
+          mode: 'cloud',
+          cloud: { configured: true, error: null },
+          guest: { storageOK: true, activeSubjectCount: 5 },
+          capabilities: { canTransferGuest: true },
+        },
+      },
+      busy: null,
+    },
+    // Guide
+    {
+      screen: 'guide',
+      props: {},
+      chrome: { ...baseChrome, view: 'guide' },
+      busy: null,
+    },
+    // Settings: guest mode + Review Reminder enabled
+    {
+      screen: 'settings',
+      props: {
+        profileName: 'Aki',
+        daysStudied: 5,
+        inCloud: false,
+        reviewReminder: { message: 'Reminders are on.', canEnable: true, enabled: true, pending: false, error: null },
+      },
+      chrome: { ...baseChrome, view: 'settings' },
+      busy: null,
+    },
+    // Settings: cloud mode + Review Reminder error
+    {
+      screen: 'settings',
+      props: {
+        profileName: 'Aki',
+        daysStudied: 5,
+        inCloud: true,
+        cloudEmail: 'aki@example.com',
+        reviewReminder: { message: 'Error', canEnable: false, enabled: false, pending: false, error: 'Account changed.' },
+      },
+      chrome: { ...baseChrome, view: 'settings' },
+      busy: null,
+    },
+    // Study Session: learn phase
+    {
+      screen: 'study-session',
+      props: {
+        studyView: {
+          active: true,
+          mode: 'lesson',
+          phase: 'learn',
+          position: 1,
+          progress: { selectedCount: 2, finishedCount: 0 },
+          item: sampleSubject,
+          tray: [
+            { id: 'radical:mountain', type: 'radical', character: '山', meaning: 'Mountain', active: false, completed: true },
+            { id: 'kanji:山', type: 'kanji', character: '山', meaning: 'Mountain', active: true, completed: false },
+          ],
+        },
+        draftAnswer: '',
+        canMarkKnown: true,
+      },
+      chrome: { ...baseChrome, studyMode: 'lesson' },
+      busy: null,
+    },
+    // Study Session: active quiz with wrap-up and milestone tooltip
+    {
+      screen: 'study-session',
+      props: {
+        studyView: {
+          active: true,
+          mode: 'review',
+          phase: 'quiz',
+          item: sampleSubject,
+          kind: 'meaning',
+          position: 0,
+          progress: { selectedCount: 2, finishedCount: 0 },
+          subjectKindLabel: 'Kanji · Meaning',
+          prompt: 'What does this kanji mean?',
+          subtext: 'Enter the primary meaning.',
+          inputLabel: 'Kanji · Meaning',
+          inputLang: 'en',
+          placeholder: 'Your answer…',
+          feedback: null,
+          infoOpen: false,
+          canShowInfo: false,
+          hints: [],
+          wrapUp: { available: true, active: false },
+          milestone: { direction: 'up', stageName: 'Guru I', stageBeforeName: 'Apprentice IV', item: sampleSubject },
+        },
+        draftAnswer: 'mount',
+        canMarkKnown: true,
+      },
+      chrome: { ...baseChrome, studyMode: 'review' },
+      busy: null,
+    },
+    // Study Session: graded quiz with hints and open Subject Info drawer
+    {
+      screen: 'study-session',
+      props: {
+        studyView: {
+          active: true,
+          mode: 'review',
+          phase: 'quiz',
+          item: sampleSubject,
+          kind: 'meaning',
+          position: 0,
+          progress: { selectedCount: 2, finishedCount: 0 },
+          subjectKindLabel: 'Kanji · Meaning',
+          prompt: 'What does this kanji mean?',
+          subtext: 'Enter the primary meaning.',
+          inputLabel: 'Kanji · Meaning',
+          inputLang: 'en',
+          placeholder: 'Your answer…',
+          feedback: { correct: false, answer: 'river', summary: 'Expected Mountain.' },
+          infoOpen: true,
+          canShowInfo: true,
+          subjectInfo: {
+            meaningSection: { meanings: ['Mountain'], mnemonic: 'Three peaks.' },
+            components: sampleSubject.components,
+            sentences: sampleSubject.sentences,
+          },
+          hints: ['Look at the three peaks.'],
+          wrapUp: { available: true, active: true },
+          milestone: null,
+        },
+        draftAnswer: '',
+        canMarkKnown: true,
+      },
+      chrome: { ...baseChrome, studyMode: 'review' },
+      busy: null,
+    },
+    // Study Session: saving phase
+    {
+      screen: 'study-session',
+      props: {
+        studyView: { active: true, mode: 'lesson', phase: 'saving', savingReason: 'lesson' },
+      },
+      chrome: { ...baseChrome, studyMode: 'lesson' },
+      busy: { message: 'Saving your progress…' },
+    },
+    // Study Session: Review done with next Grammar Pack CTA
+    {
+      screen: 'study-session',
+      props: {
+        studyView: {
+          active: true,
+          mode: 'review',
+          phase: 'done',
+          completion: { finishedCount: 3, accuracy: 100 },
+        },
+        nextGrammarPack: { id: 'pack:beginner-1', title: 'Pack 1', label: 'Level 1' },
+      },
+      chrome: { ...baseChrome, studyMode: 'review' },
+      busy: null,
+    },
+    // Study Session: Placement done with graduate-level CTA
+    {
+      screen: 'study-session',
+      props: {
+        studyView: {
+          active: true,
+          mode: 'placement',
+          phase: 'done',
+          completion: {
+            finishedCount: 5,
+            accuracy: 100,
+            placementScore: { passed: true, ratio: 1 },
+            placementGranted: ['kanji:山'],
+            graduateCandidates: ['kanji:川'],
+            graduateLevel: 1,
+          },
+        },
+      },
+      chrome: { ...baseChrome, studyMode: 'placement' },
+      busy: null,
+    },
+    // Practice in Context: saving phase
+    {
+      screen: 'context-practice',
+      props: { contextView: { active: true, phase: 'saving' } },
+      chrome: { ...baseChrome, contextActive: true },
+      busy: { message: 'Saving your progress…' },
+    },
+    // Practice in Context: active question with word help, linked subjects, follow-up, and next
+    {
+      screen: 'context-practice',
+      props: {
+        contextView: {
+          active: true,
+          phase: 'question',
+          eyebrow: 'PRACTICE IN CONTEXT',
+          position: 0,
+          totalQuestions: 2,
+          resolvedCount: 0,
+          progressPct: 0,
+          inFollowUp: false,
+          showReading: false,
+          canStartFollowUp: true,
+          canAdvance: true,
+          nextActionLabel: 'Next question',
+          pack: { id: 'pack:beginner-1', title: 'Basics', label: 'Level 1', sources: [] },
+          pattern: {
+            index: 0,
+            total: 1,
+            pattern: 'は',
+            gloss: 'topic marker',
+            summary: 'Marks the topic.',
+            examples: [],
+            linkedSubjects: [sampleSubject],
+          },
+          activeQuestion: { prompt: 'Choose the particle.', japanese: '山は高いです。' },
+          tokens: [{ kind: 'word', wordIndex: 0, text: '山', active: true, trailingPunct: '' }],
+          wordHelp: {
+            available: true,
+            activeWord: { text: '山', kana: 'やま', romaji: 'yama', meaning: 'mountain' },
+          },
+          choices: [{ id: 'A', text: 'は', lang: 'ja', stateClass: '', disabled: false, isSelected: false }],
+          feedback: null,
+        },
+      },
+      chrome: { ...baseChrome, contextActive: true },
+      busy: null,
+    },
+    // Practice in Context: done phase with next pack
+    {
+      screen: 'context-practice',
+      props: {
+        contextView: {
+          active: true,
+          phase: 'done',
+          eyebrow: 'PRACTICE IN CONTEXT',
+          saveFailed: false,
+          score: { correct: 2, total: 2, followUp: { attempted: 0, correct: 0, workedExamplesShown: 0 } },
+          pack: { id: 'pack:beginner-1', patterns: [{}], sources: [] },
+          nextPack: { id: 'pack:beginner-2', title: 'Pack 2', label: 'Level 2' },
+          recap: [],
+        },
+      },
+      chrome: { ...baseChrome, contextActive: true },
+      busy: null,
+    },
+  ];
+
+  const parseDataset = (attrs) => {
+    const data = {};
+    for (const m of attrs.matchAll(/\bdata-([a-z0-9-]+)="([^"]*)"/g)) {
+      const key = m[1].replace(/-([a-z0-9])/g, (_, ch) => ch.toUpperCase());
+      data[key] = m[2];
+    }
+    return data;
+  };
+
+  const actions = new Map();
+  const pagedDatasets = [];
+  for (const projection of projections) {
+    const html = renderPage(projection);
+    for (const tag of html.matchAll(/<[^>]+>/g)) {
+      const attrs = tag[0];
+      if (/\bdata-action="/.test(attrs)) {
+        const dataset = parseDataset(attrs);
+        if (dataset.action && !actions.has(dataset.action)) {
+          actions.set(dataset.action, dataset);
+        }
+      } else if (/\bdata-page="/.test(attrs)) {
+        pagedDatasets.push(parseDataset(attrs));
+      }
+    }
+  }
+
+  assert.ok(actions.size >= 30, `Expected to collect all workspace actions, got ${actions.size}`);
+  assert.ok(pagedDatasets.length >= 2, 'Expected rendered library pager buttons with absolute data-page targets');
+  assert.equal(actions.get('prev-dashboard-level')?.level, '1');
+  assert.equal(actions.get('next-dashboard-level')?.level, '3');
+
+  const noopAsync = async () => ({ ok: true });
+  const noopSync = () => ({ ok: true });
+  const shell = createWorkspaceShell({
+    profileStore: {
+      view: () => ({
+        mode: 'guest',
+        profile: { name: 'Aki', progress: {}, settings: {} },
+        cloud: { configured: false, error: null, hasPending: false },
+        guest: { storageOK: true },
+        capabilities: { canSave: true },
+        busy: false,
+      }),
+      save: noopAsync,
+      retry: noopAsync,
+      reload: noopAsync,
+      transferGuestToCloud: noopAsync,
+    },
+    studySession: {
+      view: () => ({ active: false, busy: false }),
+      start: noopSync,
+      leave: noopSync,
+      stepLesson: noopSync,
+      toggleWrapUp: noopSync,
+      toggleInfo: noopSync,
+      submitAnswer: noopAsync,
+      continueAnswer: noopAsync,
+      dismissMilestone: noopSync,
+      markKnown: noopAsync,
+      graduatePlacement: noopAsync,
+    },
+    contextPractice: {
+      view: () => ({ active: false, busy: false }),
+      open: noopAsync,
+      leave: noopSync,
+      choose: noopSync,
+      startFollowUp: noopSync,
+      toggleReading: noopSync,
+      setWordHelp: noopSync,
+      next: noopAsync,
+    },
+    reviewReminder: {
+      view: () => ({ message: '', canEnable: true, enabled: false, pending: false, error: null }),
+      refresh: noopAsync,
+      toggle: noopAsync,
+    },
+    curriculum: {
+      subjects: [sampleSubject],
+      availableLevels: [1, 2],
+      get: (id) => (id === sampleSubject.id ? sampleSubject : null),
+      learnerLevel: () => 2,
+      statusOf: () => ({ state: 'lesson', passed: false }),
+    },
+    ports: {
+      toast: () => {},
+      confirm: () => true,
+      focus: () => {},
+      showRetry: () => {},
+      dismissRetry: () => {},
+      scrollTop: () => {},
+      openModal: () => {},
+      closeModal: () => {},
+      download: () => {},
+      reloadPage: () => {},
+      clock: { now: () => 0, setTimeout: () => 1, clearTimeout: () => {} },
+    },
+  });
+
+  for (const [action, dataset] of actions) {
+    const result = await shell.dispatch(action, dataset);
+    assert.deepEqual(result, { handled: true }, `Markup action "${action}" must be handled by dispatch`);
+  }
+
+  for (const dataset of pagedDatasets) {
+    const result = await shell.dispatch('library-page', dataset);
+    assert.deepEqual(result, { handled: true }, `Library pager payload ${JSON.stringify(dataset)} must be handled by dispatch`);
+  }
+
+  assert.deepEqual(await shell.dispatch('nonexistent-orphan-action'), { handled: false });
 });

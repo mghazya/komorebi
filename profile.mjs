@@ -106,6 +106,7 @@ export async function readBackupFile(file) {
 
 export const GUEST_STORAGE_KEY = 'komorebi.study.v1';
 export const DRAFT_KEY = 'komorebi.cloud-draft.v1';
+const SAVE_BLOCKED_NOTICE = 'Resolve cloud sync first so your progress can be saved safely.';
 
 function defaultRandomId() {
   if (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') {
@@ -497,7 +498,9 @@ export function createProfileStore(adapters = {}) {
     const guestSubjectCount = Object.keys(activeGuest.progress || {}).length;
     const cloudSubjectCount = inCloud ? Object.keys(cloudState.profile.progress || {}).length : 0;
     const hasCloudError = inCloud && Boolean(cloudState.error);
-    const canSave = !busy && !(inCloud && (hasCloudError || cloudState.placeholder));
+    const cloudSaveBlocked = inCloud && (hasCloudError || cloudState.placeholder);
+    const canSave = !busy && !cloudSaveBlocked;
+    const saveBlockedNotice = cloudSaveBlocked ? SAVE_BLOCKED_NOTICE : null;
     const canImportBackup = inCloud
       ? (!busy && !hasCloudError && !cloudState.placeholder && cloudSubjectCount === 0)
       : !busy;
@@ -533,6 +536,7 @@ export function createProfileStore(adapters = {}) {
       }),
       capabilities: Object.freeze({
         canSave,
+        saveBlockedNotice,
         canSignOut: inCloud && !busy && !cloudState.pending,
         canTransferGuest,
         canImportBackup,
@@ -624,9 +628,37 @@ export function createProfileStore(adapters = {}) {
     }
   }
 
+  function saveOutcome(ok, { blocked = false, stale = false, notice = null } = {}) {
+    return { ok: Boolean(ok), blocked: Boolean(blocked), stale: Boolean(stale), notice: notice ?? null };
+  }
+
   function busyGuard() {
     if (!busy) return null;
     return { ok: false, blocked: true, notice: 'Please wait for the current sync to finish.' };
+  }
+
+  function saveBusyGuard() {
+    const blocked = busyGuard();
+    return blocked ? saveOutcome(false, { blocked: true, notice: blocked.notice }) : null;
+  }
+
+  function applyGuestMutation(mutate, ownerReason = null, successNotice = null) {
+    pendingGuestOutcome = null;
+    const ok = mutate();
+    const outcome = pendingGuestOutcome;
+    pendingGuestOutcome = null;
+    if (!ok) {
+      if (outcome?.conflict) {
+        emitOwnerChange('guest-conflict', outcome.notice);
+        emitChange();
+        return { ok: false, conflict: true, notice: outcome.notice };
+      }
+      return { ok: false, conflict: false, notice: null };
+    }
+    const notice = outcome?.storageWarning ? outcome.notice : successNotice;
+    if (ownerReason) emitOwnerChange(ownerReason, notice);
+    emitChange();
+    return { ok: true, conflict: false, notice };
   }
 
   function runGuestMutation(mutate, ownerReason = null, successNotice = null) {
@@ -639,36 +671,22 @@ export function createProfileStore(adapters = {}) {
         notice: 'Guest profile actions are unavailable while signed in to a cloud account.',
       };
     }
-    pendingGuestOutcome = null;
-    const ok = mutate();
-    const outcome = pendingGuestOutcome;
-    pendingGuestOutcome = null;
-    if (!ok) {
-      if (outcome?.conflict) {
-        emitOwnerChange('guest-conflict', outcome.notice);
-        emitChange();
-        return { ok: false, blocked: false, notice: outcome.notice };
-      }
-      return { ok: false, blocked: false, notice: null };
-    }
-    const notice = outcome?.storageWarning ? outcome.notice : successNotice;
-    if (ownerReason) emitOwnerChange(ownerReason, notice);
-    emitChange();
-    return { ok: true, blocked: false, notice };
+    const result = applyGuestMutation(mutate, ownerReason, successNotice);
+    return { ok: result.ok, blocked: false, notice: result.notice };
   }
 
   async function pushPending(draftWarning = null) {
-    const blocked = busyGuard();
+    const blocked = saveBusyGuard();
     if (blocked) return blocked;
     if (!cloudState.pending) {
-      return { ok: false, blocked: false, notice: null };
+      return saveOutcome(false);
     }
     const draft = deepCopy(cloudState.pending);
     if (currentUserId() !== draft.userId || cloudState.ownerId !== draft.userId || draft.profile?.id !== draft.userId) {
       cloudState.error = 'Sign in again as the account that owns this progress.';
       cloudState.errorCode = 'AUTH_REQUIRED';
       emitChange();
-      return { ok: false, blocked: false, notice: cloudState.error };
+      return saveOutcome(false, { notice: cloudState.error });
     }
     const capturedEpoch = epoch;
     const ownerId = draft.userId;
@@ -676,7 +694,7 @@ export function createProfileStore(adapters = {}) {
     try {
       const result = await cloud.saveProfile(draft.profile, draft.revision);
       if (capturedEpoch !== epoch || currentUserId() !== ownerId) {
-        return { ok: false, blocked: false, notice: null };
+        return saveOutcome(false, { stale: true });
       }
       const savedProfile = validateProfile(result.profile);
       savedProfile.id = ownerId;
@@ -688,38 +706,42 @@ export function createProfileStore(adapters = {}) {
         placeholder: false,
       });
       clearDraft(ownerId);
-      return { ok: true, blocked: false, notice: draftWarning };
+      return saveOutcome(true, { notice: draftWarning });
     } catch (error) {
-      if (capturedEpoch === epoch && (!currentUserId() || currentUserId() === ownerId)) {
-        Object.assign(cloudState, {
-          profile: draft.profile,
-          error: error?.message || 'Saving failed.',
-          errorCode: error?.code || 'ERROR',
-        });
+      if (capturedEpoch !== epoch || (currentUserId() && currentUserId() !== ownerId)) {
+        return saveOutcome(false, { stale: true });
       }
-      return { ok: false, blocked: false, notice: error?.message || 'Saving failed.' };
+      Object.assign(cloudState, {
+        profile: draft.profile,
+        error: error?.message || 'Saving failed.',
+        errorCode: error?.code || 'ERROR',
+      });
+      return saveOutcome(false, { notice: error?.message || 'Saving failed.' });
     } finally {
       await settle();
     }
   }
 
   async function save(nextOrUpdater) {
-    const blocked = busyGuard();
+    const blocked = saveBusyGuard();
     if (blocked) return blocked;
     if (!cloudState.profile) {
       const current = guestStore.activeProfile();
       const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(deepCopy(current)) : nextOrUpdater;
-      return runGuestMutation(() => guestStore.saveProfile(next));
+      const result = applyGuestMutation(() => guestStore.saveProfile(next));
+      return result.conflict
+        ? saveOutcome(false, { stale: true })
+        : saveOutcome(result.ok, { notice: result.notice });
     }
     if (cloudState.error || cloudState.placeholder) {
-      return { ok: false, blocked: true, notice: 'Resolve cloud sync first so your progress can be saved safely.' };
+      return saveOutcome(false, { blocked: true, notice: SAVE_BLOCKED_NOTICE });
     }
     const auth = currentSession();
     if (!auth || auth.user.id !== cloudState.ownerId || cloudState.profile.id !== auth.user.id) {
       cloudState.error = 'Sign in again to save your cloud progress.';
       cloudState.errorCode = 'AUTH_REQUIRED';
       emitChange();
-      return { ok: false, blocked: false, notice: cloudState.error };
+      return saveOutcome(false, { notice: cloudState.error });
     }
     const next = typeof nextOrUpdater === 'function'
       ? nextOrUpdater(deepCopy(cloudState.profile))
@@ -778,7 +800,7 @@ export function createProfileStore(adapters = {}) {
       return { ok: false, blocked: true, notice: 'Sign in to a cloud account first.' };
     }
     if (cloudState.error || cloudState.placeholder) {
-      return { ok: false, blocked: true, notice: 'Resolve cloud sync first so your progress can be saved safely.' };
+      return { ok: false, blocked: true, notice: SAVE_BLOCKED_NOTICE };
     }
     if (Object.keys(cloudState.profile.progress || {}).length > 0) {
       return { ok: false, blocked: true, notice: nonEmptyMessage };

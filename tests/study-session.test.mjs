@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { createCurriculum } from '../curriculum.mjs';
 import { createStudySession } from '../study-session.mjs';
 import { newProfile } from '../engine.mjs';
 
@@ -57,22 +58,30 @@ function createMemoryReviewStore(initial = {}) {
   };
 }
 
+const SAVE_OK = Object.freeze({ ok: true, blocked: false, stale: false, notice: null });
+const SAVE_STALE = Object.freeze({ ok: false, blocked: false, stale: true, notice: null });
+const saveFail = (notice = null, { blocked = false } = {}) => ({ ok: false, blocked, stale: false, notice });
+
 function makeHarness(overrides = {}) {
   let currentProfile = overrides.profile || newProfile('Learner', 'prof-1');
   const saveCalls = [];
   const reviewStore = overrides.reviewStore || createMemoryReviewStore();
   const changes = [];
   let nowValue = overrides.nowValue ?? 1_700_000_000_000;
+  let currentCurriculum = overrides.curriculum || createCurriculum({
+    subjects: overrides.items || SAMPLE_ITEMS,
+    availableLevels: overrides.availableLevels || [1, 2],
+    loadedLevels: overrides.loadedLevels || [1, 2],
+  });
 
   const controller = createStudySession({
-    getItems: () => overrides.items || SAMPLE_ITEMS,
+    getCurriculum: () => currentCurriculum,
     getProfile: () => currentProfile,
     saveProfile: overrides.saveProfile || (async (next) => {
       saveCalls.push(next);
       currentProfile = next;
-      return true;
+      return SAVE_OK;
     }),
-    getLevelOptions: overrides.getLevelOptions || (() => ({ levels: [1, 2], loadedLevels: [1, 2] })),
     reviewStore,
     onChange: (v) => changes.push(v),
     now: () => nowValue,
@@ -83,6 +92,7 @@ function makeHarness(overrides = {}) {
     controller,
     getProfile: () => currentProfile,
     setProfile: (p) => { currentProfile = p; },
+    setCurriculum: (c) => { currentCurriculum = c; },
     saveCalls,
     reviewStore,
     changes,
@@ -120,7 +130,7 @@ test('createStudySession idle view, uniform outcomes, and Free Practice flow wit
   assert.equal(idle.resumableReview, null);
 
   // Empty pool returns uniform failed outcome
-  const emptyStart = controller.start({ mode: 'practice', items: [] });
+  const emptyStart = controller.start({ mode: 'practice', subjects: [] });
   assertUniformOutcome(emptyStart);
   assert.equal(emptyStart.ok, false);
   assert.ok(emptyStart.notice);
@@ -229,22 +239,25 @@ test('Free Practice unknown/incorrect answers re-queue and filter/search selects
   assert.equal(cont.view.phase, 'quiz');
 });
 
-test('Async-save guard enforces busy lock, stale-owner/session discard, and rollback on failure', async () => {
-  let resolveSave;
+test('Async-save guard enforces busy lock, stale-save/session discard, active-save token, and rollback on failure', async () => {
+  const resolvers = [];
   let saveMode = 'pending';
   const h = makeHarness({
     saveProfile: () => {
-      if (saveMode === 'false') return Promise.resolve(false);
-      if (saveMode === 'blocked') return Promise.resolve('blocked');
+      if (saveMode === 'fail') return Promise.resolve(saveFail());
+      if (saveMode === 'blocked') return Promise.resolve(saveFail('Resolve cloud sync first.', { blocked: true }));
       if (saveMode === 'reject') return Promise.reject(new Error('network down'));
       return new Promise((resolve) => {
-        resolveSave = resolve;
+        resolvers.push(resolve);
       });
     },
   });
 
+  // reset() is removed; forced leave replaces it
+  assert.equal('reset' in h.controller, false);
+
   // Start a Free Practice session first so we can verify snapshot preservation on save failure
-  h.controller.start({ mode: 'practice', items: [SAMPLE_ITEMS[0]] });
+  h.controller.start({ mode: 'practice', subjects: [SAMPLE_ITEMS[0]] });
   assert.equal(h.controller.view().active, true);
 
   // 1. Concurrent busy lock while save is pending
@@ -255,7 +268,7 @@ test('Async-save guard enforces busy lock, stale-owner/session discard, and roll
   assert.equal(blockedSubmit.ok, false);
   assert.equal(blockedSubmit.blocked, true);
 
-  const blockedStart = h.controller.start({ mode: 'practice', items: [SAMPLE_ITEMS[0]] });
+  const blockedStart = h.controller.start({ mode: 'practice', subjects: [SAMPLE_ITEMS[0]] });
   assert.equal(blockedStart.ok, false);
   assert.equal(blockedStart.blocked, true);
 
@@ -271,36 +284,63 @@ test('Async-save guard enforces busy lock, stale-owner/session discard, and roll
   assert.equal(blockedDismiss.ok, false);
   assert.equal(blockedDismiss.blocked, true);
 
-  // 2. Stale-owner discard when profile switches mid-save
-  h.setProfile(newProfile('Learner 2', 'prof-2'));
-  resolveSave(true);
-  const staleOwnerOut = await pendingSave;
-  assert.equal(staleOwnerOut.ok, false);
-  assert.equal(staleOwnerOut.stale, true);
+  // 2. Stale outcome discards silently without rollback, notice, or extra onChange
+  const changesBeforeStale = h.changes.length;
+  resolvers.shift()(SAVE_STALE);
+  const staleOutcomeOut = await pendingSave;
+  assertUniformOutcome(staleOutcomeOut);
+  assert.equal(staleOutcomeOut.ok, false);
+  assert.equal(staleOutcomeOut.stale, true);
+  assert.equal(staleOutcomeOut.blocked, false);
+  assert.equal(staleOutcomeOut.saveFailed, false);
+  assert.equal(staleOutcomeOut.notice, null);
   assert.equal(h.controller.view().busy, false);
-  assert.equal(h.controller.view().active, false, 'orphaned session from previous owner is cleared');
+  assert.equal(h.controller.view().active, true);
+  assert.equal(h.changes.length, changesBeforeStale, 'stale save must not fire extra onChange');
 
-  // 3. Stale-session discard when reset() is called mid-save
+  // 3. Stale-session discard when leave({ force: true }) is called mid-save,
+  //    and active-save token ensures only the latest save releases busy
   const pending2 = h.controller.markKnown('rad-1');
   assert.equal(h.controller.view().busy, true);
-  h.controller.reset();
+  const forcedLeave = h.controller.leave({ force: true });
+  assert.equal(forcedLeave.ok, true);
+  assert.equal(h.controller.view().active, false);
   assert.equal(h.controller.view().busy, false);
-  resolveSave(true);
-  const staleResetOut = await pending2;
-  assert.equal(staleResetOut.ok, false);
-  assert.equal(staleResetOut.stale, true);
 
-  // 4. Rollback on false, blocked, and rejected saves
-  h.controller.start({ mode: 'practice', items: [SAMPLE_ITEMS[0]] });
+  const pending3 = h.controller.markKnown('rad-1');
+  assert.equal(h.controller.view().busy, true);
+
+  const changesBeforeOldResolve = h.changes.length;
+  resolvers.shift()(SAVE_OK);
+  const staleLeaveOut = await pending2;
+  assertUniformOutcome(staleLeaveOut);
+  assert.equal(staleLeaveOut.ok, false);
+  assert.equal(staleLeaveOut.stale, true);
+  assert.equal(staleLeaveOut.notice, null);
+  assert.equal(h.controller.view().busy, true, 'superseded save must not release busy for newer save');
+  assert.equal(h.changes.length, changesBeforeOldResolve);
+
+  resolvers.shift()(SAVE_OK);
+  const latestOut = await pending3;
+  assert.equal(latestOut.ok, true);
+  assert.equal(h.controller.view().busy, false);
+
+  // 4. Rollback on failed, blocked, and rejected saves
+  h.controller.start({ mode: 'practice', subjects: [SAMPLE_ITEMS[0]] });
   await h.controller.submitAnswer({ answer: 'Ground' });
   const beforeFailView = h.controller.view();
 
-  for (const mode of ['false', 'blocked', 'reject']) {
+  for (const mode of ['fail', 'blocked', 'reject']) {
     saveMode = mode;
     const failOut = await h.controller.markKnown('rad-1');
+    assertUniformOutcome(failOut);
     assert.equal(failOut.ok, false);
     assert.equal(failOut.saveFailed, true);
+    assert.equal(failOut.blocked, mode === 'blocked');
     assert.ok(failOut.notice);
+    if (mode === 'blocked') {
+      assert.equal(failOut.notice, 'Resolve cloud sync first.');
+    }
     assert.equal(h.controller.view().busy, false);
     assert.equal(h.controller.view().phase, beforeFailView.phase);
     assert.equal(h.controller.view().progress.answers, beforeFailView.progress.answers);
@@ -308,9 +348,9 @@ test('Async-save guard enforces busy lock, stale-owner/session discard, and roll
   }
 });
 
-test('dismissMilestone does not fire onChange', () => {
+test('dismissMilestone is a no-op when no milestone is present', () => {
   const h = makeHarness();
-  h.controller.start({ mode: 'practice', items: [SAMPLE_ITEMS[0]] });
+  h.controller.start({ mode: 'practice', subjects: [SAMPLE_ITEMS[0]] });
   const beforeChanges = h.changes.length;
   const out = h.controller.dismissMilestone();
   assert.equal(out.ok, true);
@@ -391,22 +431,22 @@ test('Lesson start selects eligible unlocked subjects up to batchSize, navigates
   assert.equal(h.controller.stepLesson('next').ok, false);
 });
 
-test('Lesson completion enters saving phase synchronously, rolls back on failure, and discards stale owner', async () => {
+test('Lesson completion enters saving phase synchronously, rolls back on failure, and discards stale saves', async () => {
   let resolveSave;
   let saveBehavior = 'pending';
   const savedProfiles = [];
   const h = makeHarness({
     items: [SAMPLE_ITEMS[0]], // rad-1 (meaning only)
     saveProfile: (next) => {
-      if (saveBehavior === 'false') return Promise.resolve(false);
+      if (saveBehavior === 'fail') return Promise.resolve(saveFail());
       if (saveBehavior === 'reject') return Promise.reject(new Error('offline'));
       if (saveBehavior === 'ok') {
         savedProfiles.push(next);
-        return Promise.resolve(true);
+        return Promise.resolve(SAVE_OK);
       }
       return new Promise((resolve) => {
         resolveSave = (val) => {
-          if (val === true) savedProfiles.push(next);
+          if (val?.ok) savedProfiles.push(next);
           resolve(val);
         };
       });
@@ -430,7 +470,7 @@ test('Lesson completion enters saving phase synchronously, rolls back on failure
   assert.equal(h.changes.at(-1).phase, 'saving');
 
   // 2. Rollback on failed save keeps session in quiz without losing batch progress
-  resolveSave(false);
+  resolveSave(saveFail());
   const failOut = await finishPromise;
   assert.equal(failOut.ok, false);
   assert.equal(failOut.saveFailed, true);
@@ -450,7 +490,7 @@ test('Lesson completion enters saving phase synchronously, rolls back on failure
   assert.equal(savedProfiles.length, 1);
   assert.equal(savedProfiles[0].progress['rad-1'].stage, 1);
 
-  // 4. Stale owner discard if profile changes mid-save
+  // 4. Stale discard when forced leave happens mid-save (e.g. owner change)
   saveBehavior = 'pending';
   h.controller.start({ mode: 'lesson' });
   h.controller.stepLesson('next');
@@ -458,13 +498,19 @@ test('Lesson completion enters saving phase synchronously, rolls back on failure
   const stalePromise = h.controller.continueAnswer();
   assert.equal(h.controller.view().phase, 'saving');
 
-  h.setProfile(newProfile('Learner 2', 'prof-2'));
-  resolveSave(true);
+  const changesBeforeLeave = h.changes.length;
+  h.controller.leave({ force: true });
+  assert.equal(h.changes.length, changesBeforeLeave + 1, 'forced leave must notify onChange');
+  const changesAfterLeave = h.changes.length;
+  resolveSave(SAVE_OK);
   const staleOut = await stalePromise;
+  assertUniformOutcome(staleOut);
   assert.equal(staleOut.ok, false);
   assert.equal(staleOut.stale, true);
+  assert.equal(staleOut.notice, null);
   assert.equal(h.controller.view().active, false);
   assert.equal(h.controller.view().busy, false);
+  assert.equal(h.changes.length, changesAfterLeave);
 });
 
 test('markKnown reports levelUnlocked, rejects already-Guru+, and removes/clamps/empties mid-Lesson batch', async () => {
@@ -477,9 +523,9 @@ test('markKnown reports levelUnlocked, rejects already-Guru+, and removes/clamps
   const h = makeHarness({
     items,
     saveProfile: async (next) => {
-      if (shouldFail) return false;
+      if (shouldFail) return saveFail();
       h.setProfile(next);
-      return true;
+      return SAVE_OK;
     },
   });
 
@@ -499,9 +545,9 @@ test('markKnown reports levelUnlocked, rejects already-Guru+, and removes/clamps
   const h2 = makeHarness({
     items: SAMPLE_ITEMS,
     saveProfile: async (next) => {
-      if (shouldFail) return false;
+      if (shouldFail) return saveFail();
       h2.setProfile(next);
-      return true;
+      return SAVE_OK;
     },
   });
   h2.controller.start({ mode: 'lesson' });
@@ -647,12 +693,12 @@ test('Review saves atomically per Subject on final correct part, ignores Retry, 
     profile,
     nowValue: nowVal,
     saveProfile: async (next) => {
-      if (saveMode === 'false') return false;
-      if (saveMode === 'blocked') return 'blocked';
+      if (saveMode === 'fail') return saveFail();
+      if (saveMode === 'blocked') return saveFail('Resolve cloud sync first.', { blocked: true });
       if (saveMode === 'reject') throw new Error('network error');
       saveCalls.push(next);
       h.setProfile(next);
-      return true;
+      return SAVE_OK;
     },
   });
 
@@ -684,9 +730,9 @@ test('Review saves atomically per Subject on final correct part, ignores Retry, 
   assert.equal(retry2.view.progress.answers, 1);
   assert.equal(saveCalls.length, 0);
 
-  // Save failures ('false', 'blocked', 'reject') roll back answers/correct/feedback/finished/queue
+  // Save failures ('fail', 'blocked', 'reject') roll back answers/correct/feedback/finished/queue
   const finalAnswer = kind2 === 'meaning' ? 'One' : 'ichi';
-  for (const mode of ['false', 'blocked', 'reject']) {
+  for (const mode of ['fail', 'blocked', 'reject']) {
     saveMode = mode;
     const failOut = await h.controller.submitAnswer({ answer: finalAnswer });
     assert.equal(failOut.ok, false);
@@ -717,7 +763,7 @@ test('Review saves atomically per Subject on final correct part, ignores Retry, 
   assert.equal(doneOut.view.phase, 'done');
 });
 
-test('Review discards stale async save completions on profile switch or forced exit without crashing', async () => {
+test('Review discards stale async save completions on stale outcome or forced exit without crashing', async () => {
   const nowVal = 1_700_000_000_000;
   const items = [SAMPLE_ITEMS[0]]; // rad-1
   const profile1 = newProfile('Learner 1', 'prof-1');
@@ -733,25 +779,28 @@ test('Review discards stale async save completions on profile switch or forced e
     }),
   });
 
-  // 1. Profile switch mid-save
+  // 1. Stale save outcome mid-save: discards silently without rollback, notice, or extra onChange
   h.controller.start({ mode: 'review' });
   const pending1 = h.controller.submitAnswer({ answer: 'Ground' });
   assert.equal(h.controller.view().busy, true);
 
-  const profile2 = newProfile('Learner 2', 'prof-2');
-  h.setProfile(profile2);
-  resolveSave(true);
+  const changesBeforeStale = h.changes.length;
+  resolveSave(SAVE_STALE);
   const staleSwitchOut = await pending1;
+  assertUniformOutcome(staleSwitchOut);
   assert.equal(staleSwitchOut.ok, false);
   assert.equal(staleSwitchOut.stale, true);
-  assert.equal(h.controller.view().active, false);
+  assert.equal(staleSwitchOut.notice, null);
+  assert.equal(staleSwitchOut.saveFailed, false);
   assert.equal(h.controller.view().busy, false);
-  assert.equal(h.getProfile().progress['rad-1'], undefined, 'new profile must not be mutated');
+  assert.equal(h.controller.view().feedback.correct, true, 'stale save must not roll back session state');
+  assert.equal(h.changes.length, changesBeforeStale, 'stale save must not send extra change notification');
 
-  // 2. Forced leave mid-save + new session started before save resolves (even if save fails)
+  // 2. Forced leave mid-save (even if save fails after leaving)
   const profile3 = newProfile('Learner 3', 'prof-3');
   profile3.progress['rad-1'] = makeDueProgress(1, 1000, nowVal);
   h.setProfile(profile3);
+  h.controller.leave({ force: true });
   h.controller.start({ mode: 'review' });
   const pending2 = h.controller.submitAnswer({ answer: 'Ground' });
   assert.equal(h.controller.view().busy, true);
@@ -759,17 +808,22 @@ test('Review discards stale async save completions on profile switch or forced e
   const forcedLeave = h.controller.leave({ force: true });
   assert.equal(forcedLeave.ok, true);
   assert.equal(h.controller.view().active, false);
+  assert.equal(h.controller.view().busy, false);
 
-  // Even when save rejects/fails after session was cleared, it must discard cleanly without crashing
-  resolveSave(false);
+  // Even when save fails after session was cleared, it must discard cleanly without crashing
+  const changesBeforeFailResolve = h.changes.length;
+  resolveSave(saveFail('Ignored failure'));
   const staleLeaveOut = await pending2;
+  assertUniformOutcome(staleLeaveOut);
   assert.equal(staleLeaveOut.ok, false);
   assert.equal(staleLeaveOut.stale, true);
+  assert.equal(staleLeaveOut.notice, null);
   assert.equal(h.controller.view().active, false);
   assert.equal(h.controller.view().busy, false);
+  assert.equal(h.changes.length, changesBeforeFailResolve);
 });
 
-test('Review detects milestones (stages 5, 7, 8, 9 up or down) on view() and Outcome, and dismissMilestone clears silently', async () => {
+test('Review detects milestones (stages 5, 7, 8, 9 up or down) on view() and Outcome, and dismissMilestone notifies onChange', async () => {
   const nowVal = 1_700_000_000_000;
   const items = [
     { id: 'r-guru', type: 'radical', level: 1, character: '一', meaning: 'One', meanings: ['One'] },
@@ -828,13 +882,13 @@ test('Review detects milestones (stages 5, 7, 8, 9 up or down) on view() and Out
       assert.equal(subOut.milestone.item.id, cur.id);
       assert.deepEqual(subOut.view.milestone, subOut.milestone);
 
-      // dismissMilestone clears it silently without triggering onChange
+      // dismissMilestone clears it and notifies onChange
       const beforeDismissChanges = h.changes.length;
       const dismissOut = h.controller.dismissMilestone();
       assert.equal(dismissOut.ok, true);
       assert.equal(dismissOut.view.milestone, null);
       assert.equal(h.controller.view().milestone, null);
-      assert.equal(h.changes.length, beforeDismissChanges, 'dismissMilestone must not trigger onChange');
+      assert.equal(h.changes.length, beforeDismissChanges + 1, 'dismissMilestone must trigger onChange');
     } else if (cur.id === 'r-non') {
       assert.equal(subOut.milestone, null);
       assert.equal(subOut.view.milestone, null);
@@ -1101,9 +1155,9 @@ test('Review clears reviewStore on completion only after final save succeeds', a
     reviewStore: store,
     nowValue: nowVal,
     saveProfile: async (next) => {
-      if (shouldFail) return false;
+      if (shouldFail) return saveFail();
       profile = next;
-      return true;
+      return SAVE_OK;
     },
   });
 
@@ -1247,7 +1301,7 @@ test('Placement never re-queues misses, ignores Retry, and enforces incomplete-S
   assert.ok(finalView.completion.placementGranted.includes('kan-s'), 'Completed kan-s should be granted Guru I');
 });
 
-test('Passing Placement enters saving phase synchronously, rolls back on failure, discards stale owner, and computes graduateCandidates', async () => {
+test('Passing Placement enters saving phase synchronously, rolls back on failure, discards stale saves, and computes graduateCandidates', async () => {
   // Level 1 has kan-1 (in placement sample) and rad-extra (also level 1, not in pool -> graduateCandidate!).
   // Passing kan-1 unlocks Level 2 (rad-2), while graduateLevel stays 1 (start level).
   const subjects = [
@@ -1263,11 +1317,11 @@ test('Passing Placement enters saving phase synchronously, rolls back on failure
     items: subjects,
     random: () => 0.99,
     saveProfile: async (next) => {
-      if (saveBehavior === 'fail') return false;
+      if (saveBehavior === 'fail') return saveFail();
       if (saveBehavior === 'pending') {
         return new Promise((resolve) => {
           resolveSave = (val) => {
-            if (val === true) {
+            if (val?.ok) {
               savedProfiles.push(next);
               h.setProfile(next);
             }
@@ -1277,7 +1331,7 @@ test('Passing Placement enters saving phase synchronously, rolls back on failure
       }
       savedProfiles.push(next);
       h.setProfile(next);
-      return true;
+      return SAVE_OK;
     },
   });
 
@@ -1319,7 +1373,7 @@ test('Passing Placement enters saving phase synchronously, rolls back on failure
   assert.equal(h.getProfile().progress['kan-1'].stage, 5);
   assert.equal(h.getProfile().unlockedLevel, 2);
 
-  // 3. Stale-owner discard mid-save
+  // 3. Stale save discard mid-save via forced leave
   const hStale = makeHarness({
     items: subjects,
     random: () => 0.99,
@@ -1336,11 +1390,13 @@ test('Passing Placement enters saving phase synchronously, rolls back on failure
 
   const pendingSave = hStale.controller.continueAnswer();
   assert.equal(hStale.controller.view().phase, 'saving');
-  hStale.setProfile(newProfile('Other', 'prof-other'));
-  resolveSave(true);
+  hStale.controller.leave({ force: true });
+  resolveSave(SAVE_OK);
   const staleOut = await pendingSave;
+  assertUniformOutcome(staleOut);
   assert.equal(staleOut.ok, false);
   assert.equal(staleOut.stale, true);
+  assert.equal(staleOut.notice, null);
   assert.equal(hStale.controller.view().active, false);
   assert.equal(hStale.controller.view().busy, false);
 });
@@ -1358,9 +1414,9 @@ test('graduatePlacement marks remaining graduateCandidates Guru I, reports level
   const h = makeHarness({
     items: subjects,
     saveProfile: async (next) => {
-      if (shouldFail) return false;
+      if (shouldFail) return saveFail();
       h.setProfile(next);
-      return true;
+      return SAVE_OK;
     },
   });
 
@@ -1410,7 +1466,7 @@ test('Study Session view().subjectInfo gates meaning, reading, and sentences by 
   };
   const h = makeHarness({ items: [vocabWithSentences] });
 
-  const started = h.controller.start({ mode: 'practice', items: [vocabWithSentences] });
+  const started = h.controller.start({ mode: 'practice', subjects: [vocabWithSentences] });
   assert.equal(started.ok, true);
   assert.equal(started.view.kind, 'reading');
   assert.equal(started.view.subjectInfo, null);
@@ -1488,7 +1544,7 @@ test('Study Session meaning-first Vocabulary reveals sentences immediately while
 
     const started = h.controller.start({
       mode,
-      ...(mode === 'practice' ? { items: [ataruVocab] } : {}),
+      ...(mode === 'practice' ? { subjects: [ataruVocab] } : {}),
     });
     assert.equal(started.ok, true, `${mode}: ${started.notice}`);
 
@@ -1526,8 +1582,8 @@ test('Study Session meaning-first Vocabulary reveals sentences immediately while
   }
 });
 
-test('Study Session normalizes structured { ok, blocked, notice } saveProfile outcomes', async () => {
-  let saveResult = { ok: true };
+test('Study Session reads Profile Store { ok, blocked, stale, notice } saveProfile outcomes directly', async () => {
+  let saveResult = SAVE_OK;
   const h = makeHarness({
     items: [SAMPLE_ITEMS[0]],
     saveProfile: async (next) => {
@@ -1536,15 +1592,16 @@ test('Study Session normalizes structured { ok, blocked, notice } saveProfile ou
     },
   });
 
-  // 1. { ok: true } without notice on lesson completion
+  // 1. { ok: true, blocked: false, stale: false, notice: null } on lesson completion
   h.controller.start({ mode: 'lesson' });
   h.controller.stepLesson('next');
   await h.controller.submitAnswer({ answer: 'Ground' });
-  saveResult = { ok: true };
+  saveResult = SAVE_OK;
   const okPlain = await h.controller.continueAnswer();
   assertUniformOutcome(okPlain);
   assert.equal(okPlain.ok, true);
   assert.equal(okPlain.blocked, false);
+  assert.equal(okPlain.stale, false);
   assert.equal(okPlain.saveFailed, false);
   assert.equal(okPlain.notice, null);
   assert.equal(okPlain.view.phase, 'done');
@@ -1554,43 +1611,36 @@ test('Study Session normalizes structured { ok, blocked, notice } saveProfile ou
   h.controller.start({ mode: 'lesson' });
   h.controller.stepLesson('next');
   await h.controller.submitAnswer({ answer: 'Ground' });
-  saveResult = { ok: true, notice: 'Synced to cloud.' };
+  saveResult = { ok: true, blocked: false, stale: false, notice: 'Synced to cloud.' };
   const okNotice = await h.controller.continueAnswer();
   assert.equal(okNotice.ok, true);
   assert.equal(okNotice.notice, 'Synced to cloud.');
 
   // 3. { ok: true, notice } does not overwrite higher-priority outcome notice (e.g. markKnown)
   h.setProfile(newProfile());
-  h.controller.start({ mode: 'practice', items: [SAMPLE_ITEMS[0]] });
-  saveResult = { ok: true, notice: 'Synced to cloud.' };
+  h.controller.start({ mode: 'practice', subjects: [SAMPLE_ITEMS[0]] });
+  saveResult = { ok: true, blocked: false, stale: false, notice: 'Synced to cloud.' };
   const markOut = await h.controller.markKnown('rad-1');
   assert.equal(markOut.ok, true);
   assert.match(markOut.notice, /Guru I/i);
 
-  // 4. { ok: false, blocked: true, notice } rolls back and surfaces custom notice
+  // 4. { ok: false, blocked: true, stale: false, notice } rolls back and uses the outcome's notice
   h.setProfile(newProfile());
   h.controller.start({ mode: 'lesson' });
   h.controller.stepLesson('next');
   await h.controller.submitAnswer({ answer: 'Ground' });
-  saveResult = { ok: false, blocked: true, notice: 'Reconnect your cloud account.' };
+  saveResult = { ok: false, blocked: true, stale: false, notice: 'Reconnect your cloud account.' };
   const blockedCustom = await h.controller.continueAnswer();
+  assertUniformOutcome(blockedCustom);
   assert.equal(blockedCustom.ok, false);
   assert.equal(blockedCustom.blocked, true);
+  assert.equal(blockedCustom.stale, false);
   assert.equal(blockedCustom.saveFailed, true);
   assert.equal(blockedCustom.notice, 'Reconnect your cloud account.');
   assert.equal(blockedCustom.view.phase, 'quiz');
 
-  // 5. { ok: false, blocked: true } without notice falls back to standard cloud connection notice
-  saveResult = { ok: false, blocked: true };
-  const blockedDefault = await h.controller.continueAnswer();
-  assert.equal(blockedDefault.ok, false);
-  assert.equal(blockedDefault.blocked, true);
-  assert.equal(blockedDefault.saveFailed, true);
-  assert.equal(blockedDefault.notice, 'Resolve the cloud connection before making more changes.');
-  assert.equal(blockedDefault.view.phase, 'quiz');
-
-  // 6. { ok: false, blocked: false, notice } surfaces custom failure notice
-  saveResult = { ok: false, blocked: false, notice: 'Saved locally as a draft.' };
+  // 5. { ok: false, blocked: false, stale: false, notice } surfaces custom failure notice
+  saveResult = { ok: false, blocked: false, stale: false, notice: 'Saved locally as a draft.' };
   const failCustom = await h.controller.continueAnswer();
   assert.equal(failCustom.ok, false);
   assert.equal(failCustom.blocked, false);
@@ -1598,9 +1648,9 @@ test('Study Session normalizes structured { ok, blocked, notice } saveProfile ou
   assert.equal(failCustom.notice, 'Saved locally as a draft.');
   assert.equal(failCustom.view.phase, 'quiz');
 
-  // 7. { ok: false, blocked: false, notice: '' | null } falls back to default failure notice
+  // 6. { ok: false, blocked: false, stale: false, notice: '' | null } falls back to default failure notice
   for (const emptyNotice of ['', null]) {
-    saveResult = { ok: false, blocked: false, notice: emptyNotice };
+    saveResult = { ok: false, blocked: false, stale: false, notice: emptyNotice };
     const failDefault = await h.controller.continueAnswer();
     assert.equal(failDefault.ok, false);
     assert.equal(failDefault.blocked, false);
@@ -1608,6 +1658,36 @@ test('Study Session normalizes structured { ok, blocked, notice } saveProfile ou
     assert.equal(failDefault.notice, 'Your progress could not be saved. Please try again.');
     assert.equal(failDefault.view.phase, 'quiz');
   }
+
+  // 7. { ok: false, blocked: false, stale: true, notice } discards silently without rollback, notice, or extra onChange
+  const changesBeforeStale = h.changes.length;
+  saveResult = { ok: false, blocked: false, stale: true, notice: 'Should not appear' };
+  const staleOut = await h.controller.continueAnswer();
+  assertUniformOutcome(staleOut);
+  assert.equal(staleOut.ok, false);
+  assert.equal(staleOut.stale, true);
+  assert.equal(staleOut.blocked, false);
+  assert.equal(staleOut.saveFailed, false);
+  assert.equal(staleOut.notice, null);
+  assert.equal(h.controller.view().busy, false);
+  assert.equal(h.controller.view().phase, 'saving', 'stale outcome must not roll back session');
+  assert.equal(h.changes.length, changesBeforeStale + 1, 'only the initial saving-phase onChange fires');
+
+  // 8. Default saveProfile adapter succeeds with uniform outcome
+  const defaultCurriculum = createCurriculum({
+    subjects: [SAMPLE_ITEMS[0]],
+    availableLevels: [1],
+    loadedLevels: [1],
+  });
+  const defaultSession = createStudySession({
+    getCurriculum: () => defaultCurriculum,
+    getProfile: () => newProfile('Default', 'prof-default'),
+  });
+  const defaultOut = await defaultSession.markKnown('rad-1');
+  assertUniformOutcome(defaultOut);
+  assert.equal(defaultOut.ok, true);
+  assert.equal(defaultOut.blocked, false);
+  assert.equal(defaultOut.stale, false);
 });
 
 test('Study Session view().feedback.explanationMnemonic gates on canShowInfo, incorrectness, retry, and revealable across orderings', async () => {
@@ -1636,7 +1716,7 @@ test('Study Session view().feedback.explanationMnemonic gates on canShowInfo, in
     for (let attempt = 0; attempt < 20; attempt += 1) {
       const seed = attempt / 20;
       harness = makeHarness({ items: [kanjiSubject], random: () => seed });
-      const started = harness.controller.start({ mode: 'practice', items: [kanjiSubject] });
+      const started = harness.controller.start({ mode: 'practice', subjects: [kanjiSubject] });
       if (started.view.kind === firstKind) break;
     }
     assert.equal(harness.controller.view().kind, firstKind);
@@ -1696,7 +1776,8 @@ test('Study Session Lesson completion projects firstReviewIntervalMs as shortest
   const level3Harness = makeHarness({
     items: [level3Radical],
     profile: { ...newProfile('Learner', 'prof-1'), level: 3 },
-    getLevelOptions: () => ({ levels: [1, 2, 3], loadedLevels: [1, 2, 3] }),
+    availableLevels: [1, 2, 3],
+    loadedLevels: [1, 2, 3],
   });
   assert.equal(level3Harness.controller.start({ mode: 'lesson' }).ok, true);
   level3Harness.controller.stepLesson('next');
@@ -1709,7 +1790,8 @@ test('Study Session Lesson completion projects firstReviewIntervalMs as shortest
   const mixedHarness = makeHarness({
     items: [level3Radical, level1Radical],
     profile: { ...newProfile('Learner', 'prof-1'), level: 3 },
-    getLevelOptions: () => ({ levels: [1, 2, 3], loadedLevels: [1, 2, 3] }),
+    availableLevels: [1, 2, 3],
+    loadedLevels: [1, 2, 3],
   });
   assert.equal(mixedHarness.controller.start({ mode: 'lesson' }).ok, true);
   mixedHarness.controller.stepLesson('next');
@@ -1725,7 +1807,7 @@ test('Study Session Lesson completion projects firstReviewIntervalMs as shortest
 
   // Non-Lesson completion -> firstReviewIntervalMs is null
   const practiceHarness = makeHarness({ items: [level1Radical] });
-  practiceHarness.controller.start({ mode: 'practice', items: [level1Radical] });
+  practiceHarness.controller.start({ mode: 'practice', subjects: [level1Radical] });
   await practiceHarness.controller.submitAnswer({ answer: 'Ground' });
   const donePractice = await practiceHarness.controller.continueAnswer();
   assert.equal(donePractice.view.phase, 'done');
@@ -1743,7 +1825,7 @@ test('Study Session shows near-miss hint banner with original display casing and
 
   const submitAnswer = async (answer) => {
     const harness = makeHarness({ items: [sunRadical] });
-    harness.controller.start({ mode: 'practice', items: [sunRadical] });
+    harness.controller.start({ mode: 'practice', subjects: [sunRadical] });
     return harness.controller.submitAnswer({ answer });
   };
 
@@ -1770,4 +1852,251 @@ test('Study Session shows near-miss hint banner with original display casing and
   assert.deepEqual(distantOut.view.hints, [
     'Need help? View the correct meaning and mnemonic.',
   ]);
+});
+
+test('Study Session reads the current Curriculum from getCurriculum when replaced after construction', async () => {
+  const h = makeHarness({ curriculum: createCurriculum() });
+
+  assert.equal(h.controller.start({ mode: 'lesson' }).ok, false);
+
+  h.setCurriculum(createCurriculum({
+    subjects: [SAMPLE_ITEMS[1]],
+    availableLevels: [1, 2],
+    loadedLevels: [1, 2],
+  }));
+
+  const started = h.controller.start({ mode: 'lesson' });
+  assert.equal(started.ok, true);
+  assert.equal(started.view.item.id, 'kan-1');
+
+  const marked = await h.controller.markKnown('kan-1');
+  assert.equal(marked.ok, true);
+  assert.equal(marked.sessionEmptied, true);
+  assert.equal(marked.levelUnlocked, 2);
+});
+
+test('Study Session notifies onChange on every state transition', async () => {
+  const nowVal = 1_700_000_000_000;
+
+  const expectChange = async (harness, label, fn) => {
+    const before = harness.changes.length;
+    const res = await fn();
+    assert.ok(harness.changes.length > before, `expected onChange for ${label}`);
+    return res;
+  };
+  const expectBusySaveChanges = async (harness, label, fn) => {
+    const before = harness.changes.length;
+    const res = await fn();
+    assert.equal(harness.changes.length, before + 2, `${label} notifies busy start and completion`);
+    assert.equal(harness.changes.at(-2).busy, true);
+    assert.equal(harness.changes.at(-1).busy, false);
+    return res;
+  };
+
+  // 1. Lesson: start, stepLesson (next, prev, jump, to quiz), leave
+  const hLesson = makeHarness({
+    items: SAMPLE_ITEMS,
+    random: () => 0.99,
+  });
+
+  await expectChange(hLesson, 'start lesson', () => hLesson.controller.start({ mode: 'lesson' }));
+  assert.equal(hLesson.changes.at(-1).phase, 'learn');
+
+  await expectChange(hLesson, 'stepLesson next', () => hLesson.controller.stepLesson('next'));
+  assert.equal(hLesson.changes.at(-1).position, 1);
+
+  await expectChange(hLesson, 'stepLesson prev', () => hLesson.controller.stepLesson('prev'));
+  assert.equal(hLesson.changes.at(-1).position, 0);
+
+  await expectChange(hLesson, 'stepLesson jump', () => hLesson.controller.stepLesson(2));
+  assert.equal(hLesson.changes.at(-1).position, 2);
+
+  await expectChange(hLesson, 'stepLesson to quiz', () => hLesson.controller.stepLesson('next'));
+  assert.equal(hLesson.changes.at(-1).phase, 'quiz');
+
+  // Leave active lesson notifies onChange
+  await expectChange(hLesson, 'leave active session', () => hLesson.controller.leave());
+  assert.equal(hLesson.changes.at(-1).active, false);
+
+  // Leaving when already inactive does not fire spurious onChange
+  const beforeIdleLeave = hLesson.changes.length;
+  hLesson.controller.leave();
+  assert.equal(hLesson.changes.length, beforeIdleLeave);
+
+  // 2. Free Practice: start, Retry submit, normal submit, toggleInfo, continueAnswer (advance & complete)
+  const hPractice = makeHarness({
+    items: [SAMPLE_ITEMS[1]], // kan-1 (meaning + reading)
+    random: () => 0.99,
+  });
+  await expectChange(hPractice, 'start practice', () => hPractice.controller.start({ mode: 'practice', subjects: [SAMPLE_ITEMS[1]] }));
+  await expectChange(hPractice, 'submitAnswer Retry', () => hPractice.controller.submitAnswer({ answer: 'いち' }));
+  assert.equal(hPractice.changes.at(-1).feedback.retry, true);
+
+  await expectChange(hPractice, 'submitAnswer normal', () => hPractice.controller.submitAnswer({ answer: 'One' }));
+  assert.equal(hPractice.changes.at(-1).feedback.correct, true);
+
+  await expectChange(hPractice, 'toggleInfo open', () => hPractice.controller.toggleInfo());
+  assert.equal(hPractice.changes.at(-1).infoOpen, true);
+  await expectChange(hPractice, 'toggleInfo close', () => hPractice.controller.toggleInfo());
+  assert.equal(hPractice.changes.at(-1).infoOpen, false);
+
+  await expectChange(hPractice, 'continueAnswer advance', () => hPractice.controller.continueAnswer());
+  assert.equal(hPractice.changes.at(-1).kind, 'reading');
+
+  await expectChange(hPractice, 'submitAnswer reading', () => hPractice.controller.submitAnswer({ answer: 'いち' }));
+  await expectChange(hPractice, 'continueAnswer done', () => hPractice.controller.continueAnswer());
+  assert.equal(hPractice.changes.at(-1).phase, 'done');
+
+  // 3. Review: start, toggleWrapUp (on/off), milestone submit + dismissMilestone, resume review
+  const reviewSubjects = Array.from({ length: 12 }, (_, i) => ({
+    id: `r-${i}`,
+    type: 'radical',
+    level: 1,
+    character: `字${i}`,
+    meaning: `Mean${i}`,
+    meanings: [`Mean${i}`],
+  }));
+  const reviewProfile = newProfile('Learner', 'prof-rev');
+  for (const s of reviewSubjects) {
+    reviewProfile.progress[s.id] = makeDueProgress(4, 1000, nowVal); // stage 4 -> 5 milestone
+  }
+  const hReview = makeHarness({ items: reviewSubjects, profile: reviewProfile, nowValue: nowVal });
+  await expectChange(hReview, 'start review', () => hReview.controller.start({ mode: 'review' }));
+  await expectChange(hReview, 'toggleWrapUp on', () => hReview.controller.toggleWrapUp());
+  assert.equal(hReview.changes.at(-1).wrapUp.active, true);
+  await expectChange(hReview, 'toggleWrapUp off', () => hReview.controller.toggleWrapUp());
+  assert.equal(hReview.changes.at(-1).wrapUp.active, false);
+
+  const firstSubject = hReview.controller.view().item;
+  const reviewSub = await expectBusySaveChanges(
+    hReview,
+    'review save',
+    () => hReview.controller.submitAnswer({ answer: firstSubject.meaning }),
+  );
+  assert.equal(reviewSub.ok, true);
+  assert.ok(reviewSub.milestone);
+  assert.equal(hReview.changes.at(-1).milestone.stageAfter, 5);
+
+  await expectChange(hReview, 'dismissMilestone', () => hReview.controller.dismissMilestone());
+  assert.equal(hReview.changes.at(-1).milestone, null);
+
+  // Leave and resume review both notify onChange
+  await expectChange(hReview, 'leave review', () => hReview.controller.leave());
+  await expectChange(hReview, 'resume review', () => hReview.controller.start({ mode: 'review' }));
+  assert.equal(hReview.changes.at(-1).active, true);
+
+  // 4. markKnown notifies on busy start, failure, and success
+  let failMarkKnown = true;
+  const hMark = makeHarness({
+    items: SAMPLE_ITEMS,
+    saveProfile: async (next) => {
+      if (failMarkKnown) return saveFail('Offline');
+      hMark.setProfile(next);
+      return SAVE_OK;
+    },
+  });
+  await expectBusySaveChanges(hMark, 'markKnown failure', () => hMark.controller.markKnown('rad-1'));
+
+  failMarkKnown = false;
+  await expectBusySaveChanges(hMark, 'markKnown success', () => hMark.controller.markKnown('rad-1'));
+
+  // 5. Placement graduation notifies on busy start and completion
+  const placementSubjects = [SAMPLE_ITEMS[0], SAMPLE_ITEMS[1]];
+  const hPlace = makeHarness({ items: placementSubjects, nowValue: nowVal });
+  await expectChange(hPlace, 'start placement', () => hPlace.controller.start({ mode: 'placement', pool: [placementSubjects[0]] }));
+  await hPlace.controller.submitAnswer({ answer: placementSubjects[0].meaning });
+  await hPlace.controller.continueAnswer();
+  assert.equal(hPlace.controller.view().phase, 'done');
+  assert.deepEqual(hPlace.controller.view().completion.graduateCandidates.map((c) => c.id), ['kan-1']);
+
+  const gradOut = await expectBusySaveChanges(hPlace, 'graduatePlacement', () => hPlace.controller.graduatePlacement());
+  assert.equal(gradOut.ok, true);
+  assert.deepEqual(hPlace.changes.at(-1).completion.graduateCandidates, []);
+});
+
+test('Review checkpoint is saved under the session owner when the profile switches before forced leave, including after resume', async () => {
+  const nowVal = 1_700_000_000_000;
+  const subjects = [
+    { id: 'rad-1', type: 'radical', level: 1, character: '一', meaning: 'Ground', meanings: ['Ground'] },
+    { id: 'rad-2', type: 'radical', level: 1, character: '二', meaning: 'Two', meanings: ['Two'] },
+    { id: 'rad-3', type: 'radical', level: 1, character: '三', meaning: 'Three', meanings: ['Three'] },
+  ];
+  const profileA = newProfile('Learner A', 'prof-a');
+  const profileB = newProfile('Learner B', 'prof-b');
+  for (const subject of subjects) {
+    profileA.progress[subject.id] = makeDueProgress(1, 1000, nowVal);
+    profileB.progress[subject.id] = makeDueProgress(1, 1000, nowVal);
+  }
+
+  const reviewStore = createMemoryReviewStore();
+  const h = makeHarness({
+    items: subjects,
+    profile: profileA,
+    reviewStore,
+    nowValue: nowVal,
+  });
+
+  // 1. Start a Review as Learner Profile A and answer one Subject
+  const started = h.controller.start({ mode: 'review' });
+  assert.equal(started.ok, true);
+  const firstSubject = h.controller.view().item;
+  const sub1 = await h.controller.submitAnswer({ answer: firstSubject.meaning });
+  assert.equal(sub1.ok, true);
+  await h.controller.continueAnswer();
+  assert.equal(h.controller.view().progress.finishedCount, 1);
+  assert.equal(h.controller.view().progress.remaining, 2);
+
+  // 2. Switch the owner to B before forced leave (the way the owner-change hook does)
+  h.setProfile(profileB);
+  const forcedLeave1 = h.controller.leave({ force: true });
+  assert.equal(forcedLeave1.ok, true);
+
+  // Checkpoint is stored for A, not B
+  assert.equal(reviewStore.getItem('komorebi.review-session.prof-b'), null);
+  const storedA1 = JSON.parse(reviewStore.getItem('komorebi.review-session.prof-a'));
+  assert.equal(storedA1.profileId, 'prof-a');
+  assert.deepEqual(storedA1.finished, [firstSubject.id]);
+  assert.equal(storedA1.queue.length, 2);
+
+  // B is offered no resumable Review
+  assert.equal(h.controller.view().resumableReview, null);
+
+  // Switching back to A offers the resume
+  h.setProfile(profileA);
+  assert.deepEqual(h.controller.view().resumableReview, {
+    remainingCount: 2,
+    startedAt: nowVal,
+    wrappingUp: false,
+  });
+
+  // 3. Resume as A, answer another Subject, then switch to B before forced leave again
+  const resumed = h.controller.start({ mode: 'review' });
+  assert.equal(resumed.ok, true);
+  assert.equal(resumed.view.progress.finishedCount, 1);
+  const secondSubject = h.controller.view().item;
+  const sub2 = await h.controller.submitAnswer({ answer: secondSubject.meaning });
+  assert.equal(sub2.ok, true);
+  await h.controller.continueAnswer();
+  assert.equal(h.controller.view().progress.finishedCount, 2);
+  assert.equal(h.controller.view().progress.remaining, 1);
+
+  h.setProfile(profileB);
+  const forcedLeave2 = h.controller.leave({ force: true });
+  assert.equal(forcedLeave2.ok, true);
+
+  // Still stored for A with updated progress, never for B
+  assert.equal(reviewStore.getItem('komorebi.review-session.prof-b'), null);
+  const storedA2 = JSON.parse(reviewStore.getItem('komorebi.review-session.prof-a'));
+  assert.equal(storedA2.profileId, 'prof-a');
+  assert.deepEqual(storedA2.finished, [firstSubject.id, secondSubject.id]);
+  assert.equal(storedA2.queue.length, 1);
+  assert.equal(h.controller.view().resumableReview, null);
+
+  // Switching back to A offers the updated resume
+  h.setProfile(profileA);
+  assert.deepEqual(h.controller.view().resumableReview, {
+    remainingCount: 1,
+    startedAt: nowVal,
+    wrappingUp: false,
+  });
 });

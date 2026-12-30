@@ -1,8 +1,18 @@
 /**
  * HTML-free Study Session controller.
  * Owns session state transitions, queue/revealability rules, async-save locking,
- * stale-owner/session protection, and resumable Review storage.
+ * stale-save/session protection, and resumable Review storage.
+ *
+ * Constructor adapters:
+ * - `getCurriculum`: returns the current Curriculum.
+ * - `getProfile`: returns the active Learner Profile (or null).
+ * - `saveProfile(nextProfile)`: persists the profile and always resolves to the
+ *   four-key Profile Store outcome `{ ok, blocked, stale, notice }`.
+ * - `reviewStore`: storage adapter for resumable Review checkpoints.
+ * - `onChange(view)`: notified on every state transition.
+ * - `now`, `random`: clock and RNG adapters.
  */
+import { createCurriculum } from './curriculum.mjs';
 import {
   PLACEMENT_SAMPLE_SIZE,
   STAGE_NAMES,
@@ -15,7 +25,6 @@ import {
   graduateLevelCandidates,
   hasPassed,
   intervalFor,
-  learnerLevel,
   markAsGuru,
   markAsGuruMany,
   meaningPrompt,
@@ -110,29 +119,8 @@ function hintBanners(subject, kind, feedback) {
 }
 
 const REVIEW_SESSION_KEY = (profileId) => `komorebi.review-session.${profileId}`;
-const BLOCKED_SAVE_NOTICE = 'Resolve the cloud connection before making more changes.';
-
-function normalizeSaveResult(result, failNotice) {
-  if (result === true) {
-    return { ok: true, blocked: false, notice: null };
-  }
-  if (result === 'blocked') {
-    return { ok: false, blocked: true, notice: BLOCKED_SAVE_NOTICE };
-  }
-  if (result && typeof result === 'object') {
-    const ok = Boolean(result.ok);
-    const blocked = !ok && Boolean(result.blocked);
-    const rawNotice = typeof result.notice === 'string' && result.notice.trim()
-      ? result.notice
-      : null;
-    return {
-      ok,
-      blocked,
-      notice: rawNotice || (ok ? null : (blocked ? BLOCKED_SAVE_NOTICE : failNotice)),
-    };
-  }
-  return { ok: false, blocked: false, notice: failNotice };
-}
+const DEFAULT_SAVE_OK = Object.freeze({ ok: true, blocked: false, stale: false, notice: null });
+const THROWN_SAVE_OUTCOME = Object.freeze({ ok: false, blocked: false, stale: false, notice: null });
 
 const defaultReviewStore = () => {
   try {
@@ -185,11 +173,12 @@ function shuffleWithRandom(arr, randomFn) {
  * @param {object} adapters
  */
 export function createStudySession(adapters = {}) {
-  const getItems = adapters.getItems || (() => []);
-  const getItem = adapters.getItem || ((id) => getItems().find((item) => item.id === id));
+  const emptyCurriculum = createCurriculum();
+  const getCurriculum = typeof adapters.getCurriculum === 'function'
+    ? adapters.getCurriculum
+    : () => emptyCurriculum;
   const getProfile = adapters.getProfile || (() => null);
-  const saveProfile = adapters.saveProfile || (async () => true);
-  const getLevelOptions = adapters.getLevelOptions || (() => ({ levels: [], loadedLevels: [] }));
+  const saveProfile = adapters.saveProfile || (async () => DEFAULT_SAVE_OK);
   const reviewStore = adapters.reviewStore || defaultReviewStore();
   const onChange = typeof adapters.onChange === 'function' ? adapters.onChange : null;
   const now = adapters.now || (() => Date.now());
@@ -197,7 +186,6 @@ export function createStudySession(adapters = {}) {
 
   let session = null;
   let busy = false;
-  let epoch = 0;
   let sessionToken = 0;
   let activeSaveToken = 0;
 
@@ -240,11 +228,12 @@ export function createStudySession(adapters = {}) {
       evictReviewStore(profileId);
       return null;
     }
-    const resolveSubjects = (ids) => (Array.isArray(ids) ? ids : []).map((id) => getItem(id)).filter(Boolean);
+    const curriculum = getCurriculum();
+    const resolveSubjects = (ids) => (Array.isArray(ids) ? ids : []).map((id) => curriculum.get(id)).filter(Boolean);
     const selected = resolveSubjects(data.selectedIds);
     const unstarted = resolveSubjects(data.unstartedIds);
     const pausedReviewItems = resolveSubjects(data.pausedIds);
-    const queue = data.queue.filter((q) => q && getItem(q.id));
+    const queue = data.queue.filter((q) => q && curriculum.get(q.id));
     if (!selected.length || !queue.length) {
       evictReviewStore(profileId);
       return null;
@@ -265,7 +254,7 @@ export function createStudySession(adapters = {}) {
 
   function writeReviewCheckpoint() {
     if (!session || session.mode !== 'review' || session.phase !== 'quiz') return false;
-    const profileId = getProfile()?.id;
+    const profileId = session.profileId;
     if (!profileId) return false;
     try {
       const data = {
@@ -299,30 +288,31 @@ export function createStudySession(adapters = {}) {
       };
     }
 
+    const curriculum = getCurriculum();
     const learning = session.phase === 'learn';
     const quizzing = session.phase === 'quiz';
     const currentQ = quizzing ? session.queue[0] || null : null;
-    const item = learning
+    const subject = learning
       ? session.selected[session.position] || null
       : currentQ
-        ? getItem(currentQ.id) || null
+        ? curriculum.get(currentQ.id) || null
         : null;
     const kind = quizzing && currentQ ? currentQ.kind : '';
     const feedback = session.feedback ? { ...session.feedback } : null;
     const canShowInfo = Boolean(feedback && !feedback.retry);
-    const revealable = quizzing && item && canShowInfo
-      ? revealableParts(item, kind, session.queue)
+    const revealable = quizzing && subject && canShowInfo
+      ? revealableParts(subject, kind, session.queue)
       : { meaning: false, reading: false };
-    const hints = canShowInfo && item ? hintBanners(item, kind, feedback) : [];
+    const hints = canShowInfo && subject ? hintBanners(subject, kind, feedback) : [];
 
-    if (feedback && item) {
-      feedback.summary = feedbackSummary(item, kind, feedback, session.queue);
+    if (feedback && subject) {
+      feedback.summary = feedbackSummary(subject, kind, feedback, session.queue);
       const partRevealable =
         (kind === 'meaning' && revealable.meaning) ||
         (kind === 'reading' && revealable.reading);
       feedback.explanationMnemonic =
         canShowInfo && !feedback.correct && !feedback.retry && partRevealable
-          ? (kind === 'meaning' ? item.meaningMnemonic : item.readingMnemonic) || null
+          ? (kind === 'meaning' ? subject.meaningMnemonic : subject.readingMnemonic) || null
           : null;
     }
 
@@ -341,30 +331,30 @@ export function createStudySession(adapters = {}) {
       selected: [...session.selected],
       position: session.position,
       tray: session.mode === 'lesson'
-        ? session.selected.map((sItem, idx) => ({
-            id: sItem.id,
-            meaning: sItem.meaning,
-            type: sItem.type,
-            character: sItem.character,
-            characterImage: sItem.characterImage,
+        ? session.selected.map((lessonSubject, idx) => ({
+            id: lessonSubject.id,
+            meaning: lessonSubject.meaning,
+            type: lessonSubject.type,
+            character: lessonSubject.character,
+            characterImage: lessonSubject.characterImage,
             active: idx === session.position,
             completed: idx < session.position,
           }))
         : [],
-      item,
+      item: subject,
       kind,
-      prompt: quizzing && item ? (kind === 'meaning' ? meaningPrompt(item) : readingPrompt(item)) : '',
-      subtext: quizzing && item ? (kind === 'meaning' ? meaningSubtext(item) : readingSubtext(item)) : '',
-      subjectKindLabel: quizzing && item ? subjectKindLabel(item, kind) : '',
-      inputLabel: quizzing && item ? answerInputLabel(item, kind) : '',
+      prompt: quizzing && subject ? (kind === 'meaning' ? meaningPrompt(subject) : readingPrompt(subject)) : '',
+      subtext: quizzing && subject ? (kind === 'meaning' ? meaningSubtext(subject) : readingSubtext(subject)) : '',
+      subjectKindLabel: quizzing && subject ? subjectKindLabel(subject, kind) : '',
+      inputLabel: quizzing && subject ? answerInputLabel(subject, kind) : '',
       placeholder: kind === 'reading' ? 'かな or romaji…' : 'Your answer…',
       inputLang: kind === 'reading' ? 'ja' : 'en',
       feedback,
       canShowInfo,
       infoOpen: Boolean(session.infoOpen),
       revealable,
-      subjectInfo: quizzing && item && canShowInfo
-        ? subjectInfo(item, { revealMeaning: revealable.meaning, revealReading: revealable.reading })
+      subjectInfo: quizzing && subject && canShowInfo
+        ? subjectInfo(subject, { revealMeaning: revealable.meaning, revealReading: revealable.reading })
         : null,
       hints,
       milestone: session.milestone ? { ...session.milestone } : null,
@@ -441,18 +431,15 @@ export function createStudySession(adapters = {}) {
       return makeOutcome({ ok: false, saveFailed: true, notice: failNotice });
     }
 
-    const ownerId = currentProfile.id ?? null;
-    const capturedEpoch = epoch;
     const capturedToken = sessionToken;
     const snapshot = providedSnapshot !== undefined
       ? providedSnapshot
       : (session ? structuredClone(session) : null);
 
-    const items = getItems();
-    const levelOpts = getLevelOptions();
-    const beforeLevel = learnerLevel(items, currentProfile, levelOpts);
+    const curriculum = getCurriculum();
+    const beforeLevel = curriculum.learnerLevel(currentProfile);
     const rawNext = buildNextProfile(currentProfile);
-    const afterLevel = learnerLevel(items, rawNext, levelOpts);
+    const afterLevel = curriculum.learnerLevel(rawNext);
     const nextProfile = recordLevelUnlock(rawNext, afterLevel);
     const unlocked = afterLevel > beforeLevel ? afterLevel : null;
 
@@ -462,45 +449,37 @@ export function createStudySession(adapters = {}) {
     if (savingPhase && session) {
       session.phase = 'saving';
       session.savingReason = savingReason;
-      onChange?.(view());
     }
+    onChange?.(view());
 
     let result;
     try {
       result = await saveProfile(nextProfile);
     } catch {
-      result = false;
-    }
-
-    const currentOwnerId = getProfile()?.id ?? null;
-    if (currentOwnerId !== ownerId || epoch !== capturedEpoch || sessionToken !== capturedToken) {
-      if (currentOwnerId !== ownerId && sessionToken === capturedToken) {
-        session = null;
-      }
-      if (mySaveToken === activeSaveToken) {
-        busy = false;
-      }
-      return makeOutcome({ ok: false, stale: true });
+      result = THROWN_SAVE_OUTCOME;
     }
 
     if (mySaveToken === activeSaveToken) {
       busy = false;
     }
 
-    const normalized = normalizeSaveResult(result, failNotice);
-    if (!normalized.ok) {
+    if (result.stale || sessionToken !== capturedToken) {
+      return makeOutcome({ ok: false, stale: true });
+    }
+
+    if (!result.ok) {
       session = snapshot;
       onChange?.(view());
       return makeOutcome({
         ok: false,
-        blocked: normalized.blocked,
+        blocked: result.blocked,
         saveFailed: true,
-        notice: normalized.notice,
+        notice: result.notice || failNotice,
       });
     }
 
     const successMeta = onSuccess ? onSuccess(nextProfile) : null;
-    const outcomeNotice = successMeta?.notice || normalized.notice || null;
+    const outcomeNotice = successMeta?.notice || result.notice || null;
     onChange?.(view());
     return makeOutcome({
       ok: true,
@@ -510,10 +489,11 @@ export function createStudySession(adapters = {}) {
     });
   }
 
-  function createSessionState({ mode, phase, selected, unstarted = [], activeIds = [], queue = [] }) {
+  function createSessionState({ mode, phase, selected, unstarted = [], activeIds = [], queue = [], profileId = null }) {
     return {
       mode,
       phase,
+      profileId,
       savingReason: null,
       selected: [...selected],
       unstarted: [...unstarted],
@@ -552,6 +532,7 @@ export function createStudySession(adapters = {}) {
           ...createSessionState({
             mode: 'review',
             phase: 'quiz',
+            profileId: saved.profileId,
             selected: saved.selected,
             unstarted: saved.unstarted,
             activeIds: Array.isArray(saved.data.activeIds) ? saved.data.activeIds : [],
@@ -566,11 +547,13 @@ export function createStudySession(adapters = {}) {
           correct: saved.data.correct || 0,
           startedAt: saved.data.startedAt || now(),
         };
+        onChange?.(view());
         return makeOutcome({ ok: true, notice: 'Resumed your in-progress review session.' });
       }
     }
 
-    const sourceItems = Array.isArray(options.items) ? options.items : getItems();
+    const curriculum = getCurriculum();
+    const sourceSubjects = Array.isArray(options.subjects) ? options.subjects : curriculum.subjects;
     let selected = [];
     let phase = 'quiz';
     let placementLevel = null;
@@ -578,11 +561,11 @@ export function createStudySession(adapters = {}) {
     if (mode === 'lesson') {
       const currentProfile = getProfile();
       if (currentProfile) {
-        const maxLevel = learnerLevel(sourceItems, currentProfile, getLevelOptions());
+        const maxLevel = curriculum.learnerLevel(currentProfile);
         const limit = Number.isInteger(options.batchSize) ? options.batchSize : batchSizeOf(currentProfile);
         selected = Array.isArray(options.pool)
           ? options.pool
-          : availableLessons(sourceItems, currentProfile, { maxLevel }).slice(0, limit);
+          : availableLessons(sourceSubjects, currentProfile, { maxLevel }).slice(0, limit);
       }
       phase = 'learn';
     } else if (mode === 'review') {
@@ -591,22 +574,22 @@ export function createStudySession(adapters = {}) {
         const reviewBatch = Number.isInteger(options.batchSize) ? options.batchSize : reviewBatchSizeOf(currentProfile);
         const allDue = Array.isArray(options.pool)
           ? options.pool
-          : dueReviews(sourceItems, currentProfile, now());
+          : dueReviews(sourceSubjects, currentProfile, now());
         selected = reviewBatch > 0 ? allDue.slice(0, reviewBatch) : allDue;
       }
     } else if (mode === 'placement') {
       const currentProfile = getProfile();
       if (currentProfile) {
-        placementLevel = learnerLevel(sourceItems, currentProfile, getLevelOptions());
+        placementLevel = curriculum.learnerLevel(currentProfile);
         const size = Number.isInteger(options.batchSize) ? options.batchSize : PLACEMENT_SAMPLE_SIZE;
         selected = Array.isArray(options.pool)
           ? options.pool
-          : selectPlacementSample(sourceItems, currentProfile, { maxLevel: placementLevel, size, random });
+          : selectPlacementSample(sourceSubjects, currentProfile, { maxLevel: placementLevel, size, random });
       }
     } else {
       selected = Array.isArray(options.pool)
         ? options.pool
-        : practicePool(sourceItems, options.filter ?? 'all', options.query ?? '', options.limit ?? 10);
+        : practicePool(sourceSubjects, options.filter ?? 'all', options.query ?? '', options.limit ?? 10);
     }
 
     if (!selected.length) {
@@ -633,7 +616,15 @@ export function createStudySession(adapters = {}) {
       }
       queue = shuffleWithRandom(queueSubjects.flatMap((subject) => questionsForSubject(subject)), random);
     }
-    session = createSessionState({ mode, phase, selected, unstarted, activeIds, queue });
+    session = createSessionState({
+      mode,
+      phase,
+      profileId: getProfile()?.id ?? null,
+      selected,
+      unstarted,
+      activeIds,
+      queue,
+    });
     if (mode === 'placement') {
       session.placementLevel = placementLevel;
       session.placementExpected = queue.map((q) => ({ id: q.id, kind: q.kind }));
@@ -644,6 +635,7 @@ export function createStudySession(adapters = {}) {
       writeReviewCheckpoint();
     }
 
+    onChange?.(view());
     return makeOutcome({ ok: true });
   }
 
@@ -655,6 +647,7 @@ export function createStudySession(adapters = {}) {
     if (target === 'next') {
       if (session.position < session.selected.length - 1) {
         session.position += 1;
+        onChange?.(view());
         return makeOutcome({ ok: true });
       }
       const queue = shuffleWithRandom(
@@ -664,15 +657,18 @@ export function createStudySession(adapters = {}) {
       session.phase = 'quiz';
       session.queue = queue;
       session.totalQuestions = queue.length;
+      onChange?.(view());
       return makeOutcome({ ok: true });
     }
     if (target === 'prev') {
       if (session.position <= 0) return makeOutcome({ ok: false });
       session.position -= 1;
+      onChange?.(view());
       return makeOutcome({ ok: true });
     }
     if (typeof target === 'number' && Number.isInteger(target) && target >= 0 && target < session.selected.length) {
       session.position = target;
+      onChange?.(view());
       return makeOutcome({ ok: true });
     }
     return makeOutcome({ ok: false });
@@ -686,10 +682,11 @@ export function createStudySession(adapters = {}) {
       return makeOutcome({ ok: false });
     }
 
+    const curriculum = getCurriculum();
     session.milestone = null;
     const q = session.queue[0];
-    const item = getItem(q.id);
-    if (!item) {
+    const subject = curriculum.get(q.id);
+    if (!subject) {
       return makeOutcome({ ok: false });
     }
 
@@ -702,7 +699,7 @@ export function createStudySession(adapters = {}) {
       return makeOutcome({ ok: false, notice: 'Enter an answer, or choose “I don’t remember yet”.' });
     }
 
-    const result = unknown ? { correct: false } : checkAnswer(item, q.kind, trimmed);
+    const result = unknown ? { correct: false } : checkAnswer(subject, q.kind, trimmed);
     if (result.retry) {
       session.feedback = {
         ...result,
@@ -710,6 +707,7 @@ export function createStudySession(adapters = {}) {
         answer: unknown ? '' : trimmed,
       };
       session.infoOpen = false;
+      onChange?.(view());
       return makeOutcome({
         ok: true,
         retry: true,
@@ -722,11 +720,11 @@ export function createStudySession(adapters = {}) {
     if (result.correct) {
       session.correct += 1;
     } else {
-      session.mistakes[item.id] = (session.mistakes[item.id] || 0) + 1;
+      session.mistakes[subject.id] = (session.mistakes[subject.id] || 0) + 1;
     }
     if (session.mode === 'placement') {
       session.placementAnswers = (session.placementAnswers || []).concat([
-        { id: item.id, kind: q.kind, correct: Boolean(result.correct) },
+        { id: subject.id, kind: q.kind, correct: Boolean(result.correct) },
       ]);
     }
 
@@ -750,12 +748,12 @@ export function createStudySession(adapters = {}) {
         buildNextProfile: (prof) => completeReview(
           prof,
           q.id,
-          { mistakes: session.mistakes[q.id] || 0, level: getItem(q.id)?.level },
+          { mistakes: session.mistakes[q.id] || 0, level: subject.level },
           now(),
         ),
         onSuccess: (nextProfile) => {
           const stageAfter = nextProfile.progress?.[q.id]?.stage || 0;
-          const milestone = detectMilestone(getItem(q.id), stageBefore, stageAfter);
+          const milestone = detectMilestone(subject, stageBefore, stageAfter);
           if (milestone) {
             session.milestone = milestone;
           }
@@ -769,6 +767,7 @@ export function createStudySession(adapters = {}) {
     if (session.mode === 'review') {
       writeReviewCheckpoint();
     }
+    onChange?.(view());
     return makeOutcome({ ok: true });
   }
 
@@ -804,12 +803,13 @@ export function createStudySession(adapters = {}) {
       }
     }
 
+    const curriculum = getCurriculum();
     session.feedback = null;
     if (session.mode === 'placement') {
       if (placementShouldFinish(session.placementAnswers || [], session.queue)) {
         const level = Number.isInteger(session.placementLevel)
           ? session.placementLevel
-          : learnerLevel(getItems(), getProfile(), getLevelOptions());
+          : curriculum.learnerLevel(getProfile());
         const scored = scorePlacement(session.placementAnswers || [], { expected: session.placementExpected });
         const applyPlacementDone = (grantedIds, candidates) => {
           session.phase = 'done';
@@ -822,6 +822,7 @@ export function createStudySession(adapters = {}) {
         };
         if (!scored.passed) {
           applyPlacementDone([], []);
+          onChange?.(view());
           return makeOutcome({ ok: true });
         }
         return runGuardedSave({
@@ -831,16 +832,17 @@ export function createStudySession(adapters = {}) {
           buildNextProfile: (prof) => markAsGuruMany(
             prof,
             scored.grantIds,
-            (id) => getItem(id)?.level,
+            (id) => curriculum.get(id)?.level,
             now(),
           ),
           onSuccess: (nextProfile) => {
-            const nextMaxLevel = learnerLevel(getItems(), nextProfile, getLevelOptions());
-            const candidates = graduateLevelCandidates(getItems(), nextProfile, level, { maxLevel: nextMaxLevel });
+            const nextMaxLevel = curriculum.learnerLevel(nextProfile);
+            const candidates = graduateLevelCandidates(curriculum.subjects, nextProfile, level, { maxLevel: nextMaxLevel });
             applyPlacementDone(scored.grantIds, candidates);
           },
         });
       }
+      onChange?.(view());
       return makeOutcome({ ok: true });
     }
     if (!session.queue.length) {
@@ -850,7 +852,7 @@ export function createStudySession(adapters = {}) {
           snapshot: preContinueSnapshot,
           savingPhase: true,
           savingReason: 'lesson',
-          buildNextProfile: (prof) => startLearning(prof, subjectIds, now(), (id) => getItem(id)?.level),
+          buildNextProfile: (prof) => startLearning(prof, subjectIds, now(), (id) => curriculum.get(id)?.level),
           onSuccess: () => {
             session.phase = 'done';
             session.savingReason = null;
@@ -859,12 +861,13 @@ export function createStudySession(adapters = {}) {
       }
       session.phase = 'done';
       if (session.mode === 'review') {
-        evictReviewStore(getProfile()?.id);
+        evictReviewStore(session.profileId);
       }
     } else if (session.mode === 'review' && session.phase === 'quiz') {
       writeReviewCheckpoint();
     }
 
+    onChange?.(view());
     return makeOutcome({ ok: true });
   }
 
@@ -888,6 +891,7 @@ export function createStudySession(adapters = {}) {
       session.pausedReviewItems = [];
     }
     writeReviewCheckpoint();
+    onChange?.(view());
     return makeOutcome({
       ok: true,
       notice: session.wrappingUp ? 'Wrapping up: finishing your current items.' : 'Wrap up cancelled.',
@@ -900,43 +904,47 @@ export function createStudySession(adapters = {}) {
       return makeOutcome({ ok: false });
     }
     session.infoOpen = !session.infoOpen;
+    onChange?.(view());
     return makeOutcome({ ok: true });
   }
 
   function dismissMilestone() {
     if (busy) return makeOutcome({ ok: false, blocked: true });
     if (!session) return makeOutcome({ ok: false });
-    session.milestone = null;
+    if (session.milestone !== null) {
+      session.milestone = null;
+      onChange?.(view());
+    }
     return makeOutcome({ ok: true });
   }
 
-  async function markKnown(itemId) {
+  async function markKnown(subjectId) {
     if (busy) {
       return makeOutcome({ ok: false, blocked: true, notice: 'A save is already in progress.' });
     }
-    const item = getItem(itemId);
+    const subject = getCurriculum().get(subjectId);
     const currentProfile = getProfile();
-    if (!item || !currentProfile) {
+    if (!subject || !currentProfile) {
       return makeOutcome({ ok: false });
     }
-    if (hasPassed(currentProfile.progress?.[item.id])) {
+    if (hasPassed(currentProfile.progress?.[subject.id])) {
       return makeOutcome({ ok: false, notice: 'Already at Guru or higher.' });
     }
 
     return runGuardedSave({
-      buildNextProfile: (prof) => markAsGuru(prof, item.id, { level: item.level }, now()),
+      buildNextProfile: (prof) => markAsGuru(prof, subject.id, { level: subject.level }, now()),
       failNotice: 'Your progress could not be saved. Please try again.',
       onSuccess: () => {
         if (session && session.mode === 'lesson' && session.phase === 'learn') {
-          const removed = session.selected.findIndex((x) => x.id === item.id);
+          const removed = session.selected.findIndex((x) => x.id === subject.id);
           if (removed >= 0) {
-            session.selected = session.selected.filter((x) => x.id !== item.id);
+            session.selected = session.selected.filter((x) => x.id !== subject.id);
             if (!session.selected.length) {
               sessionToken += 1;
               session = null;
               return {
                 sessionEmptied: true,
-                notice: `“${item.meaning}” is Guru I. No lessons left in this batch.`,
+                notice: `“${subject.meaning}” is Guru I. No lessons left in this batch.`,
               };
             }
             session.position = Math.min(
@@ -946,7 +954,7 @@ export function createStudySession(adapters = {}) {
           }
         }
         return {
-          notice: `“${item.meaning}” is Guru I. Dependents can unlock.`,
+          notice: `“${subject.meaning}” is Guru I. Dependents can unlock.`,
         };
       },
     });
@@ -964,10 +972,11 @@ export function createStudySession(adapters = {}) {
     ) {
       return makeOutcome({ ok: false });
     }
+    const curriculum = getCurriculum();
     const ids = session.graduateCandidates.map((subject) => subject.id);
     const level = session.graduateLevel;
     return runGuardedSave({
-      buildNextProfile: (prof) => markAsGuruMany(prof, ids, (id) => getItem(id)?.level, now()),
+      buildNextProfile: (prof) => markAsGuruMany(prof, ids, (id) => curriculum.get(id)?.level, now()),
       onSuccess: () => {
         session.graduateCandidates = [];
         session.extraGraduated = (session.extraGraduated || 0) + ids.length;
@@ -989,6 +998,7 @@ export function createStudySession(adapters = {}) {
     if (busy && !force) {
       return makeOutcome({ ok: false, blocked: true });
     }
+    const hadState = Boolean(session || (force && busy));
     if (force && busy) {
       activeSaveToken += 1;
       busy = false;
@@ -996,15 +1006,7 @@ export function createStudySession(adapters = {}) {
     writeReviewCheckpoint();
     sessionToken += 1;
     session = null;
-    return makeOutcome({ ok: true });
-  }
-
-  function reset() {
-    epoch += 1;
-    sessionToken += 1;
-    activeSaveToken += 1;
-    busy = false;
-    session = null;
+    if (hadState) onChange?.(view());
     return makeOutcome({ ok: true });
   }
 
@@ -1021,6 +1023,5 @@ export function createStudySession(adapters = {}) {
     graduatePlacement,
     checkpoint,
     leave,
-    reset,
   };
 }

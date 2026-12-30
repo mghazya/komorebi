@@ -25,7 +25,8 @@ import {
   createContextPractice,
 } from '../context.mjs';
 import { runMechanicalChecks } from '../scripts/validate-context-packs.mjs';
-import { renderStudySession, renderDashboard } from '../app-view.mjs';
+import { renderStudySession, renderDashboard, renderPage } from '../app-view.mjs';
+import { projectWorkspace } from '../workspace-projection.mjs';
 import { verifyReleaseAssets } from '../scripts/release-assets.mjs';
 import {
   createProfileStore,
@@ -34,12 +35,17 @@ import {
   parseBackupDocument,
   readBackupFile,
 } from '../profile.mjs';
+import { createCurriculum } from '../curriculum.mjs';
 import { newProfile } from '../engine.mjs';
 import { renderContextSession } from '../app-view.mjs';
 
 const packRaw = JSON.parse(fs.readFileSync(new URL('../data/context-pack-1.json', import.meta.url), 'utf8'));
 const level1Raw = JSON.parse(fs.readFileSync(new URL('../data/level-1.json', import.meta.url), 'utf8'));
-const appSource = fs.readFileSync(new URL('../app.mjs', import.meta.url), 'utf8');
+const level1Curriculum = createCurriculum({ subjects: level1Raw, availableLevels: [1], loadedLevels: [1] });
+
+const SAVE_OK = Object.freeze({ ok: true, blocked: false, stale: false, notice: null });
+const SAVE_STALE = Object.freeze({ ok: false, blocked: false, stale: true, notice: null });
+const saveFail = (notice = null, { blocked = false } = {}) => ({ ok: false, blocked, stale: false, notice });
 
 test('Beginner Pack 1 structure, varied answer positions, Q3/Q6 edits, follow-ups, worked examples, and Level 1 subject links', () => {
   const pack = validateContextPack(packRaw);
@@ -94,21 +100,26 @@ test('Beginner Pack 1 structure, varied answer positions, Q3/Q6 edits, follow-up
 });
 
 test('Pack loads on demand only when opened, and a failed pack download leaves lessons/reviews usable', async () => {
-  let packFetches = 0;
-  const loaded = await loadContextPack({
-    path: CONTEXT_PACK_1_PATH,
-    fetch: async (url) => {
-      packFetches += 1;
-      assert.equal(url, './data/context-pack-1.json');
-      return { ok: true, json: async () => packRaw };
-    },
-  });
-  assert.equal(packFetches, 1);
-  assert.equal(loaded.id, CONTEXT_PACK_META.id);
+  const fetchedUrls = [];
+  const recordingFetch = async (url) => {
+    fetchedUrls.push(url);
+    return { ok: true, json: async () => packRaw };
+  };
 
-  // Startup in app.mjs only calls loadCurriculum() and loadImages(), never loadContextPack()
-  const startupSlice = appSource.slice(appSource.lastIndexOf('curriculum=await loadCurriculum()'));
-  assert.doesNotMatch(startupSlice, /loadContextPack/, 'Startup must not fetch context pack');
+  // Constructing Practice in Context and reading its catalog performs no Grammar Pack fetch
+  const learner = newProfile('Learner', 'learner-on-demand');
+  const practice = createContextPractice({
+    fetch: recordingFetch,
+    getProfile: () => learner,
+  });
+  const catalog = practice.catalog(learner);
+  assert.equal(catalog.packs.length, CONTEXT_PACKS.length);
+  assert.deepEqual(fetchedUrls, [], 'Constructing Practice in Context and reading catalog must not fetch any Grammar Pack');
+
+  // Opening a pack triggers the fetch on demand
+  const openOutcome = await practice.open(CONTEXT_PACK_META.id);
+  assert.equal(openOutcome.ok, true);
+  assert.deepEqual(fetchedUrls, [CONTEXT_PACK_1_PATH]);
 
   // Failed pack download throws ContextPackError cleanly
   await assert.rejects(
@@ -118,11 +129,10 @@ test('Pack loads on demand only when opened, and a failed pack download leaves l
 });
 
 test('Wrong-answer flow: explains misunderstanding, locks missed sentence against immediate repeat, shows fresh follow-up, and shows worked example on follow-up miss', async () => {
-  const level1Map = new Map(level1Raw.map((i) => [i.id, i]));
   const controller = createContextPractice({
     fetch: async () => ({ ok: true, json: async () => packRaw }),
     getProfile: () => newProfile('Learner', 'learner-1'),
-    getItem: (id) => level1Map.get(id),
+    getCurriculum: () => level1Curriculum,
   });
 
   await controller.open('pack:beginner-1');
@@ -203,7 +213,7 @@ test('Separate first-attempt and follow-up scoring + unfinished pack guard', asy
     saveProfile: async (nextProfile) => {
       saveCalls += 1;
       savedProfile = nextProfile;
-      return true;
+      return SAVE_OK;
     },
   });
 
@@ -301,7 +311,7 @@ test('Completing, missing, or leaving a question never changes existing kanji st
     saveProfile: async (nextProfile) => {
       saveCalls += 1;
       baseProfile = nextProfile;
-      return true;
+      return SAVE_OK;
     },
     now: () => 1762335000000,
   });
@@ -418,7 +428,7 @@ test('Storage verification: guest reload, backup round-trip, two-session sync, a
     profile: guest1,
     saveProfile: async (next) => {
       guest1Completed = next;
-      return true;
+      return SAVE_OK;
     },
     now: 1762336000000,
   });
@@ -555,16 +565,15 @@ test('End-to-end Practice in Context flow: miss original -> explain -> follow-up
     progress: { 'kanji:川': { stage: 3, availableAt: 1762360000000 } },
   };
   const srsSnapshot = JSON.stringify(activeProfile.progress);
-  const level1Map = new Map(level1Raw.map((i) => [i.id, i]));
 
   const controller = createContextPractice({
     fetch: async () => ({ ok: true, json: async () => packRaw }),
     getProfile: () => activeProfile,
     saveProfile: async (next) => {
       if (next.id === activeProfile.id) activeProfile = validateProfile(next);
-      return true;
+      return SAVE_OK;
     },
-    getItem: (id) => level1Map.get(id),
+    getCurriculum: () => level1Curriculum,
     now: () => 1762336000000,
   });
 
@@ -690,7 +699,7 @@ test('Automated mechanical checks: coverage checklist, resumable skip, Packs 2-4
       getProfile: () => learner,
       saveProfile: async (nextProfile) => {
         learner = nextProfile;
-        return true;
+        return SAVE_OK;
       },
       now: () => 1762340000000,
     });
@@ -972,7 +981,6 @@ test('Release readiness: centralized asset versioning, 360px / 200% zoom styling
 function copyValidatorFixture(tmpDir) {
   fs.cpSync('data', path.join(tmpDir, 'data'), { recursive: true });
   fs.cpSync('authoring', path.join(tmpDir, 'authoring'), { recursive: true });
-  fs.copyFileSync('app.mjs', path.join(tmpDir, 'app.mjs'));
 }
 
 test('Validator enforces all structural and mechanical checks on live/approved packs (approval status never skips structural validation)', () => {
@@ -1125,7 +1133,7 @@ test('SRS Progress Invariance: Populated Radicals, Kanji, and Vocabulary across 
     getProfile: () => learner,
     saveProfile: async (nextProfile) => {
       learner = nextProfile;
-      return true;
+      return SAVE_OK;
     },
     now: () => NOW,
   });
@@ -1369,11 +1377,10 @@ test('createContextPractice idle view and catalog() progression and fallback', (
   assert.equal(fullCatalog.nextPack.id, 'pack:beginner-1');
 });
 
-test('createContextPractice open() loads on demand, notifies onBusy, and handles download failure', async () => {
+test('createContextPractice open() loads on demand, notifies onChange with busy state, and handles download failure', async () => {
   const profile = newProfile('Open Learner', 'learner-open');
   const fetchUrls = [];
-  const busyEvents = [];
-  let changeCount = 0;
+  const changeViews = [];
 
   const controller = createContextPractice({
     getProfile: () => profile,
@@ -1384,8 +1391,7 @@ test('createContextPractice open() loads on demand, notifies onBusy, and handles
         json: async () => packRaw,
       };
     },
-    onBusy: (value, message) => busyEvents.push({ value, message: message ?? null }),
-    onChange: () => { changeCount += 1; },
+    onChange: (v) => changeViews.push({ active: v.active, busy: v.busy, busyMessage: v.busyMessage }),
   });
 
   // Never fetches on creation or catalog()
@@ -1404,22 +1410,30 @@ test('createContextPractice open() loads on demand, notifies onBusy, and handles
   assert.equal(openOutcome.view.pack.id, 'pack:beginner-1');
   assert.equal(fetchUrls.length, 1);
   assert.equal(fetchUrls[0], CONTEXT_PACK_1_PATH);
-  assert.deepEqual(busyEvents, [
-    { value: true, message: 'Opening practice pack…' },
-    { value: false, message: null },
+  assert.deepEqual(changeViews, [
+    { active: false, busy: true, busyMessage: 'Opening practice pack…' },
+    { active: true, busy: false, busyMessage: null },
   ]);
-  assert.equal(changeCount, 1);
 
-  // leave() exits active session cleanly
+  // leave() exits an active idle session cleanly and notifies onChange; leaving when already idle does not notify
   const leaveOutcome = controller.leave();
   assert.equal(leaveOutcome.ok, true);
   assert.equal(leaveOutcome.view.active, false);
+  assert.deepEqual(changeViews, [
+    { active: false, busy: true, busyMessage: 'Opening practice pack…' },
+    { active: true, busy: false, busyMessage: null },
+    { active: false, busy: false, busyMessage: null },
+  ]);
+  const idleLeaveOutcome = controller.leave();
+  assert.equal(idleLeaveOutcome.ok, true);
+  assert.equal(changeViews.length, 3, 'leaving when no session exists must not notify onChange');
 
-  // Failed download returns loadFailed: true and leaves controller usable
+  // Failed download returns loadFailed: true, notifies onChange on busy start/end, and leaves controller usable
+  const failViews = [];
   const failController = createContextPractice({
     getProfile: () => profile,
     fetch: async () => ({ ok: false, status: 503 }),
-    onBusy: (value, message) => busyEvents.push({ value, message: message ?? null }),
+    onChange: (v) => failViews.push({ active: v.active, busy: v.busy, busyMessage: v.busyMessage }),
   });
   const failOutcome = await failController.open('pack:beginner-2');
   assert.equal(failOutcome.ok, false);
@@ -1429,22 +1443,27 @@ test('createContextPractice open() loads on demand, notifies onBusy, and handles
   assert.match(failOutcome.notice, /could not be loaded/i);
   assert.equal(failOutcome.view.active, false);
   assert.equal(failOutcome.view.busy, false);
+  assert.deepEqual(failViews, [
+    { active: false, busy: true, busyMessage: 'Opening practice pack…' },
+    { active: false, busy: false, busyMessage: null },
+  ]);
 });
 
 test('createContextPractice open() enforces single-flight busy lock and discards stale completions', async () => {
   let activeProfile = newProfile('Learner A', 'learner-a');
-  const busyEvents = [];
   let resolveFetch;
-  const makeDeferredController = () => createContextPractice({
+  const makeDeferredController = (events) => createContextPractice({
     getProfile: () => activeProfile,
     fetch: () => new Promise((resolve) => {
       resolveFetch = resolve;
     }),
-    onBusy: (value, message) => busyEvents.push({ value, message: message ?? null }),
+    onChange: (v) => events.push({ active: v.active, busy: v.busy, busyMessage: v.busyMessage }),
   });
 
-  // 1. Concurrent open() and non-forced leave() are blocked while busy
-  const c1 = makeDeferredController();
+  // 1. Concurrent open() and non-forced leave() are blocked while busy; reset() is removed
+  const events1 = [];
+  const c1 = makeDeferredController(events1);
+  assert.equal('reset' in c1, false);
   const pending1 = c1.open('pack:beginner-1');
   assert.equal(c1.view().busy, true);
 
@@ -1456,75 +1475,82 @@ test('createContextPractice open() enforces single-flight busy lock and discards
   assert.equal(blockedLeave.ok, false);
   assert.equal(blockedLeave.blocked, true);
 
-  // Force leave cancels in-flight open -> stale: true
+  // Force leave cancels in-flight open -> notifies onChange busy:false and later resolves stale: true
   const forcedLeave = c1.leave({ force: true });
   assert.equal(forcedLeave.ok, true);
   assert.equal(forcedLeave.view.busy, false);
   assert.equal(forcedLeave.view.active, false);
+  assert.deepEqual(events1, [
+    { active: false, busy: true, busyMessage: 'Opening practice pack…' },
+    { active: false, busy: false, busyMessage: null },
+  ]);
 
   resolveFetch({ ok: true, json: async () => packRaw });
   const staleAfterLeave = await pending1;
   assert.equal(staleAfterLeave.ok, false);
   assert.equal(staleAfterLeave.stale, true);
   assert.equal(c1.view().active, false);
+  assert.equal(events1.length, 2);
 
-  // 2. reset() mid-fetch discards stale completion
-  const c2 = makeDeferredController();
+  // 2. leave({ force: true }) mid-fetch discards a failed fetch silently as stale without loadFailed or notice
+  const events2 = [];
+  const c2 = makeDeferredController(events2);
   const pending2 = c2.open('pack:beginner-1');
-  const resetOut = c2.reset();
-  assert.equal(resetOut.ok, true);
-  assert.equal(resetOut.view.busy, false);
-  resolveFetch({ ok: true, json: async () => packRaw });
-  const staleAfterReset = await pending2;
-  assert.equal(staleAfterReset.ok, false);
-  assert.equal(staleAfterReset.stale, true);
+  c2.leave({ force: true });
+  resolveFetch({ ok: false, status: 503 });
+  const staleAfterFailedFetch = await pending2;
+  assert.equal(staleAfterFailedFetch.ok, false);
+  assert.equal(staleAfterFailedFetch.stale, true);
+  assert.equal(staleAfterFailedFetch.loadFailed, false);
+  assert.equal(staleAfterFailedFetch.notice, null);
   assert.equal(c2.view().active, false);
-
-  // 3. Profile switch mid-fetch discards stale completion and clears busy
-  activeProfile = newProfile('Learner A', 'learner-a');
-  const c3 = makeDeferredController();
-  const pending3 = c3.open('pack:beginner-1');
-  activeProfile = newProfile('Learner B', 'learner-b');
-  resolveFetch({ ok: true, json: async () => packRaw });
-  const staleAfterProfileSwitch = await pending3;
-  assert.equal(staleAfterProfileSwitch.ok, false);
-  assert.equal(staleAfterProfileSwitch.stale, true);
-  assert.equal(c3.view().active, false);
-  assert.equal(c3.view().busy, false);
+  assert.equal(c2.view().busy, false);
+  assert.deepEqual(events2, [
+    { active: false, busy: true, busyMessage: 'Opening practice pack…' },
+    { active: false, busy: false, busyMessage: null },
+  ]);
 });
 
-test('Browser UI dashboard and Review completion screen consume contextPractice.catalog()', () => {
+test('Workspace Projection offers the next Grammar Pack from the catalog on dashboard and completed Review', () => {
+  const now = Date.UTC(2026, 11, 8, 12, 0);
   let activeProfile = newProfile('UI Catalog Learner', 'learner-ui-catalog');
   const controller = createContextPractice({
     getProfile: () => activeProfile,
   });
 
-  const renderStart = appSource.indexOf('function render(');
-  const renderEnd = appSource.indexOf('\nfunction ', renderStart + 1);
-  const renderCode = appSource.slice(renderStart, renderEnd < 0 ? undefined : renderEnd);
-
-  assert.match(renderCode, /contextPractice\.catalog\(/);
-  assert.match(renderCode, /nextGrammarPack/);
-  assert.doesNotMatch(appSource, /data-pack="pack:beginner-1"/);
-
   const initialCatalog = controller.catalog();
   assert.equal(initialCatalog.totalPacks, 12);
   assert.equal(initialCatalog.completedCount, 0);
   assert.equal(initialCatalog.nextPack.id, 'pack:beginner-1');
-  const dashboardHtml = renderDashboard({
-    selectedLevel: 1,
-    learnerLevel: 1,
-    availableLevels: [1],
-    contextCatalog: initialCatalog,
-    now: Date.UTC(2026, 11, 8, 12, 0),
+
+  const dashProjection = projectWorkspace({
+    curriculum: level1Curriculum,
+    profileView: { mode: 'guest', profile: activeProfile, guest: { storageOK: true } },
+    shell: { view: 'dashboard', filter: 'radical', search: '' },
+    studySession: { active: false },
+    contextPractice: { active: false },
+    grammarPackCatalog: initialCatalog,
+    now,
+    draftAnswer: '',
   });
+  const dashboardHtml = renderPage(dashProjection);
   assert.match(dashboardHtml, /12 packs/);
   assert.match(dashboardHtml, /across 12 progressive packs/);
   assert.doesNotMatch(dashboardHtml, /four progressive packs/);
-  const initialDoneHtml = renderStudySession(
-    { phase: 'done', mode: 'review', completion: { finishedCount: 1, accuracy: 100 } },
-    { nextGrammarPack: initialCatalog.nextPack }
-  );
+
+  const reviewDoneView = { active: true, phase: 'done', mode: 'review', completion: { finishedCount: 1, accuracy: 100 } };
+  const initialReviewProjection = projectWorkspace({
+    curriculum: level1Curriculum,
+    profileView: { mode: 'guest', profile: activeProfile, guest: { storageOK: true } },
+    shell: { view: 'dashboard', filter: 'radical', search: '' },
+    studySession: reviewDoneView,
+    contextPractice: { active: false },
+    grammarPackCatalog: initialCatalog,
+    now,
+    draftAnswer: '',
+  });
+  assert.equal(initialReviewProjection.props.nextGrammarPack.id, 'pack:beginner-1');
+  const initialDoneHtml = renderPage(initialReviewProjection);
   assert.match(initialDoneHtml, /data-pack="pack:beginner-1"/);
 
   activeProfile = {
@@ -1542,15 +1568,44 @@ test('Browser UI dashboard and Review completion screen consume contextPractice.
   assert.equal(afterCatalog.totalPacks, 12);
   assert.equal(afterCatalog.completedCount, 1);
   assert.equal(afterCatalog.nextPack.id, 'pack:beginner-2');
+
+  const afterReviewProjection = projectWorkspace({
+    curriculum: level1Curriculum,
+    profileView: { mode: 'guest', profile: activeProfile, guest: { storageOK: true } },
+    shell: { view: 'dashboard', filter: 'radical', search: '' },
+    studySession: reviewDoneView,
+    contextPractice: { active: false },
+    grammarPackCatalog: afterCatalog,
+    now,
+    draftAnswer: '',
+  });
+  assert.equal(afterReviewProjection.props.nextGrammarPack.id, 'pack:beginner-2');
+  const afterDoneHtml = renderPage(afterReviewProjection);
+  assert.match(afterDoneHtml, /data-pack="pack:beginner-2"/);
+  assert.doesNotMatch(afterDoneHtml, /data-pack="pack:beginner-1"/);
+
+  // A different catalog offers a different pack (proving no hard-coded pack id)
+  const customPack = { id: 'pack:custom-99', title: 'Custom Pack', label: 'Level 2' };
+  const customProjection = projectWorkspace({
+    curriculum: level1Curriculum,
+    profileView: { mode: 'guest', profile: activeProfile, guest: { storageOK: true } },
+    shell: { view: 'dashboard', filter: 'radical', search: '' },
+    studySession: reviewDoneView,
+    contextPractice: { active: false },
+    grammarPackCatalog: { totalPacks: 1, completedCount: 0, packs: [customPack], nextPack: customPack },
+    now,
+    draftAnswer: '',
+  });
+  assert.deepEqual(customProjection.props.nextGrammarPack, customPack);
+  assert.match(renderPage(customProjection), /data-pack="pack:custom-99"/);
 });
 
 test('createContextPractice choose() and startFollowUp() handle primary, locked repeat, follow-up, and workedExample', async () => {
-  const level1Map = new Map(level1Raw.map((i) => [i.id, i]));
   const changes = [];
   const controller = createContextPractice({
     fetch: async () => ({ ok: true, json: async () => packRaw }),
     getProfile: () => newProfile('Learner', 'learner-1'),
-    getItem: (id) => level1Map.get(id),
+    getCurriculum: () => level1Curriculum,
     onChange: (v) => changes.push(v),
   });
 
@@ -1602,7 +1657,7 @@ test('createContextPractice choose() and startFollowUp() handle primary, locked 
   assert.ok(changes.length >= 4);
 });
 
-test('createContextPractice next() gates unresolved questions, saves on completion, and handles saveFailed, blocked, missing profile, and stale-owner', async () => {
+test('createContextPractice next() gates unresolved questions, saves on completion, and handles saveFailed, blocked, missing profile, and stale saves', async () => {
   const NOW = 1762335000000;
   let activeProfile = {
     ...newProfile('Learner', 'learner-save'),
@@ -1612,7 +1667,7 @@ test('createContextPractice next() gates unresolved questions, saves on completi
   };
   let saveBehavior = async (nextProfile) => {
     activeProfile = nextProfile;
-    return true;
+    return SAVE_OK;
   };
   const phases = [];
   const controller = createContextPractice({
@@ -1661,7 +1716,7 @@ test('createContextPractice next() gates unresolved questions, saves on completi
   assert.equal(controller.view().phase, 'saving');
   assert.equal(controller.view().busy, true);
   assert.equal(controller.view().eyebrow, 'PRACTICE IN CONTEXT');
-  resolveDeferred(true);
+  resolveDeferred(SAVE_OK);
   const doneOut = await pendingDone;
   assert.equal(doneOut.ok, true);
   assert.equal(doneOut.completed, true);
@@ -1680,11 +1735,12 @@ test('createContextPractice next() gates unresolved questions, saves on completi
     }
   };
 
-  // 4. saveProfile returns 'blocked' -> phase 'done' with saveFailed: true and cloud-sync notice
+  // 4. saveProfile returns blocked outcome -> phase 'done' with saveFailed: true and store notice
   await answerAllThroughLast(controller);
-  saveBehavior = async () => 'blocked';
+  saveBehavior = async () => saveFail('Resolve the cloud connection before making more changes.', { blocked: true });
   const blockedSave = await controller.next();
   assert.equal(blockedSave.ok, false);
+  assert.equal(blockedSave.blocked, true);
   assert.equal(blockedSave.saveFailed, true);
   assert.equal(blockedSave.view.phase, 'done');
   assert.equal(blockedSave.view.saveFailed, true);
@@ -1711,23 +1767,46 @@ test('createContextPractice next() gates unresolved questions, saves on completi
   assert.equal(missingProfileOut.view.phase, 'done');
   assert.equal(missingProfileOut.view.saveFailed, true);
 
-  // 7. Stale-owner discard mid-save
+  // 7. Stale save outcome ({ stale: true }) discards silently without failure state or notice, notifying onChange when clearing busy
   await answerAllThroughLast(controller);
   let resolveStale;
   saveBehavior = () => new Promise((resolve) => { resolveStale = resolve; });
   const staleSavePromise = controller.next();
-  activeProfile = newProfile('Other Learner', 'learner-other');
-  resolveStale(true);
-  const staleOut = await staleSavePromise;
-  assert.equal(staleOut.ok, false);
-  assert.equal(staleOut.stale, true);
+  const phasesBeforeStale = phases.length;
+  resolveStale(SAVE_STALE);
+  const staleOutcomeOut = await staleSavePromise;
+  assert.equal(staleOutcomeOut.ok, false);
+  assert.equal(staleOutcomeOut.stale, true);
+  assert.equal(staleOutcomeOut.saveFailed, false);
+  assert.equal(staleOutcomeOut.notice, null);
+  assert.equal(controller.view().busy, false);
+  assert.equal(controller.view().saveFailed, false);
+  assert.equal(phases.length, phasesBeforeStale + 1, 'stale clear notifies onChange when clearing busy');
+
+  // 8. leave({ force: true }) mid-save discards stale completion silently
+  controller.leave({ force: true });
+  await answerAllThroughLast(controller);
+  let resolveAfterLeave;
+  saveBehavior = () => new Promise((resolve) => { resolveAfterLeave = resolve; });
+  const leaveSavePromise = controller.next();
+  controller.leave({ force: true });
+  const phasesBeforeLeaveResolve = phases.length;
+  resolveAfterLeave(SAVE_OK);
+  const staleLeaveOut = await leaveSavePromise;
+  assert.equal(staleLeaveOut.ok, false);
+  assert.equal(staleLeaveOut.stale, true);
+  assert.equal(staleLeaveOut.saveFailed, false);
+  assert.equal(staleLeaveOut.notice, null);
   assert.equal(controller.view().active, false);
+  assert.equal(controller.view().busy, false);
+  assert.equal(phases.length, phasesBeforeLeaveResolve, 'leave-superseded save must not fire extra onChange');
 });
 
-test('createContextPractice normalizes structured { ok, blocked, notice } saveProfile outcomes', async () => {
+test('createContextPractice reads Profile Store { ok, blocked, stale, notice } saveProfile outcomes directly', async () => {
   const NOW = 1762335000000;
   let activeProfile = newProfile('Learner', 'learner-save-contract');
-  let saveResult = { ok: true };
+  let saveResult = SAVE_OK;
+  const changes = [];
   const controller = createContextPractice({
     fetch: async () => ({ ok: true, json: async () => packRaw }),
     getProfile: () => activeProfile,
@@ -1735,6 +1814,7 @@ test('createContextPractice normalizes structured { ok, blocked, notice } savePr
       if (saveResult && saveResult.ok) activeProfile = nextProfile;
       return saveResult;
     },
+    onChange: (v) => changes.push(v),
     now: () => NOW,
   });
 
@@ -1746,49 +1826,51 @@ test('createContextPractice normalizes structured { ok, blocked, notice } savePr
     }
   };
 
-  // 1. { ok: true } without notice
+  // 1. { ok: true, blocked: false, stale: false, notice: null }
   await answerAllThroughLast();
-  saveResult = { ok: true };
+  saveResult = SAVE_OK;
   const okPlain = await controller.next();
   assert.equal(okPlain.ok, true);
   assert.equal(okPlain.blocked, false);
+  assert.equal(okPlain.stale, false);
   assert.equal(okPlain.saveFailed, false);
   assert.equal(okPlain.notice, null);
   assert.equal(okPlain.view.phase, 'done');
   assert.equal(okPlain.view.saveFailed, false);
 
-  // 2. { ok: true, notice } propagates notice
+  // 2. { ok: true, ..., notice } propagates notice
   await answerAllThroughLast();
-  saveResult = { ok: true, notice: 'Saved to cloud.' };
+  saveResult = { ok: true, blocked: false, stale: false, notice: 'Saved to cloud.' };
   const okNotice = await controller.next();
   assert.equal(okNotice.ok, true);
   assert.equal(okNotice.notice, 'Saved to cloud.');
   assert.equal(okNotice.view.phase, 'done');
 
-  // 3. { ok: false, blocked: true, notice } keeps session open with saveFailed/blocked and custom notice
+  // 3. { ok: false, blocked: true, stale: false, notice } keeps session open with saveFailed/blocked and store notice
   await answerAllThroughLast();
-  saveResult = { ok: false, blocked: true, notice: 'Reconnect your cloud account.' };
+  saveResult = { ok: false, blocked: true, stale: false, notice: 'Reconnect your cloud account.' };
   const blockedCustom = await controller.next();
   assert.equal(blockedCustom.ok, false);
   assert.equal(blockedCustom.blocked, true);
+  assert.equal(blockedCustom.stale, false);
   assert.equal(blockedCustom.saveFailed, true);
   assert.equal(blockedCustom.notice, 'Reconnect your cloud account.');
   assert.equal(blockedCustom.view.phase, 'done');
   assert.equal(blockedCustom.view.saveFailed, true);
 
-  // 4. { ok: false, blocked: true } without notice falls back to standard cloud connection notice
+  // 4. { ok: false, blocked: true, stale: false, notice: null } falls back to default completion failure notice
   await answerAllThroughLast();
-  saveResult = { ok: false, blocked: true };
-  const blockedDefault = await controller.next();
-  assert.equal(blockedDefault.ok, false);
-  assert.equal(blockedDefault.blocked, true);
-  assert.equal(blockedDefault.saveFailed, true);
-  assert.equal(blockedDefault.notice, 'Resolve the cloud connection before making more changes.');
-  assert.equal(blockedDefault.view.phase, 'done');
+  saveResult = { ok: false, blocked: true, stale: false, notice: null };
+  const blockedNoNotice = await controller.next();
+  assert.equal(blockedNoNotice.ok, false);
+  assert.equal(blockedNoNotice.blocked, true);
+  assert.equal(blockedNoNotice.saveFailed, true);
+  assert.equal(blockedNoNotice.notice, 'Your completion could not be saved right now, so your profile is unchanged.');
+  assert.equal(blockedNoNotice.view.phase, 'done');
 
-  // 5. { ok: false, blocked: false, notice } surfaces custom failure notice
+  // 5. { ok: false, blocked: false, stale: false, notice } surfaces custom failure notice
   await answerAllThroughLast();
-  saveResult = { ok: false, blocked: false, notice: 'Saved locally as a draft.' };
+  saveResult = { ok: false, blocked: false, stale: false, notice: 'Saved locally as a draft.' };
   const failCustom = await controller.next();
   assert.equal(failCustom.ok, false);
   assert.equal(failCustom.blocked, false);
@@ -1796,10 +1878,10 @@ test('createContextPractice normalizes structured { ok, blocked, notice } savePr
   assert.equal(failCustom.notice, 'Saved locally as a draft.');
   assert.equal(failCustom.view.phase, 'done');
 
-  // 6. { ok: false, blocked: false, notice: '' | null } falls back to default completion failure notice
+  // 6. { ok: false, blocked: false, stale: false, notice: '' | null } falls back to default completion failure notice
   for (const emptyNotice of ['', null]) {
     await answerAllThroughLast();
-    saveResult = { ok: false, blocked: false, notice: emptyNotice };
+    saveResult = { ok: false, blocked: false, stale: false, notice: emptyNotice };
     const failDefault = await controller.next();
     assert.equal(failDefault.ok, false);
     assert.equal(failDefault.blocked, false);
@@ -1807,6 +1889,42 @@ test('createContextPractice normalizes structured { ok, blocked, notice } savePr
     assert.equal(failDefault.notice, 'Your completion could not be saved right now, so your profile is unchanged.');
     assert.equal(failDefault.view.phase, 'done');
   }
+
+  // 7. { ok: false, blocked: false, stale: true, notice } discards silently without failure state or notice, notifying onChange when clearing busy
+  await answerAllThroughLast();
+  const changesBeforeStale = changes.length;
+  saveResult = { ok: false, blocked: false, stale: true, notice: 'Should not appear' };
+  const staleOut = await controller.next();
+  assert.equal(staleOut.ok, false);
+  assert.equal(staleOut.stale, true);
+  assert.equal(staleOut.blocked, false);
+  assert.equal(staleOut.saveFailed, false);
+  assert.equal(staleOut.notice, null);
+  assert.equal(controller.view().busy, false);
+  assert.equal(controller.view().saveFailed, false);
+  assert.equal(controller.view().phase, 'saving');
+  assert.equal(changes.length, changesBeforeStale + 2, 'saving start and stale busy clear notify onChange');
+  assert.equal(changes.at(-2).busy, true);
+  assert.equal(changes.at(-1).busy, false);
+
+  // 8. Default saveProfile adapter succeeds with unified outcome
+  const defaultController = createContextPractice({
+    fetch: async () => ({ ok: true, json: async () => packRaw }),
+    getProfile: () => newProfile('Default', 'learner-default'),
+    now: () => NOW,
+  });
+  await defaultController.open('pack:beginner-1');
+  for (let i = 0; i < 6; i += 1) {
+    defaultController.choose(defaultController.view().question.correctChoice);
+    if (i < 5) await defaultController.next();
+  }
+  const defaultOut = await defaultController.next();
+  assert.equal(defaultOut.ok, true);
+  assert.equal(defaultOut.completed, true);
+  assert.equal(defaultOut.blocked, false);
+  assert.equal(defaultOut.stale, false);
+  assert.equal(defaultOut.notice, null);
+  assert.equal(defaultOut.view.phase, 'done');
 });
 
 test('createContextPractice toggleReading() flips showReading, preserves state, and suppresses duplicate dialogue reading', async () => {
@@ -1963,6 +2081,26 @@ test('createContextPractice view() projects pre-indexed tokens, trailingPunct, d
   assert.equal(dv.dialogue[1].tokens.find((t) => t.wordIndex === turnBFirstWord.wordIndex).active, true);
   assert.equal(dv.wordHelp.activeWord.text, turnBFirstWord.text);
   assert.equal(dv.wordHelp.activeWord.wordIndex, turnBFirstWord.wordIndex);
+});
+
+test('createContextPractice resolves linked Subjects from getCurriculum when replaced after construction', async () => {
+  let currentCurriculum = createCurriculum();
+  const controller = createContextPractice({
+    fetch: async () => ({ ok: true, json: async () => packRaw }),
+    getProfile: () => newProfile('Learner', 'learner-1'),
+    getCurriculum: () => currentCurriculum,
+  });
+
+  await controller.open('pack:beginner-1');
+  assert.deepEqual(controller.view().pattern.linkedSubjects, []);
+
+  currentCurriculum = level1Curriculum;
+  const linked = controller.view().pattern.linkedSubjects;
+  assert.ok(linked.length > 0);
+  assert.deepEqual(
+    linked.map((s) => s.id),
+    packRaw.patterns[0].subjectIds.filter((id) => Boolean(level1Curriculum.get(id)))
+  );
 });
 
 

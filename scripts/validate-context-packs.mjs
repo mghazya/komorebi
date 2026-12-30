@@ -16,7 +16,6 @@
  * 5. Required choice feedback, answer keys, varied correct-answer positions, distinct choice texts
  *    (no duplicate options or known overlapping particle pairs like へ vs. に on motion verbs),
  *    and distinct fresh follow-up sentences (`followUp.japanese !== question.japanese`).
- * 6. On-demand loading guarantee (`app.mjs` startup never fetches any context pack).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -257,13 +256,6 @@ export function runMechanicalChecks({ rootDir = ROOT } = {}) {
         throw new Error(`Checklist entry ${entry.meaningId} references unknown prerequisite ${pre}`);
       }
     }
-  }
-
-  // Verify on-demand loading in app.mjs
-  const appSource = fs.readFileSync(path.join(rootDir, 'app.mjs'), 'utf8');
-  const startupSlice = appSource.slice(appSource.lastIndexOf('curriculum=await loadCurriculum()'));
-  if (/loadContextPack/.test(startupSlice)) {
-    throw new Error('Startup in app.mjs must never fetch context packs eagerly');
   }
 
   const structurallyValidatedPacks = packReports.map((p) => p.packId);
