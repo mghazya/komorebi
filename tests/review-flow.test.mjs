@@ -502,6 +502,7 @@ test('Study Session view() -> renderSubjectInfoDrawer reveals Vocabulary CONTEXT
  assert.match(meaningFirstHtml, /data-info-section="reading">/);
  assert.match(meaningFirstHtml, /光が当たる/);
  assert.match(meaningFirstHtml, /KANJI COMPOSITION/);
+ assert.match(meaningFirstHtml, /data-info-section="kanji-composition">/);
  assert.ok(meaningFirstHtml.indexOf('CONTEXT') < meaningFirstHtml.indexOf('KANJI COMPOSITION'));
 });
 

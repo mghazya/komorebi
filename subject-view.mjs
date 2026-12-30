@@ -76,8 +76,8 @@ export function renderBuildingBlocks(components, { resolveSubject, glyph = defau
   </section>`;
 }
 
-/** Render the dedicated Radical Combination component for Kanji (`[一] Ground + [勹] Prison`). */
-export function renderRadicalCombination(components, { resolveSubject, glyph = defaultGlyph, esc: escFn = esc } = {}) {
+/** Render the dedicated foldable Radical Combination component for Kanji (default open). */
+export function renderRadicalCombination(components, { resolveSubject, glyph = defaultGlyph, esc: escFn = esc, open = true } = {}) {
   if (!components?.length) return '';
 
   const items = components.map((c) => {
@@ -95,16 +95,72 @@ export function renderRadicalCombination(components, { resolveSubject, glyph = d
     </button>`;
   }).join('<span class="radical-combo-plus" aria-hidden="true">+</span>');
 
-  return `<section class="info-section radical-combination-section">
-    <span class="eyebrow info-eyebrow">RADICAL COMBINATION</span>
-    <div class="radical-combination-list">
-      ${items}
+  return `<details class="info-section info-fold radical-combination-section" data-info-section="radical-combination"${open ? ' open' : ''}>
+    <summary class="info-fold-summary">
+      <span class="eyebrow info-eyebrow">RADICAL COMBINATION</span>
+      <span class="info-fold-chevron" aria-hidden="true"></span>
+    </summary>
+    <div class="info-fold-body">
+      <div class="radical-combination-list">
+        ${items}
+      </div>
     </div>
-  </section>`;
+  </details>`;
 }
 
-/** Render the dedicated Kanji Composition cards for Vocabulary (kanji tile + primary reading + meaning). */
-export function renderKanjiComposition(components, { resolveSubject, glyph = defaultGlyph, esc: escFn = esc } = {}) {
+/** Render the dedicated foldable Found in Vocabulary grid for Kanji (default collapsed). */
+export function renderFoundInVocabulary(vocabList, {
+  resolveStatus,
+  glyph = defaultGlyph,
+  esc: escFn = esc,
+  open = false,
+  initialLimit = 12,
+} = {}) {
+  if (!vocabList?.length) return '';
+
+  const decorated = vocabList.map((vocab, idx) => {
+    const status = resolveStatus?.(vocab);
+    const locked = Boolean(status && status.state === 'locked');
+    return { vocab, locked, idx };
+  });
+  decorated.sort((a, b) => {
+    if (a.locked !== b.locked) return a.locked ? 1 : -1;
+    const lvlDiff = (a.vocab.level ?? 0) - (b.vocab.level ?? 0);
+    return lvlDiff !== 0 ? lvlDiff : a.idx - b.idx;
+  });
+
+  const cards = decorated.map(({ vocab, locked }, idx) => {
+    const extra = idx >= initialLimit;
+    const primaryReading = readingsOf(vocab)[0] || '';
+    const chipName = escFn(vocab.meaning || '');
+    const chipGlyph = glyph(vocab, '');
+    return `<button type="button" class="vocab-ref-card${locked ? ' is-locked' : ''}${extra ? ' is-extra' : ''}" data-action="view-subject" data-item="${escFn(vocab.id)}" title="${chipName} (${locked ? 'locked vocabulary' : 'vocabulary'})"${extra ? ' hidden' : ''}>
+      <span class="vocab-ref-badge vocabulary${locked ? ' is-locked' : ''}" lang="ja">${chipGlyph}</span>
+      ${primaryReading ? `<span class="vocab-ref-reading" lang="ja">${escFn(primaryReading)}</span>` : ''}
+      <span class="vocab-ref-meaning">${chipName}</span>
+    </button>`;
+  }).join('');
+
+  const showAllBtn = decorated.length > initialLimit
+    ? `<button type="button" class="vocab-show-all-btn" data-vocab-show-all>Show all ${decorated.length} vocabulary</button>`
+    : '';
+
+  return `<details class="info-section info-fold found-in-vocab-section" data-info-section="found-in-vocabulary"${open ? ' open' : ''}>
+    <summary class="info-fold-summary">
+      <span class="eyebrow info-eyebrow">FOUND IN VOCABULARY</span>
+      <span class="info-fold-chevron" aria-hidden="true"></span>
+    </summary>
+    <div class="info-fold-body">
+      <div class="found-in-vocab-grid">
+        ${cards}
+      </div>
+      ${showAllBtn}
+    </div>
+  </details>`;
+}
+
+/** Render the dedicated foldable Kanji Composition cards for Vocabulary (default folded). */
+export function renderKanjiComposition(components, { resolveSubject, glyph = defaultGlyph, esc: escFn = esc, open = false } = {}) {
   if (!components?.length) return '';
 
   const cards = components.map((c) => {
@@ -124,12 +180,17 @@ export function renderKanjiComposition(components, { resolveSubject, glyph = def
     </button>`;
   }).join('');
 
-  return `<section class="info-section kanji-composition-section">
-    <span class="eyebrow info-eyebrow">KANJI COMPOSITION</span>
-    <div class="kanji-composition-grid">
-      ${cards}
+  return `<details class="info-section info-fold kanji-composition-section" data-info-section="kanji-composition"${open ? ' open' : ''}>
+    <summary class="info-fold-summary">
+      <span class="eyebrow info-eyebrow">KANJI COMPOSITION</span>
+      <span class="info-fold-chevron" aria-hidden="true"></span>
+    </summary>
+    <div class="info-fold-body">
+      <div class="kanji-composition-grid">
+        ${cards}
+      </div>
     </div>
-  </section>`;
+  </details>`;
 }
 
 /** Validate and normalize an external http/https URL without requiring a browser window global. */
@@ -152,10 +213,21 @@ function normalizeMnemonicSpacing(text) {
     .replace(/\s+\)/g, ')');
 }
 
+function splitMnemonicHint(cleaned) {
+  const match = /\s+Hints\s+/.exec(cleaned);
+  if (!match) return { mainText: cleaned, hintText: '' };
+  return {
+    mainText: cleaned.slice(0, match.index),
+    hintText: cleaned.slice(match.index + match[0].length).trim(),
+  };
+}
+
 /**
  * Safely format a mnemonic string with inline color-coded highlight chips.
+ * - Highlights only the first occurrence of each term in the main mnemonic (WaniKani style).
  * - Meaning mnemonics highlight Primary/Alternative meanings and Component names.
  * - Reading mnemonics highlight taught kana readings.
+ * - Separates trailing "Hints ..." into a subtle unhighlighted note.
  * Always HTML-escapes every text segment before inserting markup.
  */
 export function highlightMnemonic(text, {
@@ -170,22 +242,33 @@ export function highlightMnemonic(text, {
   const cleaned = normalizeMnemonicSpacing(text);
   if (!cleaned) return '';
 
+  const { mainText, hintText } = splitMnemonicHint(cleaned);
+  const hintHtml = hintText
+    ? `<span class="mnemonic-hint"><span class="mnemonic-hint-label">Hints</span> ${escFn(hintText)}</span>`
+    : '';
+
   if (kind === 'reading') {
     const uniqueReadings = [...new Set(
       (readings || []).map((r) => String(r || '').trim()).filter(Boolean)
     )].sort((a, b) => b.length - a.length);
-    if (!uniqueReadings.length) return escFn(cleaned);
+    if (!uniqueReadings.length) return `${escFn(mainText)}${hintHtml}`;
 
     const re = new RegExp(`(?:${uniqueReadings.map(escapeRegex).join('|')})`, 'g');
+    const seen = new Set();
     let out = '';
     let last = 0;
-    for (const m of cleaned.matchAll(re)) {
-      if (m.index > last) out += escFn(cleaned.slice(last, m.index));
-      out += `<mark class="hl-chip hl-reading" lang="ja">${escFn(m[0])}</mark>`;
+    for (const m of mainText.matchAll(re)) {
+      if (m.index > last) out += escFn(mainText.slice(last, m.index));
+      if (!seen.has(m[0])) {
+        seen.add(m[0]);
+        out += `<mark class="hl-chip hl-reading" lang="ja">${escFn(m[0])}</mark>`;
+      } else {
+        out += escFn(m[0]);
+      }
       last = m.index + m[0].length;
     }
-    if (last < cleaned.length) out += escFn(cleaned.slice(last));
-    return out;
+    if (last < mainText.length) out += escFn(mainText.slice(last));
+    return `${out}${hintHtml}`;
   }
 
   const termToClass = new Map();
@@ -203,19 +286,35 @@ export function highlightMnemonic(text, {
   }
 
   const terms = [...termToClass.keys()].sort((a, b) => b.length - a.length);
-  if (!terms.length) return escFn(cleaned);
+  if (!terms.length) return `${escFn(mainText)}${hintHtml}`;
 
   const re = new RegExp(`\\b(?:${terms.map(escapeRegex).join('|')})\\b`, 'gi');
+  const seen = new Set();
   let out = '';
   let last = 0;
-  for (const m of cleaned.matchAll(re)) {
-    if (m.index > last) out += escFn(cleaned.slice(last, m.index));
-    const cls = termToClass.get(m[0].toLowerCase()) || selfClass;
-    out += `<mark class="hl-chip ${cls}">${escFn(m[0])}</mark>`;
-    last = m.index + m[0].length;
+  for (const m of mainText.matchAll(re)) {
+    if (m.index > last) out += escFn(mainText.slice(last, m.index));
+    const key = m[0].toLowerCase();
+    const end = m.index + m[0].length;
+    if (!seen.has(key)) {
+      seen.add(key);
+      const cls = termToClass.get(key) || selfClass;
+      out += `<mark class="hl-chip ${cls}">${escFn(m[0])}</mark>`;
+      // Clean stray tag-boundary spaces before inflection suffixes (e.g. "stand s" -> "[stand]s")
+      const suffixMatch = /^\s+(s|es|ed|ing|er|est|ly)\b/.exec(mainText.slice(end));
+      if (suffixMatch) {
+        out += escFn(suffixMatch[1]);
+        last = end + suffixMatch[0].length;
+      } else {
+        last = end;
+      }
+    } else {
+      out += escFn(m[0]);
+      last = end;
+    }
   }
-  if (last < cleaned.length) out += escFn(cleaned.slice(last));
-  return out;
+  if (last < mainText.length) out += escFn(mainText.slice(last));
+  return `${out}${hintHtml}`;
 }
 
 function renderFoldableDrawerSection(sectionKey, heading, bodyHtml, open) {
@@ -336,6 +435,8 @@ function renderSourceLink(sourceUrl, isDrawer, safeHrefFn, escFn) {
 export function renderSubjectSections(info, {
   mode = 'detail',
   resolveSubject,
+  resolveVocabulary,
+  resolveStatus,
   glyph = defaultGlyph,
   esc: escFn = esc,
   safeHref: safeHrefFn = safeHref,
@@ -347,15 +448,20 @@ export function renderSubjectSections(info, {
   const meaningOpen = expanded?.meaning ?? true;
   const readingOpen = expanded?.reading ?? true;
   const contextOpen = expanded?.context ?? meaningOpen;
+  const radicalCombinationOpen = expanded?.radicalCombination ?? true;
+  const kanjiCompositionOpen = expanded?.kanjiComposition ?? false;
+  const foundInVocabularyOpen = expanded?.foundInVocabulary ?? false;
 
   const topComposition = info.type === 'kanji'
-    ? renderRadicalCombination(info.components, { resolveSubject, glyph, esc: escFn })
+    ? renderRadicalCombination(info.components, { resolveSubject, glyph, esc: escFn, open: radicalCombinationOpen })
     : '';
   const bottomComposition = info.type === 'vocabulary'
-    ? renderKanjiComposition(info.components, { resolveSubject, glyph, esc: escFn })
-    : (info.type !== 'kanji' && info.components?.length
-      ? renderBuildingBlocks(info.components, { resolveSubject, glyph, esc: escFn })
-      : '');
+    ? renderKanjiComposition(info.components, { resolveSubject, glyph, esc: escFn, open: kanjiCompositionOpen })
+    : info.type === 'kanji'
+      ? renderFoundInVocabulary(resolveVocabulary?.(info.id), { resolveStatus, glyph, esc: escFn, open: foundInVocabularyOpen })
+      : (info.components?.length
+        ? renderBuildingBlocks(info.components, { resolveSubject, glyph, esc: escFn })
+        : '');
 
   return [
     topComposition,
@@ -414,6 +520,8 @@ export function renderSubjectDetails(subject, {
   status = null,
   canMarkKnown = false,
   resolveSubject,
+  resolveVocabulary,
+  resolveStatus,
   glyph = defaultGlyph,
   esc: escFn = esc,
   safeHref: safeHrefFn = safeHref,
@@ -433,6 +541,8 @@ export function renderSubjectDetails(subject, {
   const content = renderSubjectSections(info, {
     mode: 'detail',
     resolveSubject,
+    resolveVocabulary,
+    resolveStatus,
     glyph,
     esc: escFn,
     safeHref: safeHrefFn,
@@ -447,6 +557,8 @@ const defaultIcon = () => '';
 /** Render the collapsible quiz "Item Info" toggle button and drawer from studyView.subjectInfo. */
 export function renderSubjectInfoDrawer(studyView, {
   resolveSubject,
+  resolveVocabulary,
+  resolveStatus,
   glyph = defaultGlyph,
   esc: escFn = esc,
   safeHref: safeHrefFn = safeHref,
@@ -473,6 +585,8 @@ export function renderSubjectInfoDrawer(studyView, {
   ${open ? `<div class="collapsed-item-info">${renderSubjectSections(studyView.subjectInfo, {
     mode: 'drawer',
     resolveSubject,
+    resolveVocabulary,
+    resolveStatus,
     glyph,
     esc: escFn,
     safeHref: safeHrefFn,
