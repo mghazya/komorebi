@@ -1471,14 +1471,16 @@ test('Study Session view().subjectInfo gates meaning, reading, and sentences by 
   assert.equal(started.view.kind, 'reading');
   assert.equal(started.view.subjectInfo, null);
 
-  // Answering reading reveals readingSection only (no meaningSection or sentences)
+  // Answering reading sets revealable={meaning:false, reading:true} while projecting full subjectInfo for foldable drawer
   const readingOk = await h.controller.submitAnswer({ answer: 'hitotsu' });
   assert.equal(readingOk.view.canShowInfo, true);
   assert.deepEqual(readingOk.view.revealable, { meaning: false, reading: true });
   assert.ok(readingOk.view.subjectInfo);
-  assert.equal(readingOk.view.subjectInfo.meaningSection, null);
+  assert.ok(readingOk.view.subjectInfo.meaningSection);
   assert.ok(readingOk.view.subjectInfo.readingSection);
-  assert.deepEqual(readingOk.view.subjectInfo.sentences, []);
+  assert.deepEqual(readingOk.view.subjectInfo.sentences, [
+    { japanese: '一つください。', english: 'One please.' },
+  ]);
 
   // Continuing to meaning prompt resets subjectInfo to null
   const nextPrompt = await h.controller.continueAnswer();
@@ -1558,7 +1560,7 @@ test('Study Session meaning-first Vocabulary reveals sentences immediately while
     assert.equal(retryOut.retry, true);
     assert.equal(retryOut.view.subjectInfo, null);
 
-    // Answering meaning reveals meaningSection and sentences even though reading is still queued
+    // Answering meaning sets revealable={meaning:true, reading:false} while projecting full subjectInfo for foldable drawer
     const meaningOk = await h.controller.submitAnswer({ answer: 'To Hit' });
     assert.deepEqual(meaningOk.view.revealable, { meaning: true, reading: false });
     assert.ok(meaningOk.view.subjectInfo);
@@ -1566,7 +1568,7 @@ test('Study Session meaning-first Vocabulary reveals sentences immediately while
       meanings: ['To Be Right', 'To Be On Target', 'To Touch', 'To Hit'],
       mnemonic: 'When things go right, they are on target.',
     });
-    assert.equal(meaningOk.view.subjectInfo.readingSection, null);
+    assert.ok(meaningOk.view.subjectInfo.readingSection);
     assert.deepEqual(meaningOk.view.subjectInfo.sentences, ataruVocab.sentences);
 
     // Continuing to reading resets subjectInfo to null

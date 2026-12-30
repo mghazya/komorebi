@@ -35,15 +35,17 @@ for(const kind of ['meaning','reading'])for(const correct of [true,false]){
   session.toggleInfo();
   const out=renderStudySession(session.view());
   assert.match(out,/Item Info/);
+  assert.match(out,/meaning-story/);
+  assert.match(out,/reading-story/);
+  assert.match(out,/On’yomi/);
+  assert.match(out,/Kun’yomi/);
+  assert.match(out,/Nanori/);
   if(kind==='meaning'){
-   assert.match(out,/meaning-story/);
-   assert.doesNotMatch(out,/reading-story/);
+   assert.match(out,/data-info-section="meaning" open/);
+   assert.match(out,/data-info-section="reading">/);
   }else{
-   assert.match(out,/reading-story/);
-   assert.match(out,/On’yomi/);
-   assert.match(out,/Kun’yomi/);
-   assert.match(out,/Nanori/);
-   assert.doesNotMatch(out,/meaning-story/);
+   assert.match(out,/data-info-section="reading" open/);
+   assert.match(out,/data-info-section="meaning">/);
   }
  });
 }
@@ -418,14 +420,20 @@ test('Study Session view() -> renderSubjectInfoDrawer enforces revealability end
  session.toggleInfo();
  const partialHtml = renderSubjectInfoDrawer(session.view(), drawerOpts);
  assert.match(partialHtml, /Hide Item Info/);
- assert.doesNotMatch(partialHtml, /context-secret/);
+ assert.match(partialHtml, /RADICAL COMBINATION/);
+ assert.ok(partialHtml.indexOf('RADICAL COMBINATION') < partialHtml.indexOf('MEANINGS'));
+ assert.match(partialHtml, /meaning-story/);
+ assert.match(partialHtml, /reading-story/);
+ assert.match(partialHtml, /context-secret/);
  if (firstKind === 'meaning') {
-  assert.match(partialHtml, /meaning-story/);
-  assert.doesNotMatch(partialHtml, /reading-story/);
+  assert.match(partialHtml, /data-info-section="meaning" open/);
+  assert.match(partialHtml, /data-info-section="context" open/);
+  assert.match(partialHtml, /data-info-section="reading">/);
  } else {
-  assert.match(partialHtml, /reading-story/);
+  assert.match(partialHtml, /data-info-section="reading" open/);
   assert.match(partialHtml, /On’yomi/);
-  assert.doesNotMatch(partialHtml, /meaning-story/);
+  assert.match(partialHtml, /data-info-section="meaning">/);
+  assert.match(partialHtml, /data-info-section="context">/);
  }
 
  await session.continueAnswer();
@@ -436,6 +444,9 @@ test('Study Session view() -> renderSubjectInfoDrawer enforces revealability end
  }
  session.toggleInfo();
  const fullHtml = renderSubjectInfoDrawer(session.view(), drawerOpts);
+ assert.match(fullHtml, /data-info-section="meaning" open/);
+ assert.match(fullHtml, /data-info-section="reading" open/);
+ assert.match(fullHtml, /data-info-section="context" open/);
  assert.match(fullHtml, /meaning-story/);
  assert.match(fullHtml, /reading-story/);
  assert.match(fullHtml, /On’yomi/);
@@ -486,10 +497,12 @@ test('Study Session view() -> renderSubjectInfoDrawer reveals Vocabulary CONTEXT
  await session.submitAnswer({ answer: 'To Be Right' });
  session.toggleInfo();
  const meaningFirstHtml = renderSubjectInfoDrawer(session.view(), drawerOpts);
- assert.match(meaningFirstHtml, /MEANINGS/);
- assert.match(meaningFirstHtml, /CONTEXT/);
+ assert.match(meaningFirstHtml, /data-info-section="meaning" open/);
+ assert.match(meaningFirstHtml, /data-info-section="context" open/);
+ assert.match(meaningFirstHtml, /data-info-section="reading">/);
  assert.match(meaningFirstHtml, /光が当たる/);
- assert.doesNotMatch(meaningFirstHtml, /READINGS/);
+ assert.match(meaningFirstHtml, /KANJI COMPOSITION/);
+ assert.ok(meaningFirstHtml.indexOf('CONTEXT') < meaningFirstHtml.indexOf('KANJI COMPOSITION'));
 });
 
 

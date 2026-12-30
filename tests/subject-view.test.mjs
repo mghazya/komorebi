@@ -6,6 +6,9 @@ import {
   charLenClass,
   renderKanjiReadings,
   renderBuildingBlocks,
+  renderRadicalCombination,
+  renderKanjiComposition,
+  highlightMnemonic,
   renderSubjectSections,
   renderSubjectDetails,
   renderSubjectInfoDrawer,
@@ -124,11 +127,15 @@ test('renderSubjectSections supports detail and drawer modes, unmapped kanji fal
     glyph: (subject) => `<span>${subject.character}</span>`,
     safeHref,
   });
-  assert.match(detailHtml, /<section><span class="eyebrow">MEANING<\/span><h3>Dragon · Imperial<\/h3><p>A mythical dragon\.<\/p><\/section>/);
-  assert.match(detailHtml, /<section><span class="eyebrow">READINGS<\/span><h3 lang="ja">りゅう<\/h3><p>Ryu the dragon\.<\/p><\/section>/);
+  assert.match(detailHtml, /RADICAL COMBINATION/);
+  assert.ok(detailHtml.indexOf('RADICAL COMBINATION') < detailHtml.indexOf('MEANING'));
+  assert.match(detailHtml, /<span class="meaning-meta-label">Primary<\/span><strong class="meaning-meta-value">Dragon<\/strong>/);
+  assert.match(detailHtml, /<span class="meaning-meta-label">Alternative<\/span><span class="meaning-meta-value">Imperial<\/span>/);
+  assert.match(detailHtml, /<mark class="hl-chip hl-kanji">dragon<\/mark>/);
+  assert.match(detailHtml, /<span class="eyebrow">READINGS<\/span><h3 lang="ja">りゅう<\/h3>/);
   assert.doesNotMatch(detailHtml, /kanji-readings-grid/);
-  assert.match(detailHtml, /class="component-chip radical"/);
-  assert.match(detailHtml, /<section><span class="eyebrow">IN CONTEXT<\/span><div class="sentence"><p lang="ja">龍が空を飛ぶ。<\/p><small>A dragon flies in the sky\.<\/small><\/div><\/section>/);
+  assert.match(detailHtml, /class="radical-combo-item"/);
+  assert.match(detailHtml, /<span class="eyebrow">CONTEXT<\/span>[\s\S]*<span class="vocab-subhead">Context Sentences<\/span>[\s\S]*<p lang="ja">龍が空を飛ぶ。<\/p><small>A dragon flies in the sky\.<\/small>/);
   assert.match(detailHtml, /^[\s\S]*<a class="source-link" href="https:\/\/www\.wanikani\.com\/kanji\/%E9%BE%8D"/);
   assert.doesNotMatch(detailHtml, /info-source-section/);
 
@@ -138,9 +145,12 @@ test('renderSubjectSections supports detail and drawer modes, unmapped kanji fal
     glyph: (subject) => `<span>${subject.character}</span>`,
     safeHref,
   });
-  assert.match(drawerHtml, /<section class="info-section">\s*<span class="info-eyebrow">MEANINGS<\/span>\s*<div class="info-text">Dragon, Imperial<\/div>\s*<p class="info-mnemonic"><strong>Mnemonic:<\/strong> A mythical dragon\.<\/p>/);
-  assert.match(drawerHtml, /<span class="info-eyebrow">READINGS<\/span>\s*<div class="info-text" lang="ja">りゅう<\/div>\s*<p class="info-mnemonic"><strong>Mnemonic:<\/strong> Ryu the dragon\.<\/p>/);
-  assert.match(drawerHtml, /<span class="info-eyebrow">CONTEXT<\/span>\s*<div class="info-sentences-list">\s*<div class="info-sentence">/);
+  assert.ok(drawerHtml.indexOf('RADICAL COMBINATION') < drawerHtml.indexOf('MEANINGS'));
+  assert.match(drawerHtml, /<details class="info-section info-fold" data-info-section="meaning" open>/);
+  assert.match(drawerHtml, /<span class="info-eyebrow">MEANINGS<\/span>/);
+  assert.match(drawerHtml, /<details class="info-section info-fold" data-info-section="reading" open>/);
+  assert.match(drawerHtml, /<span class="info-eyebrow">READINGS<\/span>[\s\S]*<div class="info-text" lang="ja">りゅう<\/div>/);
+  assert.match(drawerHtml, /<details class="info-section info-fold" data-info-section="context" open>/);
   assert.match(drawerHtml, /<div class="info-section info-source-section">\s*<a class="source-link"/);
 
   // Non-kanji otherReadings & unsafe sourceUrl filtering
@@ -248,35 +258,114 @@ test('renderSubjectInfoDrawer gates on canShowInfo, toggles infoOpen, respects p
   const partialOpenHtml = renderSubjectInfoDrawer({
     canShowInfo: true,
     infoOpen: true,
-    subjectInfo: subjectInfo(MOUNTAIN_SUBJECT, { revealMeaning: true, revealReading: false }),
+    revealable: { meaning: true, reading: false },
+    subjectInfo: subjectInfo(MOUNTAIN_SUBJECT, { revealMeaning: true, revealReading: true }),
   }, adapters);
   assert.match(partialOpenHtml, /data-icon="eyeOff"/);
   assert.match(partialOpenHtml, /<span>Hide Item Info<\/span>/);
   assert.match(partialOpenHtml, /<div class="collapsed-item-info">/);
-  assert.match(partialOpenHtml, /MEANINGS/);
-  assert.match(partialOpenHtml, /BUILDING BLOCKS/);
-  assert.match(partialOpenHtml, /CONTEXT/);
-  assert.doesNotMatch(partialOpenHtml, /READINGS/);
+  assert.match(partialOpenHtml, /RADICAL COMBINATION/);
+  assert.ok(partialOpenHtml.indexOf('RADICAL COMBINATION') < partialOpenHtml.indexOf('MEANINGS'));
+  assert.match(partialOpenHtml, /data-info-section="meaning" open/);
+  assert.match(partialOpenHtml, /data-info-section="context" open/);
+  assert.match(partialOpenHtml, /data-info-section="reading">/);
 
   const readingOnlyOpenHtml = renderSubjectInfoDrawer({
     canShowInfo: true,
     infoOpen: true,
-    subjectInfo: subjectInfo(MOUNTAIN_SUBJECT, { revealMeaning: false, revealReading: true }),
+    revealable: { meaning: false, reading: true },
+    subjectInfo: subjectInfo(MOUNTAIN_SUBJECT, { revealMeaning: true, revealReading: true }),
   }, adapters);
-  assert.match(readingOnlyOpenHtml, /READINGS/);
-  assert.doesNotMatch(readingOnlyOpenHtml, /MEANINGS/);
-  assert.doesNotMatch(readingOnlyOpenHtml, /CONTEXT/);
+  assert.match(readingOnlyOpenHtml, /data-info-section="reading" open/);
+  assert.match(readingOnlyOpenHtml, /data-info-section="meaning">/);
+  assert.match(readingOnlyOpenHtml, /data-info-section="context">/);
 
   const fullOpenUnsafeHtml = renderSubjectInfoDrawer({
     canShowInfo: true,
     infoOpen: true,
+    revealable: { meaning: true, reading: true },
     subjectInfo: subjectInfo({ ...MOUNTAIN_SUBJECT, sourceUrl: 'data:text/html,evil' }, { revealMeaning: true, revealReading: true }),
   }, adapters);
-  assert.match(fullOpenUnsafeHtml, /MEANINGS/);
-  assert.match(fullOpenUnsafeHtml, /READINGS/);
+  assert.match(fullOpenUnsafeHtml, /data-info-section="meaning" open/);
+  assert.match(fullOpenUnsafeHtml, /data-info-section="reading" open/);
   assert.match(fullOpenUnsafeHtml, /kanji-readings-grid/);
-  assert.match(fullOpenUnsafeHtml, /CONTEXT/);
-  assert.match(fullOpenUnsafeHtml, /info-sentences-list/);
+  assert.match(fullOpenUnsafeHtml, /data-info-section="context" open/);
+  assert.match(fullOpenUnsafeHtml, /vocab-sentences-list/);
   assert.doesNotMatch(fullOpenUnsafeHtml, /source-link/);
   assert.doesNotMatch(fullOpenUnsafeHtml, /data:text\/html/);
+});
+
+test('renderRadicalCombination, renderKanjiComposition, highlightMnemonic, and Vocabulary Patterns of Use', () => {
+  // Radical Combination with + separator
+  const radHtml = renderRadicalCombination([
+    { id: 'radical:ground', name: 'Ground', character: '一' },
+    { id: 'radical:prison', name: 'Prison', character: '勹' },
+  ]);
+  assert.match(radHtml, /RADICAL COMBINATION/);
+  assert.match(radHtml, /radical-combo-plus[^>]*>\+<\/span>/);
+  assert.match(radHtml, /data-item="radical:ground"/);
+  assert.match(radHtml, /data-item="radical:prison"/);
+
+  // Kanji Composition card with tile, primary reading, and meaning
+  const kanjiPerson = { id: 'kanji:人', type: 'kanji', character: '人', meaning: 'Person', readings: ['にん', 'じん'] };
+  const compHtml = renderKanjiComposition(
+    [{ id: 'kanji:人', name: 'Person', character: '人' }],
+    { resolveSubject: (id) => (id === 'kanji:人' ? kanjiPerson : null) },
+  );
+  assert.match(compHtml, /KANJI COMPOSITION/);
+  assert.match(compHtml, /class="kanji-comp-card" data-action="view-subject" data-item="kanji:人"/);
+  assert.match(compHtml, /<span class="kanji-comp-reading" lang="ja">にん<\/span>/);
+  assert.match(compHtml, /<span class="kanji-comp-meaning">Person<\/span>/);
+
+  // Inline mnemonic highlighting: longest-first, punctuation cleanup, XSS-safe
+  const highlightedMeaning = highlightMnemonic(
+    'The kanji means heaven , but this word is <heavens> . Also call it firmament !',
+    {
+      kind: 'meaning',
+      subjectType: 'vocabulary',
+      meanings: ['Heavens', 'Firmament'],
+      components: [{ id: 'kanji:天', name: 'Heaven', fallbackType: 'kanji' }],
+    },
+  );
+  assert.match(highlightedMeaning, /<mark class="hl-chip hl-kanji">heaven<\/mark>,/);
+  assert.match(highlightedMeaning, /&lt;<mark class="hl-chip hl-vocabulary">heavens<\/mark>&gt;\./);
+  assert.match(highlightedMeaning, /<mark class="hl-chip hl-vocabulary">firmament<\/mark>!/);
+
+  const highlightedReading = highlightMnemonic(
+    'Stocked with man ga ( まん ).',
+    { kind: 'reading', readings: ['まん'] },
+  );
+  assert.match(highlightedReading, /\(<mark class="hl-chip hl-reading" lang="ja">まん<\/mark>\)\./);
+
+  // Vocabulary sections order: Meaning -> Reading -> Context (with Patterns of Use tabs) -> Kanji Composition (bottom)
+  const vocabInfo = subjectInfo({
+    id: 'vocabulary:目玉',
+    type: 'vocabulary',
+    level: 2,
+    character: '目玉',
+    meaning: 'Eyeball',
+    meanings: ['Eyeball'],
+    meaningMnemonic: "What is an eye ball ? It's an eyeball !",
+    readings: ['めだま'],
+    readingMnemonic: 'Read as めだま.',
+    components: [
+      { id: 'kanji:目', name: 'Eye', character: '目' },
+      { id: 'kanji:玉', name: 'Ball', character: '玉' },
+    ],
+    sentences: [
+      { japanese: 'イベントの目玉', english: 'the highlights of the event' },
+      { japanese: '目玉メニュー', english: 'special menu' },
+      { japanese: 'サーモンは目玉もおいしいですよ。', english: 'Salmon eye balls are tasty too.' },
+    ],
+  });
+  const vocabHtml = renderSubjectSections(vocabInfo, { mode: 'detail' });
+  assert.match(vocabHtml, /Patterns of Use/);
+  assert.match(vocabHtml, /Common Word Combinations/);
+  assert.match(vocabHtml, /data-pattern-tab="0" aria-selected="true" lang="ja">〜の目玉<\/button>/);
+  assert.match(vocabHtml, /data-pattern-tab="1" aria-selected="false" lang="ja">目玉〜<\/button>/);
+  assert.match(vocabHtml, /data-pattern-panel="0">/);
+  assert.match(vocabHtml, /data-pattern-panel="1" hidden>/);
+  assert.match(vocabHtml, /Context Sentences/);
+  assert.match(vocabHtml, /KANJI COMPOSITION/);
+  assert.ok(vocabHtml.indexOf('CONTEXT') < vocabHtml.indexOf('KANJI COMPOSITION'));
 });

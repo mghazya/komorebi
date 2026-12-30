@@ -354,7 +354,7 @@ export function createStudySession(adapters = {}) {
       infoOpen: Boolean(session.infoOpen),
       revealable,
       subjectInfo: quizzing && subject && canShowInfo
-        ? subjectInfo(subject, { revealMeaning: revealable.meaning, revealReading: revealable.reading })
+        ? subjectInfo(subject, { revealMeaning: true, revealReading: true })
         : null,
       hints,
       milestone: session.milestone ? { ...session.milestone } : null,
